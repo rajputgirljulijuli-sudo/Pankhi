@@ -164,6 +164,12 @@
       outline: none;
     }
 
+    .dp-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
     .gender-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -209,6 +215,7 @@
       cursor: pointer;
       text-decoration: none;
       display: inline-block;
+      text-align: center;
     }
 
     .pill-btn.live-pulse {
@@ -575,10 +582,18 @@
         <label class="input-label">पासवर्ड (दोबारा लॉगिन के लिए)</label>
         <input type="password" id="inpPassword" placeholder="कम से कम 4 अक्षर का पासवर्ड" />
       </div>
+
+      <!-- DP Camera Capture + File Choose on Signup -->
       <div class="input-group">
-        <label class="input-label">DP / प्रोफ़ाइल फ़ोटो (वैकल्पिक)</label>
-        <input type="file" id="signupDpFile" accept="image/*" onchange="handleDpPicked(event, false)" />
+        <label class="input-label">DP / प्रोफ़ाइल फ़ोटो (कैमरा या फ़ाइल से चुनें)</label>
+        <div class="dp-actions">
+          <button type="button" class="pill-btn" onclick="document.getElementById('signupDpCamera').click()">📷 कैमरे से खींचें</button>
+          <button type="button" class="pill-btn" onclick="document.getElementById('signupDpFile').click()">📁 फ़ाइल से चुनें</button>
+        </div>
+        <input type="file" id="signupDpCamera" accept="image/*" capture="user" class="hidden" onchange="handleDpPicked(event, false)" />
+        <input type="file" id="signupDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, false)" />
       </div>
+
       <div class="input-group">
         <label class="input-label">आप कौन हैं? (नए अकाउंट के लिए)</label>
         <div class="gender-grid">
@@ -589,13 +604,13 @@
 
       <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
         <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;">
-          🎙️ Female Voice Check + Admin Approval जरूरी
+          🎙️ Female Voice Check + Admin को वॉइस भेजना
         </div>
         <div style="font-size:12px; color:var(--sub); margin-bottom:9px;">
-          3 सेकंड साफ़ बोलें, और फ़ॉर्म भेजने के बाद Admin को मैसेज करके मंजूरी लें।
+          3 सेकंड साफ़ बोलें—आपकी वॉइस Admin पैनल पर जाएगी और Admin की मंजूरी के बाद ही ID चालू होगी।
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 वॉइस टेस्ट शुरू करें</button>
+          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 वॉइस रिकॉर्ड व चेक करें</button>
           <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--gold);">Pending</span>
         </div>
       </div>
@@ -689,9 +704,14 @@
       <div class="panel">
         <div class="panel-title">
           <span>अपनी DP बदलें</span>
-          <span style="font-size:11px; color:var(--aqua);">Profile Photo</span>
+          <span style="font-size:11px; color:var(--aqua);">कैमरा या फ़ाइल</span>
         </div>
-        <input type="file" id="profileDpInput" accept="image/*" onchange="handleDpPicked(event, true)" />
+        <div class="dp-actions">
+          <button type="button" class="pill-btn" onclick="document.getElementById('profileDpCamera').click()">📷 कैमरे से खींचें</button>
+          <button type="button" class="pill-btn" onclick="document.getElementById('profileDpFile').click()">📁 फ़ाइल से चुनें</button>
+        </div>
+        <input type="file" id="profileDpCamera" accept="image/*" capture="user" class="hidden" onchange="handleDpPicked(event, true)" />
+        <input type="file" id="profileDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, true)" />
       </div>
 
       <div class="panel">
@@ -843,7 +863,7 @@
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
-            <span>Pending Female ID Approvals</span>
+            <span>Pending Female IDs & Voice Audio</span>
             <span style="font-size:11px; color:var(--gold);" id="adminPendingFemaleCount">0</span>
           </div>
           <div id="adminPendingFemalesList"></div>
@@ -898,6 +918,7 @@
     let chosenGender = 'male';
     let femaleVoiceVerified = false;
     let femaleVoiceScore = 0;
+    let femaleVoiceAudioBase64 = '';
     let freeMode = false;
 
     let roomsList = [];
@@ -996,7 +1017,7 @@
             }
           } else {
             document.getElementById('headerDpBox').innerHTML = renderAvatarHtml(compressed, document.getElementById('inpName').value || 'P');
-            showToast('DP फ़ोटो चुन ली गई');
+            showToast('DP फ़ोटो तैयार है');
           }
         };
         img.src = reader.result;
@@ -1004,7 +1025,6 @@
       reader.readAsDataURL(file);
     }
 
-    // Keep audio alive even when screen turns off; only stop on explicit exit/logout/close
     document.addEventListener('visibilitychange', () => {
       if (!me) return;
       if (document.hidden && currentAudioChannel && localAudioStream) {
@@ -1105,6 +1125,7 @@
       setAudioBadge('Audio Ready', false);
     }
 
+    // Record voice clip (for Admin panel) + pitch analysis
     async function runAutoFemaleVoiceTest() {
       const statusEl = document.getElementById('voiceTestStatus');
       const btn = document.getElementById('runVoiceTestBtn');
@@ -1125,6 +1146,16 @@
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 2048;
         src.connect(analyser);
+
+        const chunks = [];
+        let recorder = null;
+        if (typeof MediaRecorder !== 'undefined') {
+          recorder = new MediaRecorder(stream);
+          recorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+          };
+          recorder.start();
+        }
 
         const buf = new Float32Array(analyser.fftSize);
         const pitches = [];
@@ -1166,9 +1197,26 @@
 
         await new Promise((r) => setTimeout(r, 3200));
         clearInterval(sampleInterval);
+
+        if (recorder && recorder.state !== 'inactive') {
+          await new Promise((resolve) => {
+            recorder.onstop = resolve;
+            recorder.stop();
+          });
+        }
+
         stream.getTracks().forEach((t) => t.stop());
         await ctx.close();
         btn.disabled = false;
+
+        if (chunks.length > 0) {
+          const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
+          femaleVoiceAudioBase64 = await new Promise((resolve) => {
+            const fr = new FileReader();
+            fr.onloadend = () => resolve(String(fr.result || ''));
+            fr.readAsDataURL(blob);
+          });
+        }
 
         if (voicedFrames < 5 || pitches.length < 4) {
           femaleVoiceVerified = false;
@@ -1184,8 +1232,8 @@
         if (medianPitch >= 165) {
           femaleVoiceVerified = true;
           statusEl.style.color = '#34d399';
-          statusEl.textContent = `✅ Voice Checked (${femaleVoiceScore} Hz)`;
-          showToast('Voice Check हो गया! अब आगे बढ़ें');
+          statusEl.textContent = `✅ Voice Ready (${femaleVoiceScore} Hz)`;
+          showToast('वॉइस रिकॉर्ड हो गई! अब आगे बढ़ें');
         } else {
           femaleVoiceVerified = false;
           statusEl.style.color = '#f87171';
@@ -1343,7 +1391,8 @@
           language,
           deviceId: myDeviceId,
           voiceVerified: femaleVoiceVerified,
-          voiceScore: femaleVoiceScore
+          voiceScore: femaleVoiceScore,
+          voiceAudio: femaleVoiceAudioBase64
         })
       });
       const data = await res.json();
@@ -1356,7 +1405,7 @@
           showDeviceLockAlert(
             data.error,
             data.whatsappNumber,
-            `नमस्ते Admin, मैंने Pankhi पर Female ID (${name || phone} - ${phone}) बनाई है, कृपया मेरी ID Approve करें।`
+            `नमस्ते Admin, मैंने Pankhi पर Female ID (${name || phone} - ${phone}) बनाई है और वॉइस भेज दी है, कृपया मेरी ID Approve करें।`
           );
           return;
         }
@@ -2050,6 +2099,7 @@
       `).join('');
     }
 
+    // Admin Dashboard with Female Voice Audio Player
     async function loadAdminDashboard() {
       const pin = document.getElementById('adminPinInp').value.trim();
       const res = await fetch('/api/admin/dashboard', {
@@ -2076,8 +2126,12 @@
         ? '<div style="font-size:12px; color:var(--sub);">कोई Pending Female ID नहीं है।</div>'
         : pendingF.map((f) => `
           <div class="user-row">
-            <div>
+            <div style="width:100%;">
               <strong>${f.name}</strong> (${f.phone}) • Voice: ${f.voiceScore || 0}Hz
+              ${f.voiceAudio
+                ? `<div style="margin-top:6px;"><audio controls src="${f.voiceAudio}" style="height:30px;max-width:100%;"></audio></div>`
+                : `<div style="font-size:11px; color:var(--sub); margin-top:4px;">कोई वॉइस ऑडियो अटैच नहीं है</div>`
+              }
             </div>
             <div style="display:flex; gap:5px;">
               <button class="pill-btn live-pulse" onclick="decideFemaleId('${f._id}', true)">Approve</button>
