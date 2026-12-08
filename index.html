@@ -404,6 +404,7 @@
       background: rgba(255, 255, 255, 0.04);
       font-size: 12px;
       margin-bottom: 7px;
+      gap: 8px;
     }
 
     .dock {
@@ -474,7 +475,6 @@
       <div class="wallet-chip" id="walletBadge">ONLINE</div>
     </div>
 
-    <!-- Login Box -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span>Pankhi में जुड़ें</span>
@@ -506,7 +506,6 @@
       <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें</button>
     </div>
 
-    <!-- Screen 1: Rooms (2 Host Seats + Own Room for Girls + 6 Seats) -->
     <div id="screenRoom" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -557,7 +556,6 @@
       </div>
     </div>
 
-    <!-- Screen 2: Following + Online Discover + Personal Chat / Call -->
     <div id="screenPeople" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -595,7 +593,6 @@
       </div>
     </div>
 
-    <!-- Screen 3: Wallet / Packs / Earnings -->
     <div id="screenWallet" class="hidden">
       <div class="panel" id="malePackPanel">
         <div class="panel-title">
@@ -622,7 +619,6 @@
       </div>
     </div>
 
-    <!-- Screen 4: Secret Admin Panel (?admin=1) -->
     <div id="screenAdmin" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -681,7 +677,10 @@
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
             <span>Registered Users</span>
-            <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="pill-btn" onclick="resetAllOffline()">All Offline</button>
+              <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
+            </div>
           </div>
           <div id="adminUsersList"></div>
         </div>
@@ -717,6 +716,7 @@
     let followedPeople = [];
     let activeDmPartner = null;
     let dmMessages = [];
+    let heartbeatTimer = null;
 
     let appConfig = {
       freeMode: true,
@@ -733,7 +733,6 @@
     let voiceActive = false;
     let micEnabled = true;
 
-    // WebRTC Audio State
     let localAudioStream = null;
     let currentAudioChannel = null;
     const peerConnections = {};
@@ -874,6 +873,20 @@
       } catch (_) {}
     }
 
+    function startPresenceHeartbeat() {
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(async () => {
+        if (!me?._id) return;
+        try {
+          await fetch('/api/presence/ping', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: me._id })
+          });
+        } catch (_) {}
+      }, 15000);
+    }
+
     function refreshHeader() {
       if (!me) return;
       const badge = document.getElementById('walletBadge');
@@ -905,6 +918,7 @@
       me = data.user;
       freeMode = Boolean(data.freeMode);
       socket.emit('user:online', { userId: me._id });
+      startPresenceHeartbeat();
 
       document.getElementById('loginPanel').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'flex';
@@ -1377,13 +1391,40 @@
             <strong>${u.name}</strong> (${u.gender}) • ${u.phone}
             <div style="color:var(--sub); font-size:11px;">${u.isOnline ? 'Online' : 'Offline'} • UPI: ${u.upiId || 'Not set'}</div>
           </div>
-          <div style="text-align:right; color:var(--gold);">
-            🪙 ${u.coins || 0} | ₹${u.earnings || 0}
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span style="color:var(--gold);">🪙 ${u.coins || 0}</span>
+            <button class="pill-btn" onclick="deleteAdminUser('${u._id}')">Del</button>
           </div>
         </div>
       `).join('');
+    }
 
-      showToast('Admin Dashboard खुल गया');
+    async function resetAllOffline() {
+      const pin = document.getElementById('adminPinInp').value.trim();
+      const res = await fetch('/api/admin/reset-offline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast('सभी पुराने यूज़र्स Offline हो गए');
+        await loadAdminDashboard();
+      }
+    }
+
+    async function deleteAdminUser(userId) {
+      const pin = document.getElementById('adminPinInp').value.trim();
+      const res = await fetch('/api/admin/delete-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin, userId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast('User हटा दिया गया');
+        await loadAdminDashboard();
+      }
     }
 
     async function saveAdminSettings() {
