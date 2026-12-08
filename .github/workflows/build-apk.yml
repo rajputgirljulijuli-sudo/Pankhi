@@ -1,0 +1,180 @@
+name: Build Pankhi User & Admin APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-apks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Android WebView Projects (User & Admin)
+        run: |
+          mkdir -p android-build
+          cat << 'EOF' > android-build/build_one.sh
+          #!/usr/bin/env bash
+          set -e
+          APP_DIR="$1"
+          PKG_NAME="$2"
+          APP_LABEL="$3"
+          TARGET_URL="$4"
+          OUT_APK_NAME="$5"
+
+          rm -rf "$APP_DIR"
+          mkdir -p "$APP_DIR/src/main/java/com/pankhi/app" "$APP_DIR/src/main/res/layout" "$APP_DIR/src/main/res/values"
+
+          cat << GRADLE > "$APP_DIR/build.gradle"
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace "${PKG_NAME}"
+              compileSdk 34
+              defaultConfig {
+                  applicationId "${PKG_NAME}"
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'androidx.webkit:webkit:1.10.0'
+          }
+          GRADLE
+
+          cat << MANIFEST > "$APP_DIR/src/main/AndroidManifest.xml"
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <application
+                  android:label="${APP_LABEL}"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@style/Theme.AppCompat.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          MANIFEST
+
+          cat << LAYOUT > "$APP_DIR/src/main/res/layout/activity_main.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <WebView xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/webview"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent" />
+          LAYOUT
+
+          cat << STRINGS > "$APP_DIR/src/main/res/values/strings.xml"
+          <resources>
+              <string name="app_name">${APP_LABEL}</string>
+          </resources>
+          STRINGS
+
+          PKG_PATH=$(echo "${PKG_NAME}" | tr '.' '/')
+          mkdir -p "$APP_DIR/src/main/java/$PKG_PATH"
+          cat << JAVA > "$APP_DIR/src/main/java/$PKG_PATH/MainActivity.java"
+          package ${PKG_NAME};
+
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+
+          public class MainActivity extends AppCompatActivity {
+              private WebView webView;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  setContentView(R.layout.activity_main);
+
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+                  }
+
+                  webView = findViewById(R.id.webview);
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onPermissionRequest(final PermissionRequest request) {
+                          runOnUiThread(() -> request.grant(request.getResources()));
+                      }
+                  });
+                  webView.loadUrl("${TARGET_URL}");
+              }
+          }
+          JAVA
+
+          cat << SETTINGS > "$APP_DIR/settings.gradle"
+          rootProject.name = "${APP_LABEL}"
+          include ':app'
+          SETTINGS
+          mkdir -p "$APP_DIR/app"
+          mv "$APP_DIR/build.gradle" "$APP_DIR/app/build.gradle"
+          mv "$APP_DIR/src" "$APP_DIR/app/src"
+
+          gradle -p "$APP_DIR" assembleDebug --no-daemon
+          mkdir -p apk-output
+          cp "$APP_DIR/app/build/outputs/apk/debug/app-debug.apk" "apk-output/${OUT_APK_NAME}"
+          EOF
+
+          chmod +x android-build/build_one.sh
+          cat << 'PROPS' > android-build/local.properties
+          sdk.dir=$ANDROID_HOME
+          PROPS
+
+          cp android-build/local.properties user-app-local.properties
+          ./android-build/build_one.sh "android-build/user" "com.pankhi.user" "Pankhi" "https://pankhi.onrender.com" "Pankhi-User.apk"
+          ./android-build/build_one.sh "android-build/admin" "com.pankhi.admin" "Pankhi Admin" "https://pankhi.onrender.com/?admin=1" "Pankhi-Admin.apk"
+
+      - name: Upload APKs as Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pankhi-APKs
+          path: android-build/apk-output/*.apk
