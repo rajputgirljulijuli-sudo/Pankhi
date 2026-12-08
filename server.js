@@ -61,11 +61,14 @@ const userSchema = new mongoose.Schema({
   coins: { type: Number, default: 50 },
   earnedCoins: { type: Number, default: 0 },
   referralBonusRupees: { type: Number, default: 0 },
+  referredCount: { type: Number, default: 0 },
   referredBy: { type: String, default: '' },
   firstRechargeRewardGiven: { type: Boolean, default: false },
   maleMsgCounter: { type: Number, default: 0 },
   femaleReplyCounter: { type: Number, default: 0 },
   lastReplyRewardAt: { type: Number, default: 0 },
+  lastRoomMsgAt: { type: Number, default: 0 },
+  lastRoomMsgText: { type: String, default: '' },
   leakWarnings: { type: Number, default: 0 },
   isBanned: { type: Boolean, default: false },
   upiId: { type: String, default: '' },
@@ -224,6 +227,7 @@ function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender) {
     createdBy: creatorId || null,
     createdByName: creatorName || 'Pankhi',
     createdByGender: creatorGender || 'room',
+    createdAt: Date.now(),
     hostSeats: [null, null],
     seats: Array(6).fill(null),
     kickedUsers: {},
@@ -234,6 +238,33 @@ function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender) {
 let roomsMap = {
   'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Pankhi', 'room')
 };
+
+function isUserSeatedInRoom(r, userId) {
+  if (!r || !userId) return false;
+  const uidStr = String(userId);
+  const inHost = (r.hostSeats || []).some((h) => h && String(h.userId) === uidStr);
+  const inSeat = (r.seats || []).some((s) => s && String(s.userId) === uidStr);
+  return inHost || inSeat;
+}
+
+function cleanupEmptyDynamicRooms() {
+  const now = Date.now();
+  let listChanged = false;
+  Object.keys(roomsMap).forEach((rid) => {
+    if (rid === 'pankhi-main-room') return;
+    const r = roomsMap[rid];
+    const hasHost = (r.hostSeats || []).some(Boolean);
+    const hasSeat = (r.seats || []).some(Boolean);
+    const ageMs = now - (r.createdAt || now);
+    if (!hasHost && !hasSeat && ageMs > 20000) {
+      delete roomsMap[rid];
+      listChanged = true;
+    }
+  });
+  if (listChanged) {
+    io.emit('rooms:list', getRoomsList());
+  }
+}
 
 function sanitizeRoomForClient(r) {
   return {
@@ -298,6 +329,7 @@ function removeUserFromAllRooms(uid) {
     }
   });
 
+  cleanupEmptyDynamicRooms();
   if (anyChanged) {
     io.emit('rooms:list', getRoomsList());
   }
@@ -309,6 +341,7 @@ function getPairKey(id1, id2) {
 }
 
 async function pruneExpiredMediaAndStaleUsers() {
+  cleanupEmptyDynamicRooms();
   if (mongoose.connection.readyState !== 1) return;
   const cutoff = new Date(Date.now() - 25000);
   try {
@@ -476,11 +509,12 @@ app.post('/api/auth/enter', async (req, res) => {
         const referrer = await User.findById(String(referredBy));
         if (referrer && referrer.phone !== cleanPhone && (!cleanDevice || referrer.deviceId !== cleanDevice)) {
           validRefId = String(referrer._id);
+          referrer.referredCount = (referrer.referredCount || 0) + 1;
           if (referrer.gender === 'female') {
             referrer.referralBonusRupees = (referrer.referralBonusRupees || 0) + 50;
             referrer.earnedCoins = (referrer.earnedCoins || 0) + 100;
-            await referrer.save();
           }
+          await referrer.save();
         }
       }
 
@@ -499,6 +533,7 @@ app.post('/api/auth/enter', async (req, res) => {
         coins: 50,
         earnedCoins: 0,
         referralBonusRupees: 0,
+        referredCount: 0,
         referredBy: validRefId,
         firstRechargeRewardGiven: false,
         following: [],
@@ -583,6 +618,7 @@ app.post('/api/presence/ping', async (req, res) => {
       coins: u?.coins ?? 0,
       earnedCoins: u?.earnedCoins ?? 0,
       referralBonusRupees: u?.referralBonusRupees ?? 0,
+      referredCount: u?.referredCount ?? 0,
       isBanned: Boolean(u?.isBanned)
     });
   } catch (_) {
@@ -1353,11 +1389,9 @@ app.post('/api/admin/delete-user', async (req, res) => {
 
 io.on('connection', (socket) => {
   socket.data.userId = null;
-  socket.data.joinedRoom = 'pankhi-main-room';
+  socket.data.joinedRoom = null;
 
-  socket.join('pankhi-main-room');
   socket.emit('rooms:list', getRoomsList());
-  socket.emit('room:state', sanitizeRoomForClient(roomsMap['pankhi-main-room']));
 
   socket.on('user:online', async ({ userId }) => {
     if (!userId) return;
@@ -1382,12 +1416,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:exit', ({ roomId, userId }) => {
-    const r = roomsMap[roomId] || roomsMap[socket.data.joinedRoom] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || (socket.data.joinedRoom ? roomsMap[socket.data.joinedRoom] : null);
     const uidStr = String(userId || socket.data.userId || '');
     if (uidStr && r) {
       r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uidStr ? null : h));
       r.seats = r.seats.map((s) => (s && String(s.userId) === uidStr ? null : s));
-      io.emit('rooms:list', getRoomsList());
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     }
     if (r) {
@@ -1400,6 +1433,11 @@ io.on('connection', (socket) => {
       socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
       socket.data.audioChannel = null;
     }
+    if (socket.data.joinedRoom === r?.roomId) {
+      socket.data.joinedRoom = null;
+    }
+    cleanupEmptyDynamicRooms();
+    io.emit('rooms:list', getRoomsList());
   });
 
   socket.on('room:create', async ({ userId, name, title }) => {
@@ -1491,6 +1529,7 @@ io.on('connection', (socket) => {
   socket.on('room:leave_host', ({ roomId, userId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === String(userId) ? null : h));
+    cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
@@ -1526,6 +1565,7 @@ io.on('connection', (socket) => {
   socket.on('room:leave_seat', ({ roomId, userId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
+    cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
@@ -1590,11 +1630,31 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:reaction', { roomId: r.roomId, emoji, fromName, at: Date.now() });
   });
 
-  socket.on('room:chat', ({ roomId, senderName, gender, text }) => {
+  // Only seated users can chat inside the room, with anti-spam cooldown & duplicate check
+  socket.on('room:chat', async ({ roomId, senderId, senderName, gender, text }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const clean = String(text || '').trim();
-    if (!clean) return;
+    if (!r || !clean) return;
     if (detectContactOrSocialLeak(clean)) return;
+
+    if (senderId && !isUserSeatedInRoom(r, senderId)) {
+      socket.emit('room:chat_blocked', { error: 'पहले सीट पर बैठें, तभी रूम चैट में लिख पाएंगे' });
+      return;
+    }
+
+    if (senderId) {
+      try {
+        const u = await User.findById(senderId);
+        if (u) {
+          const now = Date.now();
+          if (now - (u.lastRoomMsgAt || 0) < 1200) return;
+          if (u.lastRoomMsgText === clean && now - (u.lastRoomMsgAt || 0) < 5000) return;
+          u.lastRoomMsgAt = now;
+          u.lastRoomMsgText = clean;
+          await u.save();
+        }
+      } catch (_) {}
+    }
 
     const msg = {
       id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6),
@@ -1608,8 +1668,16 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:chat', msg);
   });
 
+  // Strict room-audio signaling: only seated room users or private call channels allowed
   socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
     if (!channel) return;
+    if (channel.startsWith('audio_')) {
+      const rid = channel.replace(/^audio_/, '');
+      const r = roomsMap[rid];
+      if (!r || !isUserSeatedInRoom(r, userId)) {
+        return;
+      }
+    }
     if (socket.data.audioChannel && socket.data.audioChannel !== channel) {
       socket.leave(socket.data.audioChannel);
       socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
