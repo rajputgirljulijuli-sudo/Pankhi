@@ -94,8 +94,8 @@ function makeRoomObject(roomId, title, creatorId, creatorName) {
     title,
     createdBy: creatorId || null,
     createdByName: creatorName || 'Pankhi',
-    hostSeats: [null, null], // 2 Host Seats for girls
-    seats: Array(6).fill(null), // 6 speaker seats
+    hostSeats: [null, null],
+    seats: Array(6).fill(null),
     messages: []
   };
 }
@@ -122,6 +122,23 @@ function getPairKey(id1, id2) {
 function rupeesToCoinsToDeduct(rupees = 2) {
   return Math.max(1, Math.round(rupees * 2.5));
 }
+
+// Mark stale users (no heartbeat in last 35s) as offline
+async function pruneStaleOnlineUsers() {
+  if (mongoose.connection.readyState !== 1) return;
+  const cutoff = new Date(Date.now() - 35000);
+  try {
+    const res = await User.updateMany(
+      { isOnline: true, lastSeen: { $lt: cutoff } },
+      { $set: { isOnline: false } }
+    );
+    if (res.modifiedCount > 0) {
+      io.emit('presence:updated');
+    }
+  } catch (_) {}
+}
+
+setInterval(pruneStaleOnlineUsers, 15000);
 
 app.get('/api/health', async (req, res) => {
   const cfg = await getConfig();
@@ -155,8 +172,36 @@ app.post('/api/admin/dashboard', async (req, res) => {
       return res.status(401).json({ error: 'गलत Admin PIN' });
     }
     const cfg = await getConfig();
-    const users = await User.find({}).sort({ createdAt: -1 }).limit(50);
+    const users = await User.find({}).sort({ createdAt: -1 }).limit(100);
     res.json({ success: true, config: cfg, users });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/reset-offline', async (req, res) => {
+  try {
+    const { pin } = req.body;
+    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
+      return res.status(401).json({ error: 'गलत Admin PIN' });
+    }
+    await User.updateMany({}, { $set: { isOnline: false } });
+    io.emit('presence:updated');
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/delete-user', async (req, res) => {
+  try {
+    const { pin, userId } = req.body;
+    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
+      return res.status(401).json({ error: 'गलत Admin PIN' });
+    }
+    await User.findByIdAndDelete(userId);
+    io.emit('presence:updated');
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -241,7 +286,17 @@ app.post('/api/auth/enter', async (req, res) => {
   }
 });
 
-// Follow / Unfollow a user
+app.post('/api/presence/ping', async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (!userId) return res.json({ success: false });
+    await User.findByIdAndUpdate(userId, { isOnline: true, lastSeen: new Date() });
+    res.json({ success: true });
+  } catch (_) {
+    res.json({ success: false });
+  }
+});
+
 app.post('/api/follow/toggle', async (req, res) => {
   try {
     const { userId, targetUserId } = req.body;
@@ -272,36 +327,44 @@ app.post('/api/follow/toggle', async (req, res) => {
   }
 });
 
-// Get online users + my followed users
 app.get('/api/social/people', async (req, res) => {
   try {
+    await pruneStaleOnlineUsers();
     const { userId } = req.query;
     const me = userId ? await User.findById(userId) : null;
     const followingIds = me ? (me.following || []).map(String) : [];
+    const activeCutoff = new Date(Date.now() - 35000);
 
-    // Online people for discovery/follow
     const onlinePeople = await User.find({
       isOnline: true,
+      lastSeen: { $gte: activeCutoff },
       ...(userId ? { _id: { $ne: userId } } : {})
     }).select('name gender language isOnline earnings');
 
-    // Only users that current user follows (showing Online/Offline accurately)
     const followedPeople = followingIds.length
-      ? await User.find({ _id: { $in: followingIds } }).select('name gender language isOnline earnings')
+      ? await User.find({ _id: { $in: followingIds } }).select('name gender language isOnline lastSeen earnings')
       : [];
+
+    const normalizedFollowed = followedPeople.map((p) => ({
+      _id: p._id,
+      name: p.name,
+      gender: p.gender,
+      language: p.language,
+      earnings: p.earnings,
+      isOnline: Boolean(p.isOnline && p.lastSeen && new Date(p.lastSeen) >= activeCutoff)
+    }));
 
     res.json({
       success: true,
       followingIds,
       onlinePeople,
-      followedPeople
+      followedPeople: normalizedFollowed
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Personal 1-on-1 chat history
 app.get('/api/dm/history', async (req, res) => {
   try {
     const { userA, userB } = req.query;
@@ -368,16 +431,6 @@ app.post('/api/wallet/recharge', async (req, res) => {
       utrRef: utrRef || 'ADMIN_UPI_FLOW',
       user
     });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/hosts', async (req, res) => {
-  try {
-    const hosts = await User.find({ gender: 'female', isOnline: true })
-      .select('name language earnings isOnline');
-    res.json({ success: true, hosts });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -474,7 +527,6 @@ io.on('connection', (socket) => {
     const cleanTitle = String(title || '').trim().slice(0, 40) || `${name || 'Host'} का Room`;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
     const newRoom = makeRoomObject(newId, cleanTitle, userId, name);
-    // Auto-place creating girl in Host Seat #1 if female
     if (userId) {
       newRoom.hostSeats[0] = {
         userId: String(userId),
@@ -497,7 +549,6 @@ io.on('connection', (socket) => {
   socket.on('room:become_host', ({ roomId, hostSeatIndex, userId, name, language }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const idx = hostSeatIndex === 1 ? 1 : 0;
-    // Remove user if already in other host seat
     r.hostSeats = r.hostSeats.map((h) => (h && h.userId === String(userId) ? null : h));
     r.hostSeats[idx] = {
       userId: String(userId),
