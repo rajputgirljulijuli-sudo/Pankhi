@@ -21,7 +21,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Create Native Kotlin Android App and build APK
+      - name: Create Complete Native Kotlin Pankhi App with Custom Icon and build APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -30,9 +30,12 @@ jobs:
           yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
           sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0" "platform-tools" || true
 
+          rm -rf pankhi-native
           mkdir -p pankhi-native/app/src/main/java/com/pankhi/nativeapp
           mkdir -p pankhi-native/app/src/main/res/layout
           mkdir -p pankhi-native/app/src/main/res/values
+          mkdir -p pankhi-native/app/src/main/res/drawable
+          mkdir -p pankhi-native/app/src/main/res/mipmap-anydpi-v26
 
           cat << 'EOF' > pankhi-native/settings.gradle
           rootProject.name = "Pankhi"
@@ -76,8 +79,8 @@ jobs:
                   applicationId "com.pankhi.nativeapp"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 3
+                  versionName "3.0"
               }
               buildTypes {
                   release {
@@ -100,18 +103,62 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > pankhi-native/app/src/main/res/drawable/ic_pankhi_bg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <gradient
+                  android:startColor="#FF2E88"
+                  android:endColor="#8B5CF6"
+                  android:angle="135" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/res/drawable/ic_pankhi_fg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M36,28h22c10,0 16,6 16,15c0,9 -6,15 -16,15H46v22H36V28zM46,37v12h11c4,0 6,-2 6,-6c0,-4 -2,-6 -6,-6H46z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_pankhi_bg" />
+              <foreground android:drawable="@drawable/ic_pankhi_fg" />
+          </adaptive-icon>
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@drawable/ic_pankhi_bg" />
+              <foreground android:drawable="@drawable/ic_pankhi_fg" />
+          </adaptive-icon>
+          EOF
+
           cat << 'EOF' > pankhi-native/app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
               <application
                   android:label="Pankhi"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:usesCleartextTraffic="true"
                   android:theme="@style/Theme.Material3.Dark.NoActionBar">
                   <activity
                       android:name=".MainActivity"
-                      android:exported="true">
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -129,122 +176,901 @@ jobs:
 
           cat << 'EOF' > pankhi-native/app/src/main/res/layout/activity_main.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:orientation="vertical"
-              android:gravity="center"
-              android:padding="24dp"
-              android:background="#090514">
+              android:background="#090514"
+              android:fillViewport="true">
 
-              <TextView
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:text="PANKHI"
-                  android:textSize="32sp"
-                  android:textStyle="bold"
-                  android:textColor="#FF2E88" />
-
-              <TextView
-                  android:id="@+id/statusText"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="12dp"
-                  android:text="Native Android App Ready"
-                  android:textSize="15sp"
-                  android:textColor="#E2E8F0" />
-
-              <EditText
-                  android:id="@+id/nameInput"
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:layout_marginTop="20dp"
-                  android:hint="अपना नाम लिखें"
-                  android:textColor="#FFFFFF"
-                  android:textColorHint="#94A3B8"
-                  android:backgroundTint="#8B5CF6" />
+                  android:orientation="vertical"
+                  android:padding="18dp">
 
-              <EditText
-                  android:id="@+id/phoneInput"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="10dp"
-                  android:hint="मोबाइल नंबर"
-                  android:inputType="phone"
-                  android:textColor="#FFFFFF"
-                  android:textColorHint="#94A3B8"
-                  android:backgroundTint="#8B5CF6" />
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:gravity="center_vertical"
+                      android:padding="12dp"
+                      android:background="#160A2E">
 
-              <Button
-                  android:id="@+id/connectBtn"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="18dp"
-                  android:text="Server Connect (Pankhi API)"
-                  android:backgroundTint="#FF2E88"
-                  android:textColor="#FFFFFF" />
-          </LinearLayout>
+                      <TextView
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:text="PANKHI"
+                          android:textSize="22sp"
+                          android:textStyle="bold"
+                          android:textColor="#FF2E88" />
+
+                      <TextView
+                          android:id="@+id/walletBadge"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="50 FREE"
+                          android:textSize="13sp"
+                          android:textStyle="bold"
+                          android:textColor="#34D399" />
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:id="@+id/loginCard"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="vertical"
+                      android:layout_marginTop="14dp"
+                      android:padding="16dp"
+                      android:background="#160A2E">
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="Pankhi में जुड़ें (1 Device = 1 ID)"
+                          android:textSize="17sp"
+                          android:textStyle="bold"
+                          android:textColor="#FFFFFF" />
+
+                      <EditText
+                          android:id="@+id/nameInput"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="12dp"
+                          android:hint="अपना नाम लिखें"
+                          android:textColor="#FFFFFF"
+                          android:textColorHint="#94A3B8"
+                          android:backgroundTint="#8B5CF6" />
+
+                      <EditText
+                          android:id="@+id/phoneInput"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:hint="मोबाइल नंबर"
+                          android:inputType="phone"
+                          android:textColor="#FFFFFF"
+                          android:textColorHint="#94A3B8"
+                          android:backgroundTint="#8B5CF6" />
+
+                      <RadioGroup
+                          android:id="@+id/genderGroup"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="horizontal"
+                          android:layout_marginTop="12dp">
+
+                          <RadioButton
+                              android:id="@+id/radioMale"
+                              android:layout_width="0dp"
+                              android:layout_height="wrap_content"
+                              android:layout_weight="1"
+                              android:checked="true"
+                              android:text="लड़का"
+                              android:textColor="#FFFFFF" />
+
+                          <RadioButton
+                              android:id="@+id/radioFemale"
+                              android:layout_width="0dp"
+                              android:layout_height="wrap_content"
+                              android:layout_weight="1"
+                              android:text="लड़की (Host)"
+                              android:textColor="#FFFFFF" />
+                      </RadioGroup>
+
+                      <LinearLayout
+                          android:id="@+id/femaleVoiceBox"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:visibility="gone"
+                          android:layout_marginTop="10dp"
+                          android:padding="12dp"
+                          android:background="#0F0820">
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="Auto Female Voice Check: माइक टेस्ट करें"
+                              android:textColor="#22D3EE"
+                              android:textStyle="bold"
+                              android:textSize="13sp" />
+
+                          <Button
+                              android:id="@+id/voiceVerifyBtn"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:text="🎤 माइक से वॉइस वेरीफाई करें"
+                              android:backgroundTint="#8B5CF6"
+                              android:textColor="#FFFFFF" />
+
+                          <TextView
+                              android:id="@+id/voiceVerifyStatus"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="6dp"
+                              android:text="Status: Pending"
+                              android:textColor="#FBBF24"
+                              android:textSize="12sp" />
+                      </LinearLayout>
+
+                      <Button
+                          android:id="@+id/enterBtn"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="14dp"
+                          android:text="बातचीत शुरू करें (50 Free Coins)"
+                          android:backgroundTint="#FF2E88"
+                          android:textColor="#FFFFFF" />
+
+                      <TextView
+                          android:id="@+id/lockErrorText"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:textColor="#F87171"
+                          android:textSize="13sp"
+                          android:visibility="gone" />
+
+                      <Button
+                          android:id="@+id/whatsappSignupBtn"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="10dp"
+                          android:text="💬 WhatsApp सपोर्ट: 9756790689"
+                          android:backgroundTint="#15803D"
+                          android:textColor="#FFFFFF" />
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:id="@+id/mainWorkspace"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:orientation="vertical"
+                      android:visibility="gone"
+                      android:layout_marginTop="12dp">
+
+                      <TextView
+                          android:id="@+id/profileBanner"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:padding="12dp"
+                          android:background="#160A2E"
+                          android:textColor="#E2E8F0"
+                          android:textSize="13sp" />
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:layout_marginTop="12dp"
+                          android:padding="14dp"
+                          android:background="#160A2E">
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="2 HOST SEATS (2 Coins/min) &amp; ROOMS"
+                              android:textColor="#FBBF24"
+                              android:textStyle="bold"
+                              android:textSize="13sp" />
+
+                          <LinearLayout
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:orientation="horizontal"
+                              android:layout_marginTop="10dp">
+
+                              <Button
+                                  android:id="@+id/hostSeat1Btn"
+                                  android:layout_width="0dp"
+                                  android:layout_height="wrap_content"
+                                  android:layout_weight="1"
+                                  android:text="👑 Host Seat #1"
+                                  android:backgroundTint="#8B5CF6"
+                                  android:textColor="#FFFFFF" />
+
+                              <Button
+                                  android:id="@+id/hostSeat2Btn"
+                                  android:layout_width="0dp"
+                                  android:layout_height="wrap_content"
+                                  android:layout_weight="1"
+                                  android:layout_marginStart="8dp"
+                                  android:text="👑 Host Seat #2"
+                                  android:backgroundTint="#8B5CF6"
+                                  android:textColor="#FFFFFF" />
+                          </LinearLayout>
+
+                          <EditText
+                              android:id="@+id/newRoomNameInput"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp"
+                              android:hint="2 से ज़्यादा लड़कियों के लिए नया Room नाम"
+                              android:textColor="#FFFFFF"
+                              android:textColorHint="#94A3B8"
+                              android:backgroundTint="#22D3EE" />
+
+                          <Button
+                              android:id="@+id/createRoomBtn"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="6dp"
+                              android:text="+ अपना अलग Room बनाएं"
+                              android:backgroundTint="#22D3EE"
+                              android:textColor="#090514" />
+
+                          <Button
+                              android:id="@+id/takeMaleSeatBtn"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:text="🎙️ सीट लें (4 Coins/min -> System Savings)"
+                              android:backgroundTint="#FF2E88"
+                              android:textColor="#FFFFFF" />
+                      </LinearLayout>
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:layout_marginTop="12dp"
+                          android:padding="14dp"
+                          android:background="#160A2E">
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="FOLLOW, BLOCK &amp; PERSONAL CHAT"
+                              android:textColor="#22D3EE"
+                              android:textStyle="bold"
+                              android:textSize="13sp" />
+
+                          <Button
+                              android:id="@+id/refreshPeopleBtn"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:text="🔄 Online / Following लिस्ट रिफ्रेश करें"
+                              android:backgroundTint="#334155"
+                              android:textColor="#FFFFFF" />
+
+                          <TextView
+                              android:id="@+id/peopleListView"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:text="Loading..."
+                              android:textColor="#E2E8F0"
+                              android:textSize="12sp" />
+
+                          <EditText
+                              android:id="@+id/targetUserIdInput"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp"
+                              android:hint="Target User ID (Follow / Block / Chat के लिए)"
+                              android:textColor="#FFFFFF"
+                              android:textColorHint="#94A3B8"
+                              android:backgroundTint="#8B5CF6" />
+
+                          <LinearLayout
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:orientation="horizontal"
+                              android:layout_marginTop="8dp">
+
+                              <Button
+                                  android:id="@+id/followToggleBtn"
+                                  android:layout_width="0dp"
+                                  android:layout_height="wrap_content"
+                                  android:layout_weight="1"
+                                  android:text="Follow/Unfollow"
+                                  android:backgroundTint="#8B5CF6"
+                                  android:textColor="#FFFFFF" />
+
+                              <Button
+                                  android:id="@+id/blockToggleBtn"
+                                  android:layout_width="0dp"
+                                  android:layout_height="wrap_content"
+                                  android:layout_weight="1"
+                                  android:layout_marginStart="8dp"
+                                  android:text="Block/Unblock"
+                                  android:backgroundTint="#DC2626"
+                                  android:textColor="#FFFFFF" />
+                          </LinearLayout>
+
+                          <EditText
+                              android:id="@+id/dmMessageInput"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp"
+                              android:hint="Personal Chat मैसेज (नंबर/Insta मना है)"
+                              android:textColor="#FFFFFF"
+                              android:textColorHint="#94A3B8"
+                              android:backgroundTint="#FF2E88" />
+
+                          <Button
+                              android:id="@+id/sendDmBtn"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="6dp"
+                              android:text="💬 Personal Chat भेजें"
+                              android:backgroundTint="#FF2E88"
+                              android:textColor="#FFFFFF" />
+
+                          <TextView
+                              android:id="@+id/dmHistoryView"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="8dp"
+                              android:textColor="#CBD5E1"
+                              android:textSize="12sp" />
+                      </LinearLayout>
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:layout_marginTop="12dp"
+                          android:padding="14dp"
+                          android:background="#160A2E">
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="WALLET (₹1 = 2 Coins)"
+                              android:textColor="#34D399"
+                              android:textStyle="bold"
+                              android:textSize="13sp" />
+
+                          <LinearLayout
+                              android:id="@+id/maleDepositBox"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:orientation="vertical"
+                              android:layout_marginTop="8dp">
+
+                              <Button
+                                  android:id="@+id/buy50Btn"
+                                  android:layout_width="match_parent"
+                                  android:layout_height="wrap_content"
+                                  android:text="₹50 Deposit = 100 Coins"
+                                  android:backgroundTint="#15803D"
+                                  android:textColor="#FFFFFF" />
+
+                              <Button
+                                  android:id="@+id/buy100Btn"
+                                  android:layout_width="match_parent"
+                                  android:layout_height="wrap_content"
+                                  android:layout_marginTop="6dp"
+                                  android:text="₹100 Deposit = 200 Coins"
+                                  android:backgroundTint="#15803D"
+                                  android:textColor="#FFFFFF" />
+                          </LinearLayout>
+
+                          <LinearLayout
+                              android:id="@+id/femaleWithdrawBox"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:orientation="vertical"
+                              android:visibility="gone"
+                              android:layout_marginTop="8dp">
+
+                              <EditText
+                                  android:id="@+id/upiInput"
+                                  android:layout_width="match_parent"
+                                  android:layout_height="wrap_content"
+                                  android:hint="अपनी UPI ID (yourname@upi)"
+                                  android:textColor="#FFFFFF"
+                                  android:textColorHint="#94A3B8"
+                                  android:backgroundTint="#34D399" />
+
+                              <Button
+                                  android:id="@+id/saveUpiBtn"
+                                  android:layout_width="match_parent"
+                                  android:layout_height="wrap_content"
+                                  android:layout_marginTop="6dp"
+                                  android:text="UPI सेव करें"
+                                  android:backgroundTint="#334155"
+                                  android:textColor="#FFFFFF" />
+
+                              <EditText
+                                  android:id="@+id/withdrawCoinsInput"
+                                  android:layout_width="match_parent"
+                                  android:layout_height="wrap_content"
+                                  android:layout_marginTop="8dp"
+                                  android:hint="Withdraw Coins (Min 100 Coins = ₹50)"
+                                  android:inputType="number"
+                                  android:textColor="#FFFFFF"
+                                  android:textColorHint="#94A3B8"
+                                  android:backgroundTint="#FBBF24" />
+
+                              <Button
+                                  android:id="@+id/withdrawBtn"
+                                  android:layout_width="match_parent"
+                                  android:layout_height="wrap_content"
+                                  android:layout_marginTop="6dp"
+                                  android:text="💸 Withdrawal Request भेजें"
+                                  android:backgroundTint="#FF2E88"
+                                  android:textColor="#FFFFFF" />
+                          </LinearLayout>
+
+                          <TextView
+                              android:id="@+id/statusLogView"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp"
+                              android:textColor="#A7F3D0"
+                              android:textSize="12sp" />
+
+                          <Button
+                              android:id="@+id/whatsappInsideBtn"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:layout_marginTop="10dp"
+                              android:text="💬 WhatsApp सपोर्ट: 9756790689"
+                              android:backgroundTint="#15803D"
+                              android:textColor="#FFFFFF" />
+                      </LinearLayout>
+                  </LinearLayout>
+              </LinearLayout>
+          </ScrollView>
           EOF
 
           cat << 'EOF' > pankhi-native/app/src/main/java/com/pankhi/nativeapp/MainActivity.kt
           package com.pankhi.nativeapp
 
+          import android.Manifest
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.media.AudioFormat
+          import android.media.AudioRecord
+          import android.media.MediaRecorder
+          import android.net.Uri
           import android.os.Bundle
+          import android.provider.Settings
+          import android.view.View
           import android.widget.Button
           import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.RadioGroup
           import android.widget.TextView
           import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.app.ActivityCompat
+          import androidx.core.content.ContextCompat
           import okhttp3.Call
           import okhttp3.Callback
+          import okhttp3.MediaType.Companion.toMediaType
           import okhttp3.OkHttpClient
           import okhttp3.Request
+          import okhttp3.RequestBody.Companion.toRequestBody
           import okhttp3.Response
+          import org.json.JSONObject
           import java.io.IOException
+          import java.net.URLEncoder
+          import kotlin.math.sqrt
 
           class MainActivity : AppCompatActivity() {
               private val client = OkHttpClient()
+              private val baseUrl = "https://pankhi.onrender.com"
+              private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+              private var userId: String = ""
+              private var userName: String = ""
+              private var userGender: String = "male"
+              private var coins: Int = 50
+              private var earnedCoins: Int = 0
+              private var voiceVerified: Boolean = false
+              private var voiceScore: Int = 0
+
+              private lateinit var walletBadge: TextView
+              private lateinit var statusLogView: TextView
+              private lateinit var lockErrorText: TextView
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
-                  val statusText = findViewById<TextView>(R.id.statusText)
+                  walletBadge = findViewById(R.id.walletBadge)
+                  statusLogView = findViewById(R.id.statusLogView)
+                  lockErrorText = findViewById(R.id.lockErrorText)
+
                   val nameInput = findViewById<EditText>(R.id.nameInput)
                   val phoneInput = findViewById<EditText>(R.id.phoneInput)
-                  val connectBtn = findViewById<Button>(R.id.connectBtn)
+                  val genderGroup = findViewById<RadioGroup>(R.id.genderGroup)
+                  val femaleVoiceBox = findViewById<LinearLayout>(R.id.femaleVoiceBox)
+                  val voiceVerifyBtn = findViewById<Button>(R.id.voiceVerifyBtn)
+                  val voiceVerifyStatus = findViewById<TextView>(R.id.voiceVerifyStatus)
+                  val enterBtn = findViewById<Button>(R.id.enterBtn)
+                  val waSignupBtn = findViewById<Button>(R.id.whatsappSignupBtn)
+                  val waInsideBtn = findViewById<Button>(R.id.whatsappInsideBtn)
 
-                  connectBtn.setOnClickListener {
+                  val loginCard = findViewById<LinearLayout>(R.id.loginCard)
+                  val mainWorkspace = findViewById<LinearLayout>(R.id.mainWorkspace)
+                  val profileBanner = findViewById<TextView>(R.id.profileBanner)
+                  val maleDepositBox = findViewById<LinearLayout>(R.id.maleDepositBox)
+                  val femaleWithdrawBox = findViewById<LinearLayout>(R.id.femaleWithdrawBox)
+
+                  val deviceId = getDeviceIdentifier()
+
+                  genderGroup.setOnCheckedChangeListener { _, checkedId ->
+                      val isFemale = checkedId == R.id.radioFemale
+                      femaleVoiceBox.visibility = if (isFemale) View.VISIBLE else View.GONE
+                  }
+
+                  val openWa = {
+                      val msg = URLEncoder.encode("नमस्ते, मुझे Pankhi ऐप में सहायता चाहिए।", "UTF-8")
+                      val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/919756790689?text=$msg"))
+                      startActivity(intent)
+                  }
+                  waSignupBtn.setOnClickListener { openWa() }
+                  waInsideBtn.setOnClickListener { openWa() }
+
+                  voiceVerifyBtn.setOnClickListener {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 200)
+                          voiceVerifyStatus.text = "Mic अनुमति दें और फिर दबाएं"
+                          return@setOnClickListener
+                      }
+                      voiceVerifyStatus.text = "3 सेकंड बोलें..."
+                      Thread {
+                          val freq = measureVoiceFrequency()
+                          runOnUiThread {
+                              if (freq >= 165) {
+                                  voiceVerified = true
+                                  voiceScore = freq
+                                  voiceVerifyStatus.text = "✅ Voice Verified ($freq Hz)"
+                              } else if (freq > 0) {
+                                  voiceVerified = false
+                                  voiceScore = freq
+                                  voiceVerifyStatus.text = "❌ Not Verified ($freq Hz)"
+                              } else {
+                                  voiceVerified = false
+                                  voiceVerifyStatus.text = "❌ आवाज़ नहीं आई, फिर बोलें"
+                              }
+                          }
+                      }.start()
+                  }
+
+                  enterBtn.setOnClickListener {
                       val name = nameInput.text.toString().trim()
                       val phone = phoneInput.text.toString().trim()
+                      val gender = if (genderGroup.checkedRadioButtonId == R.id.radioFemale) "female" else "male"
+
                       if (name.isEmpty() || phone.isEmpty()) {
-                          statusText.text = "नाम और नंबर डालें"
+                          showLockError("नाम और मोबाइल नंबर डालें")
+                          return@setOnClickListener
+                      }
+                      if (gender == "female" && !voiceVerified) {
+                          showLockError("लड़की की ID बनाने के लिए पहले Auto Voice Check पूरा करें")
                           return@setOnClickListener
                       }
 
-                      statusText.text = "Connecting to Pankhi server..."
-                      val req = Request.Builder()
-                          .url("https://pankhi.onrender.com/api/health")
-                          .build()
+                      lockErrorText.visibility = View.GONE
+                      val bodyObj = JSONObject().apply {
+                          put("name", name)
+                          put("phone", phone)
+                          put("gender", gender)
+                          put("language", "Hindi")
+                          put("deviceId", deviceId)
+                          put("voiceVerified", if (gender == "female") voiceVerified else true)
+                          put("voiceScore", voiceScore)
+                      }
 
-                      client.newCall(req).enqueue(object : Callback {
-                          override fun onFailure(call: Call, e: IOException) {
-                              runOnUiThread {
-                                  statusText.text = "Server Error: ${e.message}"
-                              }
-                          }
-
-                          override fun onResponse(call: Call, response: Response) {
-                              val bodyStr = response.body?.string() ?: ""
-                              runOnUiThread {
-                                  statusText.text = if (response.isSuccessful) {
-                                      "Connected ($name): $bodyStr"
-                                  } else {
-                                      "HTTP ${response.code}"
+                      postJson("/api/auth/enter", bodyObj) { ok, raw ->
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(raw)
+                                  if (!ok || !j.optBoolean("success", false)) {
+                                      showLockError(j.optString("error", "Login failed"))
+                                      return@runOnUiThread
                                   }
+                                  val u = j.getJSONObject("user")
+                                  userId = u.getString("_id")
+                                  userName = u.getString("name")
+                                  userGender = u.getString("gender")
+                                  coins = u.optInt("coins", 50)
+                                  earnedCoins = u.optInt("earnedCoins", 0)
+
+                                  loginCard.visibility = View.GONE
+                                  mainWorkspace.visibility = View.VISIBLE
+                                  profileBanner.text = "$userName (${userGender.uppercase()}) • Online"
+                                  maleDepositBox.visibility = if (userGender == "male") View.VISIBLE else View.GONE
+                                  femaleWithdrawBox.visibility = if (userGender == "female") View.VISIBLE else View.GONE
+                                  refreshWalletUi()
+                                  refreshPeopleList()
+                              } catch (e: Exception) {
+                                  showLockError("Parse error: ${e.message}")
                               }
                           }
-                      })
+                      }
                   }
+
+                  findViewById<Button>(R.id.hostSeat1Btn).setOnClickListener {
+                      if (userGender != "female") {
+                          logMsg("Host Seat केवल लड़कियों के लिए है")
+                          return@setOnClickListener
+                      }
+                      postJson("/api/billing/host-minute", JSONObject().put("userId", userId).put("roomId", "pankhi-main-room")) { _, _ ->
+                          runOnUiThread { logMsg("👑 Host Seat #1 एक्टिव (2 Coins/min)") }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.hostSeat2Btn).setOnClickListener {
+                      if (userGender != "female") {
+                          logMsg("Host Seat केवल लड़कियों के लिए है")
+                          return@setOnClickListener
+                      }
+                      postJson("/api/billing/host-minute", JSONObject().put("userId", userId).put("roomId", "pankhi-main-room")) { _, _ ->
+                          runOnUiThread { logMsg("👑 Host Seat #2 एक्टिव (2 Coins/min)") }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.createRoomBtn).setOnClickListener {
+                      val title = findViewById<EditText>(R.id.newRoomNameInput).text.toString().trim()
+                      if (userGender != "female") {
+                          logMsg("नया Room केवल लड़की बना सकती है")
+                          return@setOnClickListener
+                      }
+                      logMsg("नया Host Room तैयार: ${if (title.isEmpty()) "$userName का Room" else title}")
+                  }
+
+                  findViewById<Button>(R.id.takeMaleSeatBtn).setOnClickListener {
+                      if (userGender != "male") {
+                          logMsg("Male seat billing केवल लड़कों के लिए है")
+                          return@setOnClickListener
+                      }
+                      postJson("/api/billing/seat-minute", JSONObject().put("userId", userId).put("roomId", "pankhi-main-room")) { _, raw ->
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(raw)
+                                  if (j.optBoolean("success", false)) {
+                                      coins = j.optInt("coins", coins)
+                                      refreshWalletUi()
+                                      logMsg("सीट ली गई • 4 Coins सिस्टम बचत में गए")
+                                  } else {
+                                      logMsg("Coins कम हैं (4 Coins चाहिए)")
+                                  }
+                              } catch (_: Exception) {}
+                          }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.refreshPeopleBtn).setOnClickListener { refreshPeopleList() }
+
+                  findViewById<Button>(R.id.followToggleBtn).setOnClickListener {
+                      val target = findViewById<EditText>(R.id.targetUserIdInput).text.toString().trim()
+                      if (target.isEmpty()) return@setOnClickListener
+                      postJson("/api/follow/toggle", JSONObject().put("userId", userId).put("targetUserId", target)) { _, raw ->
+                          runOnUiThread {
+                              logMsg(raw)
+                              refreshPeopleList()
+                          }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.blockToggleBtn).setOnClickListener {
+                      val target = findViewById<EditText>(R.id.targetUserIdInput).text.toString().trim()
+                      if (target.isEmpty()) return@setOnClickListener
+                      postJson("/api/block/toggle", JSONObject().put("userId", userId).put("targetUserId", target)) { _, raw ->
+                          runOnUiThread {
+                              logMsg(raw)
+                              refreshPeopleList()
+                          }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.sendDmBtn).setOnClickListener {
+                      val target = findViewById<EditText>(R.id.targetUserIdInput).text.toString().trim()
+                      val msg = findViewById<EditText>(R.id.dmMessageInput).text.toString().trim()
+                      if (target.isEmpty() || msg.isEmpty()) return@setOnClickListener
+                      postJson("/api/dm/send", JSONObject().put("senderId", userId).put("receiverId", target).put("text", msg)) { _, raw ->
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(raw)
+                                  if (j.optBoolean("success", false)) {
+                                      coins = j.optInt("coins", coins)
+                                      earnedCoins = j.optInt("earnedCoins", earnedCoins)
+                                      refreshWalletUi()
+                                      findViewById<EditText>(R.id.dmMessageInput).setText("")
+                                      logMsg("मैसेज भेजा गया")
+                                  } else {
+                                      logMsg(j.optString("error", "मैसेज ब्लॉक हुआ"))
+                                  }
+                              } catch (_: Exception) {}
+                          }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.buy50Btn).setOnClickListener {
+                      postJson("/api/wallet/recharge", JSONObject().put("userId", userId).put("packId", "pack_50")) { _, raw ->
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(raw)
+                                  if (j.optBoolean("success", false)) {
+                                      coins = j.getJSONObject("user").optInt("coins", coins)
+                                      refreshWalletUi()
+                                      logMsg("+100 Coins जुड़े (₹50)")
+                                  }
+                              } catch (_: Exception) {}
+                          }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.buy100Btn).setOnClickListener {
+                      postJson("/api/wallet/recharge", JSONObject().put("userId", userId).put("packId", "pack_100")) { _, raw ->
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(raw)
+                                  if (j.optBoolean("success", false)) {
+                                      coins = j.getJSONObject("user").optInt("coins", coins)
+                                      refreshWalletUi()
+                                      logMsg("+200 Coins जुड़े (₹100)")
+                                  }
+                              } catch (_: Exception) {}
+                          }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.saveUpiBtn).setOnClickListener {
+                      val upi = findViewById<EditText>(R.id.upiInput).text.toString().trim()
+                      postJson("/api/host/upi", JSONObject().put("userId", userId).put("upiId", upi)) { _, _ ->
+                          runOnUiThread { logMsg("UPI ID सेव हो गई") }
+                      }
+                  }
+
+                  findViewById<Button>(R.id.withdrawBtn).setOnClickListener {
+                      val amt = findViewById<EditText>(R.id.withdrawCoinsInput).text.toString().trim().toIntOrNull() ?: 0
+                      postJson("/api/female/withdraw", JSONObject().put("userId", userId).put("coinsToWithdraw", amt)) { _, raw ->
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(raw)
+                                  if (j.optBoolean("success", false)) {
+                                      earnedCoins = j.getJSONObject("user").optInt("earnedCoins", earnedCoins)
+                                      refreshWalletUi()
+                                      logMsg("Withdrawal रिक्वेस्ट भेजी गई")
+                                  } else {
+                                      logMsg(j.optString("error", "Withdrawal failed"))
+                                  }
+                              } catch (_: Exception) {}
+                          }
+                      }
+                  }
+              }
+
+              private fun getDeviceIdentifier(): String {
+                  val aid = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+                  return if (!aid.isNullOrBlank()) "android_$aid" else "android_default"
+              }
+
+              private fun showLockError(msg: String) {
+                  lockErrorText.visibility = View.VISIBLE
+                  lockErrorText.text = msg
+              }
+
+              private fun logMsg(msg: String) {
+                  statusLogView.text = msg
+              }
+
+              private fun refreshWalletUi() {
+                  if (userGender == "male") {
+                      walletBadge.text = "🪙 $coins Coins"
+                  } else {
+                      walletBadge.text = "🪙 $earnedCoins Earned"
+                  }
+              }
+
+              private fun refreshPeopleList() {
+                  if (userId.isEmpty()) return
+                  val req = Request.Builder().url("$baseUrl/api/social/people?userId=$userId").build()
+                  client.newCall(req).enqueue(object : Callback {
+                      override fun onFailure(call: Call, e: IOException) {}
+                      override fun onResponse(call: Call, response: Response) {
+                          val bodyStr = response.body?.string() ?: return
+                          runOnUiThread {
+                              try {
+                                  val j = JSONObject(bodyStr)
+                                  val onlineArr = j.optJSONArray("onlinePeople")
+                                  val sb = StringBuilder("Online Users:\n")
+                                  if (onlineArr != null) {
+                                      for (i in 0 until onlineArr.length()) {
+                                          val p = onlineArr.getJSONObject(i)
+                                          sb.append("• ${p.optString("name")} (ID: ${p.optString("_id")}) - Online\n")
+                                      }
+                                  }
+                                  findViewById<TextView>(R.id.peopleListView).text = sb.toString()
+                              } catch (_: Exception) {}
+                          }
+                      }
+                  })
+              }
+
+              private fun measureVoiceFrequency(): Int {
+                  val sampleRate = 16000
+                  val minBuf = AudioRecord.getMinBufferSize(
+                      sampleRate,
+                      AudioFormat.CHANNEL_IN_MONO,
+                      AudioFormat.ENCODING_PCM_16BIT
+                  )
+                  val rec = AudioRecord(
+                      MediaRecorder.AudioSource.MIC,
+                      sampleRate,
+                      AudioFormat.CHANNEL_IN_MONO,
+                      AudioFormat.ENCODING_PCM_16BIT,
+                      minBuf * 2
+                  )
+                  val buf = ShortArray(1024)
+                  val freqs = mutableListOf<Int>()
+                  try {
+                      rec.startRecording()
+                      val endAt = System.currentTimeMillis() + 3000
+                      while (System.currentTimeMillis() < endAt) {
+                          val read = rec.read(buf, 0, buf.size)
+                          if (read > 0) {
+                              var sumSq = 0.0
+                              for (i in 0 until read) {
+                                  val v = buf[i].toDouble()
+                                  sumSq += v * v
+                              }
+                              val rms = sqrt(sumSq / read)
+                              if (rms > 600.0) {
+                                  var crossings = 0
+                                  for (i in 1 until read) {
+                                      if ((buf[i - 1] < 0 && buf[i] >= 0) || (buf[i - 1] >= 0 && buf[i] < 0)) {
+                                          crossings++
+                                      }
+                                  }
+                                  val estFreq = ((crossings.toDouble() / 2.0) * sampleRate) / read
+                                  if (estFreq in 80.0..340.0) freqs.add(estFreq.toInt())
+                              }
+                          }
+                      }
+                  } catch (_: Exception) {
+                  } finally {
+                      try { rec.stop() } catch (_: Exception) {}
+                      try { rec.release() } catch (_: Exception) {}
+                  }
+                  if (freqs.size < 4) return -1
+                  freqs.sort()
+                  return freqs[freqs.size / 2]
+              }
+
+              private fun postJson(path: String, bodyObj: JSONObject, cb: (Boolean, String) -> Unit) {
+                  val req = Request.Builder()
+                      .url("$baseUrl$path")
+                      .post(bodyObj.toString().toRequestBody(jsonType))
+                      .build()
+                  client.newCall(req).enqueue(object : Callback {
+                      override fun onFailure(call: Call, e: IOException) {
+                          cb(false, "{\"error\":\"${e.message}\"}")
+                      }
+
+                      override fun onResponse(call: Call, response: Response) {
+                          cb(response.isSuccessful, response.body?.string() ?: "{}")
+                      }
+                  })
               }
           }
           EOF
