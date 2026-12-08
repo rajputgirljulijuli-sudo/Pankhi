@@ -208,6 +208,16 @@
       color: #fca5a5;
     }
 
+    .lock-alert {
+      margin-top: 12px;
+      padding: 13px;
+      border-radius: 16px;
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      background: rgba(248, 113, 113, 0.14);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
     .room-pills {
       display: flex;
       gap: 8px;
@@ -405,6 +415,7 @@
       font-size: 12px;
       margin-bottom: 7px;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .dock {
@@ -478,7 +489,7 @@
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span>Pankhi में जुड़ें</span>
-        <span style="font-size:11px; color:var(--emerald);">Instant Entry</span>
+        <span style="font-size:11px; color:var(--emerald);">1 Device • 1 ID</span>
       </div>
       <div class="input-group">
         <label class="input-label">नाम</label>
@@ -504,6 +515,11 @@
         </select>
       </div>
       <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें</button>
+
+      <div class="lock-alert hidden" id="deviceLockBox">
+        <div id="deviceLockMsg" style="font-weight:800; color:#fca5a5; margin-bottom:8px;"></div>
+        <div id="adminContactAction" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+      </div>
     </div>
 
     <div id="screenRoom" class="hidden">
@@ -623,7 +639,7 @@
       <div class="panel">
         <div class="panel-title">
           <span>Admin Panel</span>
-          <span style="font-size:11px; color:var(--gold);">Payment & Settings</span>
+          <span style="font-size:11px; color:var(--gold);">Device & Payment Control</span>
         </div>
         <div class="input-group">
           <label class="input-label">Admin PIN</label>
@@ -634,15 +650,20 @@
 
       <div class="panel hidden" id="adminControlsBox">
         <div class="panel-title">
-          <span>पेमेंट डिटेल्स व मोड</span>
+          <span>सेटिंग्स व कांटेक्ट</span>
           <span style="font-size:11px; color:var(--emerald);" id="adminModeLabel">FREE MODE</span>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Admin Contact नंबर / WhatsApp (ब्लॉक होने पर यूज़र को दिखेगा)</label>
+          <input type="text" id="adminContactInp" placeholder="जैसे: 9198XXXXXXXX" />
         </div>
 
         <div class="input-group">
           <label class="input-label">App Mode</label>
           <select id="adminFreeModeSel">
             <option value="true">Free Mode ON (अभी फ्री)</option>
-            <option value="false">Charge Mode ON (₹2/min कटौती • ₹1/min कमाई)</option>
+            <option value="false">Charge Mode ON</option>
           </select>
         </div>
 
@@ -672,11 +693,11 @@
           </div>
         </div>
 
-        <button class="cta-btn" onclick="saveAdminSettings()">सेटिंग्स व पेमेंट सेव करें</button>
+        <button class="cta-btn" onclick="saveAdminSettings()">सेटिंग्स सेव करें</button>
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
-            <span>Registered Users</span>
+            <span>Users & Device Locks</span>
             <div style="display:flex; gap:6px; align-items:center;">
               <button class="pill-btn" onclick="resetAllOffline()">All Offline</button>
               <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
@@ -697,6 +718,17 @@
   <script>
     const socket = io();
     const isSecretAdminUrl = new URLSearchParams(window.location.search).get('admin') === '1';
+
+    function getOrCreateDeviceId() {
+      let id = localStorage.getItem('pankhi_device_id');
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+        localStorage.setItem('pankhi_device_id', id);
+      }
+      return id;
+    }
+
+    const myDeviceId = getOrCreateDeviceId();
 
     let me = null;
     let chosenGender = 'male';
@@ -723,6 +755,7 @@
       adminUpiId: '',
       adminPayeeName: 'Pankhi',
       paymentNote: 'Coins Recharge',
+      adminContact: '',
       packs: [
         { id: 'pack_100', rupees: 100, coins: 250 },
         { id: 'pack_500', rupees: 500, coins: 750 }
@@ -901,19 +934,52 @@
       document.getElementById('createRoomBox').classList.toggle('hidden', me.gender !== 'female');
     }
 
+    function showDeviceLockAlert(msgText, contactVal) {
+      const box = document.getElementById('deviceLockBox');
+      const msgEl = document.getElementById('deviceLockMsg');
+      const actEl = document.getElementById('adminContactAction');
+      box.classList.remove('hidden');
+      msgEl.textContent = msgText;
+
+      const cleanNum = String(contactVal || appConfig.adminContact || '').replace(/[^0-9]/g, '');
+      if (cleanNum) {
+        actEl.innerHTML = `
+          <a class="pill-btn" style="text-decoration:none;" href="tel:${cleanNum}">📞 Admin को कॉल करें</a>
+          <a class="pill-btn" style="text-decoration:none;" target="_blank" href="https://wa.me/${cleanNum}?text=${encodeURIComponent('नमस्ते, Pankhi ऐप में दूसरी ID / Device Approval के लिए संपर्क किया है।')}">💬 WhatsApp करें</a>
+        `;
+      } else {
+        actEl.innerHTML = `<span style="color:var(--sub);">कृपया Admin से संपर्क करें।</span>`;
+      }
+    }
+
     async function startSession() {
       const name = document.getElementById('inpName').value.trim();
       const phone = document.getElementById('inpPhone').value.trim();
       const language = document.getElementById('inpLang').value;
       if (!name || !phone) return showToast('नाम और मोबाइल नंबर ज़रूरी है');
 
+      document.getElementById('deviceLockBox').classList.add('hidden');
+
       const res = await fetch('/api/auth/enter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, gender: chosenGender, language })
+        body: JSON.stringify({
+          name,
+          phone,
+          gender: chosenGender,
+          language,
+          deviceId: myDeviceId
+        })
       });
       const data = await res.json();
-      if (!data.success) return showToast(data.error || 'Login failed');
+
+      if (!data.success) {
+        if (data.blockedByDevice) {
+          showDeviceLockAlert(data.error, data.adminContact);
+          return;
+        }
+        return showToast(data.error || 'Login failed');
+      }
 
       me = data.user;
       freeMode = Boolean(data.freeMode);
@@ -1375,6 +1441,7 @@
       const cfg = data.config;
       freeMode = Boolean(cfg.freeMode);
       document.getElementById('adminControlsBox').classList.remove('hidden');
+      document.getElementById('adminContactInp').value = cfg.adminContact || '';
       document.getElementById('adminFreeModeSel').value = String(Boolean(cfg.freeMode));
       document.getElementById('adminUpiInp').value = cfg.adminUpiId || '';
       document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi';
@@ -1389,14 +1456,31 @@
         <div class="user-row">
           <div>
             <strong>${u.name}</strong> (${u.gender}) • ${u.phone}
-            <div style="color:var(--sub); font-size:11px;">${u.isOnline ? 'Online' : 'Offline'} • UPI: ${u.upiId || 'Not set'}</div>
+            <div style="color:var(--sub); font-size:11px;">
+              ${u.isOnline ? 'Online' : 'Offline'} • Dev: ${u.deviceId ? 'Locked' : 'Reset'} • ${u.deviceApproved ? 'Approved' : 'Pending'}
+            </div>
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <span style="color:var(--gold);">🪙 ${u.coins || 0}</span>
+          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+            <button class="pill-btn" onclick="deviceAction('${u._id}', 'approve')">Approve</button>
+            <button class="pill-btn" onclick="deviceAction('${u._id}', 'reset')">Reset Dev</button>
             <button class="pill-btn" onclick="deleteAdminUser('${u._id}')">Del</button>
           </div>
         </div>
       `).join('');
+    }
+
+    async function deviceAction(userId, action) {
+      const pin = document.getElementById('adminPinInp').value.trim();
+      const res = await fetch('/api/admin/device-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin, userId, action })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(action === 'reset' ? 'Device Reset हो गया' : 'Approve हो गया');
+        await loadAdminDashboard();
+      }
     }
 
     async function resetAllOffline() {
@@ -1431,6 +1515,7 @@
       const pin = document.getElementById('adminPinInp').value.trim();
       const body = {
         pin,
+        adminContact: document.getElementById('adminContactInp').value.trim(),
         freeMode: document.getElementById('adminFreeModeSel').value === 'true',
         adminUpiId: document.getElementById('adminUpiInp').value.trim(),
         adminPayeeName: document.getElementById('adminPayeeInp').value.trim(),
@@ -1453,7 +1538,7 @@
       document.getElementById('adminModeLabel').textContent = freeMode ? 'FREE MODE' : 'CHARGE MODE';
       await fetchPublicConfig();
       refreshHeader();
-      showToast('पेमेंट व सेटिंग्स सेव हो गईं!');
+      showToast('सेटिंग्स व कांटेक्ट सेव हो गए!');
     }
 
     socket.on('webrtc:peer_joined', async ({ socketId }) => {
