@@ -18,8 +18,8 @@ app.use(express.static(__dirname));
 
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
-const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
-const ADMIN_CONTACT = process.env.ADMIN_CONTACT || '';
+const ADMIN_PIN = process.env.ADMIN_PIN || '9889787526';
+const DEFAULT_WHATSAPP = '919756790689';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -29,6 +29,7 @@ if (!MONGO_URI) {
     .catch((err) => console.error('❌ MongoDB Error:', err.message));
 }
 
+// User Schema
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
   name: { type: String, required: true },
@@ -36,20 +37,30 @@ const userSchema = new mongoose.Schema({
   language: { type: String, default: 'Hindi' },
   deviceId: { type: String, default: '' },
   deviceApproved: { type: Boolean, default: true },
-  coins: { type: Number, default: 0 },
-  earnings: { type: Number, default: 0 },
+  voiceVerified: { type: Boolean, default: false },
+  voiceScore: { type: Number, default: 0 },
+  coins: { type: Number, default: 50 }, // 50 free welcome coins on first signup
+  earnedCoins: { type: Number, default: 0 }, // Female earned coins (2 coins = ₹1)
+  maleMsgCounter: { type: Number, default: 0 }, // Every 4 messages = 2 coins deducted
+  femaleReplyCounter: { type: Number, default: 0 }, // Every 4 replies = 1 coin earned
+  lastReplyRewardAt: { type: Number, default: 0 },
+  leakWarnings: { type: Number, default: 0 },
+  isBanned: { type: Boolean, default: false },
   upiId: { type: String, default: '' },
   following: [{ type: String }],
+  blockedUsers: [{ type: String }],
   isOnline: { type: Boolean, default: true },
   lastSeen: { type: Date, default: Date.now }
 }, { timestamps: true });
 
 const User = mongoose.model('User', userSchema);
 
+// Direct Message Schema
 const dmSchema = new mongoose.Schema({
   pairKey: { type: String, required: true, index: true },
   senderId: { type: String, required: true },
   senderName: { type: String, required: true },
+  senderGender: { type: String, default: 'male' },
   receiverId: { type: String, required: true },
   text: { type: String, required: true },
   time: { type: String, required: true }
@@ -57,17 +68,35 @@ const dmSchema = new mongoose.Schema({
 
 const DirectMessage = mongoose.model('DirectMessage', dmSchema);
 
+// Female Withdrawal Request Schema
+const withdrawalSchema = new mongoose.Schema({
+  userId: { type: String, required: true },
+  userName: { type: String, required: true },
+  phone: { type: String, required: true },
+  upiId: { type: String, required: true },
+  coinsAmount: { type: Number, required: true },
+  rupeesAmount: { type: Number, required: true },
+  status: { type: String, enum: ['pending', 'paid', 'rejected'], default: 'pending' },
+  adminNote: { type: String, default: '' }
+}, { timestamps: true });
+
+const Withdrawal = mongoose.model('Withdrawal', withdrawalSchema);
+
+// App Config & Platform Savings Schema
 const configSchema = new mongoose.Schema({
   key: { type: String, default: 'main', unique: true },
-  freeMode: { type: Boolean, default: true },
+  freeMode: { type: Boolean, default: false }, // Default false so exact coin economy works immediately (toggleable in Admin)
   adminUpiId: { type: String, default: '' },
-  adminPayeeName: { type: String, default: 'Pankhi' },
-  paymentNote: { type: String, default: 'Coins Recharge' },
-  adminContact: { type: String, default: '' },
+  adminPayeeName: { type: String, default: 'Pankhi Official' },
+  paymentNote: { type: String, default: 'Pankhi Coins Recharge' },
+  whatsappNumber: { type: String, default: DEFAULT_WHATSAPP },
+  systemSavedCoins: { type: Number, default: 0 }, // Platform savings from seats & messages
+  pack50Rupees: { type: Number, default: 50 },
+  pack50Coins: { type: Number, default: 100 },
   pack100Rupees: { type: Number, default: 100 },
-  pack100Coins: { type: Number, default: 250 },
+  pack100Coins: { type: Number, default: 200 },
   pack500Rupees: { type: Number, default: 500 },
-  pack500Coins: { type: Number, default: 750 }
+  pack500Coins: { type: Number, default: 1000 }
 }, { timestamps: true });
 
 const AppConfig = mongoose.model('AppConfig', configSchema);
@@ -75,22 +104,81 @@ const AppConfig = mongoose.model('AppConfig', configSchema);
 async function getConfig() {
   if (mongoose.connection.readyState !== 1) {
     return {
-      freeMode: true,
+      freeMode: false,
       adminUpiId: '',
-      adminPayeeName: 'Pankhi',
-      paymentNote: 'Coins Recharge',
-      adminContact: ADMIN_CONTACT,
+      adminPayeeName: 'Pankhi Official',
+      paymentNote: 'Pankhi Coins Recharge',
+      whatsappNumber: DEFAULT_WHATSAPP,
+      systemSavedCoins: 0,
+      pack50Rupees: 50,
+      pack50Coins: 100,
       pack100Rupees: 100,
-      pack100Coins: 250,
+      pack100Coins: 200,
       pack500Rupees: 500,
-      pack500Coins: 750
+      pack500Coins: 1000
     };
   }
   let cfg = await AppConfig.findOne({ key: 'main' });
   if (!cfg) {
-    cfg = await AppConfig.create({ key: 'main', adminContact: ADMIN_CONTACT });
+    cfg = await AppConfig.create({ key: 'main', whatsappNumber: DEFAULT_WHATSAPP });
   }
   return cfg;
+}
+
+async function addSystemSavings(coins) {
+  if (!coins || coins <= 0 || mongoose.connection.readyState !== 1) return;
+  await AppConfig.findOneAndUpdate(
+    { key: 'main' },
+    { $inc: { systemSavedCoins: coins } },
+    { upsert: true }
+  );
+}
+
+// Anti-Leak Filter: Blocks phone numbers, disguised digits, Instagram handles, links
+function detectContactOrSocialLeak(rawText) {
+  const text = String(rawText || '').toLowerCase();
+  const compact = text.replace(/[\s.\-_*()\/\\]+/g, '');
+
+  // 1. Direct or disguised 8+ digit sequences (Indian mobile numbers etc.)
+  const digitsOnly = text.replace(/\D/g, '');
+  if (digitsOnly.length >= 8) {
+    return 'मोबाइल नंबर शेयर करना सख़्त मना है।';
+  }
+
+  // 2. Number words tricks (e.g., nine eight seven six...)
+  const wordDigits = text.match(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ek|do|teen|char|paanch|chhe|saat|aath|nau)\b/g);
+  if (wordDigits && wordDigits.length >= 5) {
+    return 'शब्दों में मोबाइल नंबर लिखना मना है।';
+  }
+
+  // 3. Instagram / Social IDs / @handles / links
+  const blockedPatterns = [
+    /@[a-z0-9._]{2,}/i,
+    /insta/i,
+    /instagram/i,
+    /\big\b/i,
+    /igid/i,
+    /snapchat/i,
+    /\bsnap\b/i,
+    /telegram/i,
+    /\btg\b/i,
+    /whatsapp/i,
+    /wa\.me/i,
+    /https?:\/\//i,
+    /www\./i,
+    /\.com\b/i,
+    /\.in\b/i,
+    /followme/i,
+    /dmmeon/i
+  ];
+
+  for (const rx of blockedPatterns) {
+    if (rx.test(text) || rx.test(compact)) {
+      return 'Instagram ID, सोशल हैंडल या लिंक शेयर करना मना है।';
+    }
+  }
+
+  return null;
 }
 
 function makeRoomObject(roomId, title, creatorId, creatorName) {
@@ -99,8 +187,8 @@ function makeRoomObject(roomId, title, creatorId, creatorName) {
     title,
     createdBy: creatorId || null,
     createdByName: creatorName || 'Pankhi',
-    hostSeats: [null, null],
-    seats: Array(6).fill(null),
+    hostSeats: [null, null], // 2 Host Seats for verified females
+    seats: Array(6).fill(null), // 6 Speaker Seats
     messages: []
   };
 }
@@ -124,10 +212,6 @@ function getPairKey(id1, id2) {
   return [String(id1), String(id2)].sort().join('__');
 }
 
-function rupeesToCoinsToDeduct(rupees = 2) {
-  return Math.max(1, Math.round(rupees * 2.5));
-}
-
 async function pruneStaleOnlineUsers() {
   if (mongoose.connection.readyState !== 1) return;
   const cutoff = new Date(Date.now() - 35000);
@@ -144,6 +228,7 @@ async function pruneStaleOnlineUsers() {
 
 setInterval(pruneStaleOnlineUsers, 15000);
 
+// Health & Public Config
 app.get('/api/health', async (req, res) => {
   const cfg = await getConfig();
   res.json({
@@ -162,166 +247,86 @@ app.get('/api/config', async (req, res) => {
     adminUpiId: cfg.adminUpiId,
     adminPayeeName: cfg.adminPayeeName,
     paymentNote: cfg.paymentNote,
-    adminContact: cfg.adminContact || ADMIN_CONTACT,
+    whatsappNumber: cfg.whatsappNumber || DEFAULT_WHATSAPP,
     packs: [
-      { id: 'pack_100', rupees: cfg.pack100Rupees, coins: cfg.pack100Coins },
-      { id: 'pack_500', rupees: cfg.pack500Rupees, coins: cfg.pack500Coins }
+      { id: 'pack_50', rupees: cfg.pack50Rupees || 50, coins: cfg.pack50Coins || 100 },
+      { id: 'pack_100', rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 200 },
+      { id: 'pack_500', rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 1000 }
     ]
   });
 });
 
-app.post('/api/admin/dashboard', async (req, res) => {
-  try {
-    const { pin } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
-      return res.status(401).json({ error: 'गलत Admin PIN' });
-    }
-    const cfg = await getConfig();
-    const users = await User.find({}).sort({ createdAt: -1 }).limit(100);
-    res.json({ success: true, config: cfg, users });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/admin/reset-offline', async (req, res) => {
-  try {
-    const { pin } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
-      return res.status(401).json({ error: 'गलत Admin PIN' });
-    }
-    await User.updateMany({}, { $set: { isOnline: false } });
-    io.emit('presence:updated');
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/admin/delete-user', async (req, res) => {
-  try {
-    const { pin, userId } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
-      return res.status(401).json({ error: 'गलत Admin PIN' });
-    }
-    await User.findByIdAndDelete(userId);
-    io.emit('presence:updated');
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Admin: Reset device lock or approve a user's device
-app.post('/api/admin/device-action', async (req, res) => {
-  try {
-    const { pin, userId, action } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
-      return res.status(401).json({ error: 'गलत Admin PIN' });
-    }
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-
-    if (action === 'reset') {
-      user.deviceId = '';
-      user.deviceApproved = true;
-      await user.save();
-    } else if (action === 'approve') {
-      user.deviceApproved = true;
-      await user.save();
-    }
-
-    res.json({ success: true, user });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/admin/settings', async (req, res) => {
-  try {
-    const {
-      pin,
-      freeMode,
-      adminUpiId,
-      adminPayeeName,
-      paymentNote,
-      adminContact,
-      pack100Rupees,
-      pack100Coins,
-      pack500Rupees,
-      pack500Coins
-    } = req.body;
-
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
-      return res.status(401).json({ error: 'गलत Admin PIN' });
-    }
-
-    const updated = await AppConfig.findOneAndUpdate(
-      { key: 'main' },
-      {
-        freeMode: Boolean(freeMode),
-        adminUpiId: String(adminUpiId || '').trim(),
-        adminPayeeName: String(adminPayeeName || 'Pankhi').trim(),
-        paymentNote: String(paymentNote || 'Coins Recharge').trim(),
-        adminContact: String(adminContact || '').trim(),
-        pack100Rupees: Number(pack100Rupees) || 100,
-        pack100Coins: Number(pack100Coins) || 250,
-        pack500Rupees: Number(pack500Rupees) || 500,
-        pack500Coins: Number(pack500Coins) || 750
-      },
-      { new: true, upsert: true }
-    );
-
-    io.emit('config:updated', updated);
-    res.json({ success: true, config: updated });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Strict One-Device-One-ID check (unless admin approved or reset)
+// Signup / Login with Strict 1-Device-1-ID, Gender Lock & Auto Female Voice Verification
 app.post('/api/auth/enter', async (req, res) => {
   try {
-    const { phone, name, gender, language, deviceId } = req.body;
+    const { phone, name, gender, language, deviceId, voiceVerified, voiceScore } = req.body;
     if (!phone || !name || !['male', 'female'].includes(gender)) {
-      return res.status(400).json({ error: 'नाम, नंबर और जेंडर सही से डालें' });
+      return res.status(400).json({ error: 'नाम, मोबाइल नंबर और जेंडर सही से डालें' });
     }
 
     const cfg = await getConfig();
     const cleanPhone = String(phone).trim();
     const cleanDevice = String(deviceId || '').trim();
+    const waNum = cfg.whatsappNumber || DEFAULT_WHATSAPP;
 
     let user = await User.findOne({ phone: cleanPhone });
 
     if (user) {
-      // Existing phone logging back in
+      if (user.isBanned) {
+        return res.status(403).json({
+          blockedByDevice: true,
+          error: 'आपकी ID सुरक्षा कारणों से सस्पेंड है। WhatsApp सपोर्ट पर संपर्क करें।',
+          whatsappNumber: waNum
+        });
+      }
+
+      // Gender cannot be switched once account is created
+      if (user.gender !== gender) {
+        return res.status(403).json({
+          blockedByDevice: true,
+          error: `यह नंबर पहले से ${user.gender === 'female' ? 'Female' : 'Male'} ID से रजिस्टर्ड है। जेंडर बदला नहीं जा सकता।`,
+          whatsappNumber: waNum
+        });
+      }
+
+      // Device check on existing account
       if (cleanDevice && user.deviceId && user.deviceId !== cleanDevice && !user.deviceApproved) {
         return res.status(403).json({
           blockedByDevice: true,
-          error: 'यह ID किसी दूसरे डिवाइस से जुड़ी है। नई डिवाइस या बदलाव के लिए Admin से संपर्क करें।',
-          adminContact: cfg.adminContact || ADMIN_CONTACT
+          error: 'यह ID किसी दूसरे मोबाइल से लॉक है। डिवाइस रीसेट या अप्रूवल के लिए WhatsApp पर संपर्क करें।',
+          whatsappNumber: waNum
         });
       }
+
       user.name = String(name).trim();
-      user.gender = gender;
       user.language = language || user.language;
       if (cleanDevice) user.deviceId = cleanDevice;
+      if (gender === 'female' && voiceVerified) {
+        user.voiceVerified = true;
+        user.voiceScore = Number(voiceScore) || user.voiceScore;
+      }
       user.isOnline = true;
       user.lastSeen = new Date();
       await user.save();
     } else {
-      // Trying to create a NEW ID: block if this device already owns another ID and isn't approved
+      // New Signup: Enforce 1 Device = 1 ID strictly
       if (cleanDevice) {
         const existingOnDevice = await User.findOne({ deviceId: cleanDevice });
         if (existingOnDevice && !existingOnDevice.deviceApproved) {
           return res.status(403).json({
             blockedByDevice: true,
-            error: 'इस मोबाइल में पहले से एक ID बनी है। दूसरी ID बनाने के लिए Admin से कांटेक्ट करें / Approval लें।',
-            existingUserId: existingOnDevice._id,
-            existingName: existingOnDevice.name,
-            adminContact: cfg.adminContact || ADMIN_CONTACT
+            error: 'इस मोबाइल में पहले से एक ID बनी हुई है। दूसरी ID बनाने के लिए Admin से डिवाइस रीसेट या अप्रूव करवाएं।',
+            whatsappNumber: waNum
           });
         }
+      }
+
+      // Female accounts must pass Auto Voice Verification during signup
+      if (gender === 'female' && !voiceVerified) {
+        return res.status(400).json({
+          voiceRequired: true,
+          error: 'लड़की की ID बनाने के लिए पहले Auto Voice Test पूरा करना ज़रूरी है।'
+        });
       }
 
       user = await User.create({
@@ -331,48 +336,251 @@ app.post('/api/auth/enter', async (req, res) => {
         language: language || 'Hindi',
         deviceId: cleanDevice,
         deviceApproved: true,
-        coins: gender === 'male' ? 25 : 0,
-        earnings: 0,
+        voiceVerified: gender === 'female' ? Boolean(voiceVerified) : true,
+        voiceScore: Number(voiceScore) || 0,
+        coins: 50, // 50 free coins on first signup
+        earnedCoins: 0,
         following: [],
+        blockedUsers: [],
         isOnline: true,
         lastSeen: new Date()
       });
     }
 
     io.emit('presence:updated');
-    res.json({ success: true, user, freeMode: cfg.freeMode });
+    res.json({
+      success: true,
+      user,
+      freeMode: cfg.freeMode,
+      whatsappNumber: waNum
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+// Heartbeat Ping
 app.post('/api/presence/ping', async (req, res) => {
   try {
     const { userId } = req.body;
     if (!userId) return res.json({ success: false });
-    await User.findByIdAndUpdate(userId, { isOnline: true, lastSeen: new Date() });
-    res.json({ success: true });
+    const u = await User.findByIdAndUpdate(
+      userId,
+      { isOnline: true, lastSeen: new Date() },
+      { new: true }
+    );
+    res.json({
+      success: true,
+      coins: u?.coins ?? 0,
+      earnedCoins: u?.earnedCoins ?? 0,
+      isBanned: Boolean(u?.isBanned)
+    });
   } catch (_) {
     res.json({ success: false });
   }
 });
 
+// Male Deposit / Recharge (Starts at ₹50, ₹1 = 2 Coins)
+app.post('/api/wallet/recharge', async (req, res) => {
+  try {
+    const { userId, packId, utrRef } = req.body;
+    const cfg = await getConfig();
+    const packMap = {
+      pack_50: { rupees: cfg.pack50Rupees || 50, coins: cfg.pack50Coins || 100 },
+      pack_100: { rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 200 },
+      pack_500: { rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 1000 }
+    };
+    const pack = packMap[packId];
+    if (!pack) {
+      return res.status(400).json({ error: 'अमान्य रिचार्ज पैक' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (user.gender !== 'male') {
+      return res.status(400).json({ error: 'रिचार्ज केवल Male यूज़र के लिए है' });
+    }
+
+    user.coins += pack.coins;
+    await user.save();
+
+    res.json({
+      success: true,
+      addedCoins: pack.coins,
+      rupees: pack.rupees,
+      utrRef: utrRef || 'UPI_DEPOSIT',
+      user
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Female Save UPI ID
+app.post('/api/host/upi', async (req, res) => {
+  try {
+    const { userId, upiId } = req.body;
+    const user = await User.findById(userId);
+    if (!user || user.gender !== 'female') {
+      return res.status(403).json({ error: 'UPI सेटिंग केवल Female Host के लिए है' });
+    }
+    user.upiId = String(upiId || '').trim();
+    await user.save();
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Female Withdrawal Request (Strictly blocked for Male users)
+app.post('/api/female/withdraw', async (req, res) => {
+  try {
+    const { userId, coinsToWithdraw } = req.body;
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (user.gender !== 'female') {
+      return res.status(403).json({ error: 'लड़कों के लिए Withdrawal उपलब्ध नहीं है' });
+    }
+    if (!user.voiceVerified) {
+      return res.status(403).json({ error: 'पहले Voice Verification पूरा होना ज़रूरी है' });
+    }
+    if (!user.upiId || !user.upiId.includes('@')) {
+      return res.status(400).json({ error: 'पहले सही UPI ID सेव करें' });
+    }
+
+    const reqCoins = Math.floor(Number(coinsToWithdraw) || 0);
+    if (reqCoins < 100) {
+      return res.status(400).json({ error: 'न्यूनतम Withdrawal 100 Coins (₹50) है' });
+    }
+    if ((user.earnedCoins || 0) < reqCoins) {
+      return res.status(400).json({ error: 'पर्याप्त Earned Coins नहीं हैं' });
+    }
+
+    const rupeesAmount = Number((reqCoins / 2).toFixed(2)); // ₹1 = 2 Coins
+    user.earnedCoins -= reqCoins;
+    await user.save();
+
+    const wd = await Withdrawal.create({
+      userId: String(user._id),
+      userName: user.name,
+      phone: user.phone,
+      upiId: user.upiId,
+      coinsAmount: reqCoins,
+      rupeesAmount,
+      status: 'pending'
+    });
+
+    res.json({ success: true, withdrawal: wd, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Female Withdrawal History
+app.get('/api/female/withdrawals', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    const list = await Withdrawal.find({ userId: String(userId) }).sort({ createdAt: -1 }).limit(20);
+    res.json({ success: true, withdrawals: list });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Per-Minute Billing:
+// 1) Each seated Male user loses 4 Coins/min -> goes to System Savings
+// 2) Active Female Host earns 2 Coins/min
+app.post('/api/billing/seat-minute', async (req, res) => {
+  try {
+    const { userId, roomId } = req.body;
+    const cfg = await getConfig();
+    const male = await User.findById(userId);
+    if (!male) return res.status(404).json({ error: 'User not found' });
+
+    if (cfg.freeMode || male.gender !== 'male') {
+      return res.json({ success: true, freeMode: true, coins: male.coins });
+    }
+
+    if (male.coins < 4) {
+      // Remove male from seat if balance < 4 coins
+      const r = roomsMap[roomId];
+      if (r) {
+        r.seats = r.seats.map((s) => (s && s.userId === String(userId) ? null : s));
+        io.emit('rooms:list', getRoomsList());
+        io.emit('room:state', r);
+      }
+      return res.json({ success: false, reason: 'LOW_COINS', coins: male.coins });
+    }
+
+    male.coins -= 4;
+    await male.save();
+    await addSystemSavings(4);
+
+    res.json({
+      success: true,
+      deducted: 4,
+      coins: male.coins
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/billing/host-minute', async (req, res) => {
+  try {
+    const { userId, roomId } = req.body;
+    const cfg = await getConfig();
+    const female = await User.findById(userId);
+    if (!female || female.gender !== 'female') {
+      return res.status(400).json({ error: 'Invalid host user' });
+    }
+
+    const r = roomsMap[roomId];
+    const isActuallyHosting = r && (r.hostSeats || []).some((h) => h && h.userId === String(userId));
+    if (!isActuallyHosting || !female.voiceVerified) {
+      return res.json({ success: false, reason: 'NOT_HOSTING' });
+    }
+
+    if (cfg.freeMode) {
+      return res.json({ success: true, freeMode: true, earnedCoins: female.earnedCoins });
+    }
+
+    female.earnedCoins = (female.earnedCoins || 0) + 2;
+    await female.save();
+
+    res.json({
+      success: true,
+      earnedAdded: 2,
+      earnedCoins: female.earnedCoins
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Follow / Unfollow
 app.post('/api/follow/toggle', async (req, res) => {
   try {
     const { userId, targetUserId } = req.body;
     if (!userId || !targetUserId || String(userId) === String(targetUserId)) {
-      return res.status(400).json({ error: 'Invalid follow target' });
+      return res.status(400).json({ error: 'Invalid target' });
     }
     const me = await User.findById(userId);
     const target = await User.findById(targetUserId);
     if (!me || !target) return res.status(404).json({ error: 'User not found' });
 
-    const targetIdStr = String(targetUserId);
-    const exists = (me.following || []).includes(targetIdStr);
+    const targetStr = String(targetUserId);
+    if ((me.blockedUsers || []).includes(targetStr) || (target.blockedUsers || []).includes(String(userId))) {
+      return res.status(403).json({ error: 'यह यूज़र ब्लॉक है' });
+    }
+
+    const exists = (me.following || []).includes(targetStr);
     if (exists) {
-      me.following = me.following.filter((id) => id !== targetIdStr);
+      me.following = me.following.filter((id) => id !== targetStr);
     } else {
-      me.following = [...(me.following || []), targetIdStr];
+      me.following = [...(me.following || []), targetStr];
     }
     await me.save();
 
@@ -387,342 +595,22 @@ app.post('/api/follow/toggle', async (req, res) => {
   }
 });
 
-app.get('/api/social/people', async (req, res) => {
+// Block / Unblock User
+app.post('/api/block/toggle', async (req, res) => {
   try {
-    await pruneStaleOnlineUsers();
-    const { userId } = req.query;
-    const me = userId ? await User.findById(userId) : null;
-    const followingIds = me ? (me.following || []).map(String) : [];
-    const activeCutoff = new Date(Date.now() - 35000);
-
-    const onlinePeople = await User.find({
-      isOnline: true,
-      lastSeen: { $gte: activeCutoff },
-      ...(userId ? { _id: { $ne: userId } } : {})
-    }).select('name gender language isOnline earnings');
-
-    const followedPeople = followingIds.length
-      ? await User.find({ _id: { $in: followingIds } }).select('name gender language isOnline lastSeen earnings')
-      : [];
-
-    const normalizedFollowed = followedPeople.map((p) => ({
-      _id: p._id,
-      name: p.name,
-      gender: p.gender,
-      language: p.language,
-      earnings: p.earnings,
-      isOnline: Boolean(p.isOnline && p.lastSeen && new Date(p.lastSeen) >= activeCutoff)
-    }));
-
-    res.json({
-      success: true,
-      followingIds,
-      onlinePeople,
-      followedPeople: normalizedFollowed
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.get('/api/dm/history', async (req, res) => {
-  try {
-    const { userA, userB } = req.query;
-    if (!userA || !userB) return res.json({ success: true, messages: [] });
-    const pairKey = getPairKey(userA, userB);
-    const messages = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
-    res.json({ success: true, messages });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/dm/send', async (req, res) => {
-  try {
-    const { senderId, senderName, receiverId, text } = req.body;
-    if (!senderId || !receiverId || !text || !String(text).trim()) {
-      return res.status(400).json({ error: 'Message required' });
+    const { userId, targetUserId } = req.body;
+    if (!userId || !targetUserId || String(userId) === String(targetUserId)) {
+      return res.status(400).json({ error: 'Invalid target' });
     }
-    const pairKey = getPairKey(senderId, receiverId);
-    const msg = await DirectMessage.create({
-      pairKey,
-      senderId: String(senderId),
-      senderName: String(senderName || 'User'),
-      receiverId: String(receiverId),
-      text: String(text).trim().slice(0, 300),
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    });
-    io.emit('dm:message', msg);
-    res.json({ success: true, message: msg });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
+    const me = await User.findById(userId);
+    const target = await User.findById(targetUserId);
+    if (!me || !target) return res.status(404).json({ error: 'User not found' });
 
-app.post('/api/wallet/recharge', async (req, res) => {
-  try {
-    const { userId, packId, utrRef } = req.body;
-    const cfg = await getConfig();
-    const packMap = {
-      pack_100: { rupees: cfg.pack100Rupees, coins: cfg.pack100Coins },
-      pack_500: { rupees: cfg.pack500Rupees, coins: cfg.pack500Coins }
-    };
-    const pack = packMap[packId];
-    if (!pack) {
-      return res.status(400).json({ error: 'Invalid pack selected' });
-    }
+    const targetStr = String(targetUserId);
+    const isBlocked = (me.blockedUsers || []).includes(targetStr);
 
-    const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    if (user.gender !== 'male') {
-      return res.json({ success: true, freeForFemale: true, user });
-    }
-
-    user.coins += pack.coins;
-    await user.save();
-
-    res.json({
-      success: true,
-      addedCoins: pack.coins,
-      rupees: pack.rupees,
-      utrRef: utrRef || 'ADMIN_UPI_FLOW',
-      user
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/host/upi', async (req, res) => {
-  try {
-    const { userId, upiId } = req.body;
-    const user = await User.findByIdAndUpdate(
-      userId,
-      { upiId: String(upiId || '').trim() },
-      { new: true }
-    );
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({ success: true, user });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-app.post('/api/billing/minute', async (req, res) => {
-  try {
-    const { maleUserId, femaleUserId, mode } = req.body;
-    const cfg = await getConfig();
-    const male = await User.findById(maleUserId);
-    const female = await User.findById(femaleUserId);
-
-    if (!male || !female) {
-      return res.status(404).json({ error: 'Male or Female user not found' });
-    }
-
-    if (cfg.freeMode) {
-      return res.json({
-        success: true,
-        freeMode: true,
-        mode: mode || 'room',
-        deductedCoins: 0,
-        maleCoins: male.coins,
-        femaleEarnedRupees: 0,
-        femaleTotalEarnings: female.earnings
-      });
-    }
-
-    if (male.gender !== 'male' || female.gender !== 'female') {
-      return res.status(400).json({ error: 'Invalid role billing' });
-    }
-
-    const coinCost = rupeesToCoinsToDeduct(2);
-    if (male.coins < coinCost) {
-      return res.json({
-        success: false,
-        reason: 'LOW_COINS',
-        coins: male.coins,
-        requiredCoins: coinCost
-      });
-    }
-
-    male.coins -= coinCost;
-    female.earnings = Number((female.earnings + 1).toFixed(2));
-
-    await male.save();
-    await female.save();
-
-    res.json({
-      success: true,
-      freeMode: false,
-      mode: mode || 'room',
-      deductedCoins: coinCost,
-      maleCoins: male.coins,
-      femaleEarnedRupees: 1,
-      femaleTotalEarnings: female.earnings
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-io.on('connection', (socket) => {
-  socket.data.userId = null;
-
-  socket.emit('rooms:list', getRoomsList());
-  socket.emit('room:state', roomsMap['pankhi-main-room']);
-
-  socket.on('user:online', async ({ userId }) => {
-    if (!userId) return;
-    socket.data.userId = String(userId);
-    try {
-      await User.findByIdAndUpdate(userId, { isOnline: true, lastSeen: new Date() });
-      io.emit('presence:updated');
-    } catch (_) {}
-  });
-
-  socket.on('room:create', ({ userId, name, title }) => {
-    const cleanTitle = String(title || '').trim().slice(0, 40) || `${name || 'Host'} का Room`;
-    const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const newRoom = makeRoomObject(newId, cleanTitle, userId, name);
-    if (userId) {
-      newRoom.hostSeats[0] = {
-        userId: String(userId),
-        name: name || 'Host',
-        language: 'Hindi',
-        micOn: true
-      };
-    }
-    roomsMap[newId] = newRoom;
-    io.emit('rooms:list', getRoomsList());
-    socket.emit('room:switched', newRoom);
-    io.emit('room:state', newRoom);
-  });
-
-  socket.on('room:select', ({ roomId }) => {
-    const target = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    socket.emit('room:state', target);
-  });
-
-  socket.on('room:become_host', ({ roomId, hostSeatIndex, userId, name, language }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    const idx = hostSeatIndex === 1 ? 1 : 0;
-    r.hostSeats = r.hostSeats.map((h) => (h && h.userId === String(userId) ? null : h));
-    r.hostSeats[idx] = {
-      userId: String(userId),
-      name,
-      language: language || 'Hindi',
-      micOn: true
-    };
-    io.emit('rooms:list', getRoomsList());
-    io.emit('room:state', r);
-  });
-
-  socket.on('room:leave_host', ({ roomId, userId }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    r.hostSeats = r.hostSeats.map((h) => (h && h.userId === String(userId) ? null : h));
-    io.emit('rooms:list', getRoomsList());
-    io.emit('room:state', r);
-  });
-
-  socket.on('room:take_seat', ({ roomId, seatIndex, user }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    if (seatIndex < 0 || seatIndex > 5 || !user) return;
-    r.seats = r.seats.map((s) => (s && s.userId === String(user.userId) ? null : s));
-    r.seats[seatIndex] = {
-      userId: String(user.userId),
-      name: user.name,
-      gender: user.gender,
-      micOn: true
-    };
-    io.emit('rooms:list', getRoomsList());
-    io.emit('room:state', r);
-  });
-
-  socket.on('room:leave_seat', ({ roomId, userId }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    r.seats = r.seats.map((s) => (s && s.userId === String(userId) ? null : s));
-    io.emit('rooms:list', getRoomsList());
-    io.emit('room:state', r);
-  });
-
-  socket.on('room:toggle_mic', ({ roomId, userId, micOn }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    r.hostSeats = r.hostSeats.map((h) =>
-      h && h.userId === String(userId) ? { ...h, micOn: Boolean(micOn) } : h
-    );
-    r.seats = r.seats.map((s) =>
-      s && s.userId === String(userId) ? { ...s, micOn: Boolean(micOn) } : s
-    );
-    io.emit('room:state', r);
-  });
-
-  socket.on('room:reaction', ({ roomId, emoji, fromName }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    io.emit('room:reaction', { roomId: r.roomId, emoji, fromName, at: Date.now() });
-  });
-
-  socket.on('room:chat', ({ roomId, senderName, gender, text }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    if (!text || !text.trim()) return;
-    const msg = {
-      id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6),
-      roomId: r.roomId,
-      senderName,
-      gender,
-      text: text.trim().slice(0, 200),
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    r.messages = [...(r.messages || []).slice(-39), msg];
-    io.emit('room:chat', msg);
-  });
-
-  socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
-    socket.join(channel);
-    socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId, name });
-  });
-
-  socket.on('webrtc:leave_audio', ({ channel }) => {
-    socket.leave(channel);
-    socket.to(channel).emit('webrtc:peer_left', { socketId: socket.id });
-  });
-
-  socket.on('webrtc:offer', ({ to, offer, fromName }) => {
-    io.to(to).emit('webrtc:offer', { from: socket.id, offer, fromName });
-  });
-
-  socket.on('webrtc:answer', ({ to, answer }) => {
-    io.to(to).emit('webrtc:answer', { from: socket.id, answer });
-  });
-
-  socket.on('webrtc:ice', ({ to, candidate }) => {
-    io.to(to).emit('webrtc:ice', { from: socket.id, candidate });
-  });
-
-  socket.on('disconnect', async () => {
-    const uid = socket.data.userId;
-    socket.broadcast.emit('webrtc:peer_left', { socketId: socket.id });
-    if (uid) {
-      try {
-        await User.findByIdAndUpdate(uid, { isOnline: false, lastSeen: new Date() });
-        Object.values(roomsMap).forEach((r) => {
-          r.hostSeats = r.hostSeats.map((h) => (h && h.userId === uid ? null : h));
-          r.seats = r.seats.map((s) => (s && s.userId === uid ? null : s));
-        });
-        io.emit('rooms:list', getRoomsList());
-        io.emit('room:state', roomsMap['pankhi-main-room']);
-        io.emit('presence:updated');
-      } catch (_) {}
-    }
-  });
-});
-
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
-server.listen(PORT, () => {
-  console.log(`🚀 Pankhi server running on port ${PORT}`);
-});
+    if (isBlocked) {
+      me.blockedUsers = me.blockedUsers.filter((id) => id !== targetStr);
+    } else {
+      me.blockedUsers = [...(me.blockedUsers || []), targetStr];
+      me.following = (me.following
