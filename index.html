@@ -200,6 +200,12 @@
       color: var(--emerald);
     }
 
+    .pill-btn.muted-state {
+      border-color: #f87171;
+      background: rgba(248, 113, 113, 0.18);
+      color: #fca5a5;
+    }
+
     .stage-box {
       position: relative;
       text-align: center;
@@ -373,7 +379,621 @@
 </head>
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
+  <div id="remoteAudioContainer" style="display:none;"></div>
 
   <div class="wrap">
     <div class="header">
-      <div class="
+      <div class="logo-group">
+        <div class="logo-badge">P</div>
+        <div>
+          <div class="app-name">Pankhi</div>
+          <div class="app-tag" id="userSubline">Dosti & Voice Club</div>
+        </div>
+      </div>
+      <div class="wallet-chip" id="walletBadge">LIVE</div>
+    </div>
+
+    <!-- Login Box -->
+    <div class="panel" id="loginPanel">
+      <div class="panel-title">
+        <span>Pankhi में जुड़ें</span>
+        <span style="font-size:11px; color:var(--emerald);">Instant Entry</span>
+      </div>
+      <div class="input-group">
+        <label class="input-label">नाम</label>
+        <input type="text" id="inpName" placeholder="अपना नाम लिखें" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">मोबाइल नंबर</label>
+        <input type="tel" id="inpPhone" placeholder="10 अंकों का नंबर" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">आप कौन हैं?</label>
+        <div class="gender-grid">
+          <button type="button" class="gender-card selected" id="btnMale" onclick="pickGender('male')">लड़का</button>
+          <button type="button" class="gender-card" id="btnFemale" onclick="pickGender('female')">लड़की (Host)</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">भाषा</label>
+        <select id="inpLang">
+          <option value="Hindi">Hindi</option>
+          <option value="Bhojpuri">Bhojpuri</option>
+          <option value="Hinglish">Hinglish</option>
+        </select>
+      </div>
+      <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें</button>
+    </div>
+
+    <!-- Screen 1: Friend Making Room (Female Host + 6 Seats) -->
+    <div id="screenRoom" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span id="roomHeading">Pankhi Masti & Dosti Room</span>
+          <span style="font-size:11px; color:var(--emerald);" id="audioStateText">Audio Off</span>
+        </div>
+
+        <div class="stage-box">
+          <div class="host-ring" id="hostAvatarLetter">👑</div>
+          <div style="font-size:11px; color:var(--gold); font-weight:800;">HOST</div>
+          <div style="font-size:16px; font-weight:900; margin-top:2px;" id="hostLabel">कोई Host ऑनलाइन नहीं</div>
+          <div style="margin-top:11px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button class="pill-btn" id="hostBtn" onclick="claimHost()">Host बनें</button>
+            <button class="pill-btn" id="voiceBtn" onclick="toggleVoiceSession()">🎙️ Voice Chat Start</button>
+            <button class="pill-btn" id="micBtn" onclick="toggleMic()">🎤 Mic On</button>
+          </div>
+        </div>
+
+        <div class="panel-title" style="font-size:14px;">
+          <span>नीचे 6 Seats (Voice Chat)</span>
+          <span style="font-size:11px; color:var(--aqua);" id="seatCountText">0/6 Seated</span>
+        </div>
+        <div class="seats-6" id="seatsGrid"></div>
+
+        <div class="reaction-bar">
+          <button class="emoji-btn" onclick="sendReaction('❤️')">❤️</button>
+          <button class="emoji-btn" onclick="sendReaction('🔥')">🔥</button>
+          <button class="emoji-btn" onclick="sendReaction('🌹')">🌹</button>
+          <button class="emoji-btn" onclick="sendReaction('😂')">😂</button>
+          <button class="emoji-btn" onclick="sendReaction('✨')">✨</button>
+        </div>
+
+        <div class="chat-stream" id="chatStream"></div>
+        <div class="chat-form">
+          <input type="text" id="chatInput" placeholder="रूम में कुछ लिखें..." />
+          <button class="pill-btn" onclick="sendChat()">भेजें</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 2: 1-on-1 Private Call -->
+    <div id="screenPrivate" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>1-on-1 Private Call</span>
+          <span style="font-size:11px; color:var(--aqua);">Live Mic</span>
+        </div>
+        <div id="hostsContainer"></div>
+        <div id="activeCallCard" class="hidden" style="margin-top:12px; padding:13px; border-radius:16px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1);">
+          <div id="activeCallLabel" style="font-weight:800; font-size:13px; margin-bottom:9px;">Call Connected</div>
+          <div style="display:flex; gap:8px;">
+            <button class="pill-btn" id="callMicBtn" onclick="toggleMic()">🎤 Mic On</button>
+            <button class="pill-btn" onclick="hangupPrivateCall()">Call End करें</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: Wallet / Packs / Earnings -->
+    <div id="screenWallet" class="hidden">
+      <div class="panel" id="malePackPanel">
+        <div class="panel-title">
+          <span>Coin Packs</span>
+          <span style="font-size:11px; color:var(--gold);">Wallet</span>
+        </div>
+        <div class="pack-item">
+          <div>
+            <div style="font-weight:900; font-size:15px;">250 Coins</div>
+            <div style="font-size:12px; color:var(--sub);">₹100 Pack</div>
+          </div>
+          <button class="pill-btn" onclick="rechargePack('pack_100')">₹100 में लें</button>
+        </div>
+        <div class="pack-item">
+          <div>
+            <div style="font-weight:900; font-size:15px;">750 Coins</div>
+            <div style="font-size:12px; color:var(--sub);">₹500 Pack</div>
+          </div>
+          <button class="pill-btn" onclick="rechargePack('pack_500')">₹500 में लें</button>
+        </div>
+      </div>
+
+      <div class="panel" id="femaleEarningPanel">
+        <div class="panel-title">
+          <span>Host Wallet</span>
+          <span style="font-size:11px; color:var(--emerald);">Payout Ready</span>
+        </div>
+        <div style="font-size:14px; margin-bottom:12px;">
+          Balance: <strong id="earningAmount" style="color:var(--emerald); font-size:17px;">₹0</strong>
+        </div>
+        <div class="input-group">
+          <label class="input-label">अपनी UPI ID डालें</label>
+          <input type="text" id="upiField" placeholder="yourname@upi" />
+        </div>
+        <button class="pill-btn" onclick="saveHostUpi()">UPI सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock" id="dockBar" style="display:none;">
+    <button class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🛋️</span><span>6-Seat Room</span></button>
+    <button class="dock-btn" id="dockPrivate" onclick="openScreen('private')"><span>📞</span><span>1-on-1 Call</span></button>
+    <button class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span>Wallet</span></button>
+  </div>
+
+  <script>
+    const socket = io();
+    let me = null;
+    let chosenGender = 'male';
+    let freeMode = true;
+    let room = { title: 'Pankhi Masti & Dosti Room', host: null, seats: Array(6).fill(null), messages: [] };
+    let meterTimer = null;
+    let voiceActive = false;
+    let micEnabled = true;
+
+    // WebRTC Audio State
+    let localAudioStream = null;
+    let currentAudioChannel = null;
+    const peerConnections = {};
+    const rtcConfig = {
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    };
+
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function setAudioBadge(label, active) {
+      const el = document.getElementById('audioStateText');
+      if (!el) return;
+      el.textContent = label;
+      el.style.color = active ? '#34d399' : '#cbd5e1';
+    }
+
+    async function ensureLocalMic() {
+      if (localAudioStream) return localAudioStream;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('इस ब्राउज़र में Mic सपोर्ट नहीं है');
+        return null;
+      }
+      try {
+        localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        return localAudioStream;
+      } catch (err) {
+        showToast('Mic permission Allow करें');
+        return null;
+      }
+    }
+
+    function createPeerConnection(peerSocketId) {
+      if (peerConnections[peerSocketId]) return peerConnections[peerSocketId];
+      const pc = new RTCPeerConnection(rtcConfig);
+      peerConnections[peerSocketId] = pc;
+
+      if (localAudioStream) {
+        localAudioStream.getTracks().forEach((track) => pc.addTrack(track, localAudioStream));
+      }
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit('webrtc:ice', { to: peerSocketId, candidate: event.candidate });
+        }
+      };
+
+      pc.ontrack = (event) => {
+        let audioEl = document.getElementById('audio_' + peerSocketId);
+        if (!audioEl) {
+          audioEl = document.createElement('audio');
+          audioEl.id = 'audio_' + peerSocketId;
+          audioEl.autoplay = true;
+          audioEl.playsInline = true;
+          document.getElementById('remoteAudioContainer').appendChild(audioEl);
+        }
+        audioEl.srcObject = event.streams[0];
+        audioEl.play().catch(() => {});
+      };
+
+      return pc;
+    }
+
+    async function joinAudioChannel(channel) {
+      const stream = await ensureLocalMic();
+      if (!stream) return false;
+      leaveAudioChannel();
+      currentAudioChannel = channel;
+      socket.emit('webrtc:join_audio', {
+        channel,
+        userId: me?._id,
+        name: me?.name || 'User'
+      });
+      setAudioBadge('Mic Live', true);
+      return true;
+    }
+
+    function leaveAudioChannel() {
+      if (currentAudioChannel) {
+        socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
+        currentAudioChannel = null;
+      }
+      Object.keys(peerConnections).forEach((id) => {
+        peerConnections[id].close();
+        delete peerConnections[id];
+        const audioEl = document.getElementById('audio_' + id);
+        if (audioEl) audioEl.remove();
+      });
+      setAudioBadge('Audio Off', false);
+    }
+
+    function pickGender(g) {
+      chosenGender = g;
+      document.getElementById('btnMale').classList.toggle('selected', g === 'male');
+      document.getElementById('btnFemale').classList.toggle('selected', g === 'female');
+    }
+
+    function refreshHeader() {
+      if (!me) return;
+      const badge = document.getElementById('walletBadge');
+      if (freeMode) {
+        badge.textContent = me.gender === 'male' ? `🪙 ${me.coins}` : `₹${me.earnings || 0}`;
+      } else {
+        badge.textContent = me.gender === 'male' ? `🪙 ${me.coins} Coins` : `₹${me.earnings || 0}`;
+      }
+      document.getElementById('earningAmount').textContent = `₹${me.earnings || 0}`;
+      if (me.upiId) document.getElementById('upiField').value = me.upiId;
+      document.getElementById('userSubline').textContent = `${me.name} • ${me.language}`;
+    }
+
+    async function startSession() {
+      const name = document.getElementById('inpName').value.trim();
+      const phone = document.getElementById('inpPhone').value.trim();
+      const language = document.getElementById('inpLang').value;
+      if (!name || !phone) return showToast('नाम और मोबाइल नंबर ज़रूरी है');
+
+      const res = await fetch('/api/auth/enter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phone, gender: chosenGender, language })
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Login failed');
+
+      me = data.user;
+      freeMode = Boolean(data.freeMode);
+      document.getElementById('loginPanel').classList.add('hidden');
+      document.getElementById('dockBar').style.display = 'flex';
+      document.getElementById('hostBtn').style.display = me.gender === 'female' ? 'inline-block' : 'none';
+
+      refreshHeader();
+      openScreen('room');
+      showToast(`${me.name}, Pankhi में आपका स्वागत है!`);
+    }
+
+    function openScreen(name) {
+      ['room', 'private', 'wallet'].forEach((s) => {
+        const cap = s[0].toUpperCase() + s.slice(1);
+        document.getElementById('screen' + cap).classList.toggle('hidden', s !== name);
+        document.getElementById('dock' + cap).classList.toggle('active', s === name);
+      });
+      if (name === 'private') fetchOnlineHosts();
+    }
+
+    async function claimHost() {
+      if (!me || me.gender !== 'female') return showToast('Host हमेशा लड़की रहेगी');
+      socket.emit('room:become_host', {
+        userId: me._id,
+        name: me.name,
+        language: me.language
+      });
+      await joinAudioChannel('room_pankhi_main');
+      showToast('आप Host बन गईं और Mic Live है');
+    }
+
+    function updateMicButtons() {
+      const label = micEnabled ? '🎤 Mic On' : '🔇 Mic Off';
+      ['micBtn', 'callMicBtn'].forEach((id) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.textContent = label;
+        b.classList.toggle('muted-state', !micEnabled);
+      });
+    }
+
+    async function toggleMic() {
+      if (!me) return;
+      if (!localAudioStream) {
+        await ensureLocalMic();
+      }
+      micEnabled = !micEnabled;
+      if (localAudioStream) {
+        localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      }
+      updateMicButtons();
+      socket.emit('room:toggle_mic', { userId: me._id, micOn: micEnabled });
+      showToast(micEnabled ? 'Mic On' : 'Mic Muted');
+    }
+
+    function drawRoom() {
+      document.getElementById('roomHeading').textContent = room.title || 'Pankhi Masti & Dosti Room';
+      const host = room.host;
+      document.getElementById('hostLabel').textContent = host
+        ? `${host.name} (${host.language}) ${host.micOn ? '🎤' : '🔇'}`
+        : 'कोई Host ऑनलाइन नहीं';
+      document.getElementById('hostAvatarLetter').textContent = host ? host.name[0].toUpperCase() : '👑';
+
+      const grid = document.getElementById('seatsGrid');
+      grid.innerHTML = '';
+      let seatedCount = 0;
+
+      for (let i = 0; i < 6; i++) {
+        const seat = room.seats[i];
+        if (seat) seatedCount++;
+        const cell = document.createElement('div');
+        cell.className = 'seat-slot ' + (seat ? 'occupied' : '');
+        if (seat) {
+          cell.innerHTML = `
+            <div style="font-size:18px;">${seat.micOn ? '🎙️' : '🔇'}</div>
+            <div class="seat-title">${seat.name}</div>
+            <div class="seat-sub">${seat.userId === me?._id ? 'उठें (Leave)' : 'Seat #' + (i + 1)}</div>
+          `;
+          cell.onclick = () => {
+            if (seat.userId === me?._id) {
+              socket.emit('room:leave_seat', { userId: me._id });
+              if (!voiceActive) leaveAudioChannel();
+            }
+          };
+        } else {
+          cell.innerHTML = `
+            <div style="font-size:18px;">➕</div>
+            <div class="seat-title">Seat #${i + 1}</div>
+            <div class="seat-sub">सीट लें</div>
+          `;
+          cell.onclick = async () => {
+            if (!me) return;
+            socket.emit('room:take_seat', {
+              seatIndex: i,
+              user: { userId: me._id, name: me.name, gender: me.gender }
+            });
+            await joinAudioChannel('room_pankhi_main');
+            showToast(`Seat #${i + 1} ली गई • Mic Live`);
+          };
+        }
+        grid.appendChild(cell);
+      }
+
+      document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
+
+      const stream = document.getElementById('chatStream');
+      stream.innerHTML = '';
+      (room.messages || []).forEach((m) => {
+        const item = document.createElement('div');
+        item.className = 'chat-bubble';
+        item.innerHTML = `<strong>${m.senderName}:</strong> ${m.text}`;
+        stream.appendChild(item);
+      });
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function sendReaction(emoji) {
+      if (!me) return;
+      socket.emit('room:reaction', { emoji, fromName: me.name });
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('chatInput');
+      if (!me || !inp.value.trim()) return;
+      socket.emit('room:chat', {
+        senderName: me.name,
+        gender: me.gender,
+        text: inp.value
+      });
+      inp.value = '';
+    }
+
+    async function billOneMinute(femaleUserId, mode) {
+      if (!me || !femaleUserId) return true;
+      const res = await fetch('/api/billing/minute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maleUserId: me._id, femaleUserId, mode })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        stopVoiceMeter();
+        leaveAudioChannel();
+        showToast('Balance कम है');
+        openScreen('wallet');
+        return false;
+      }
+      if (data.freeMode) return true;
+      if (me.gender === 'male') {
+        me.coins = data.maleCoins;
+        refreshHeader();
+      }
+      return true;
+    }
+
+    function startVoiceMeter(femaleUserId, mode) {
+      stopVoiceMeter();
+      meterTimer = setInterval(() => billOneMinute(femaleUserId, mode), 60000);
+    }
+
+    function stopVoiceMeter() {
+      if (meterTimer) clearInterval(meterTimer);
+      meterTimer = null;
+      voiceActive = false;
+      const btn = document.getElementById('voiceBtn');
+      btn.textContent = '🎙️ Voice Chat Start';
+      btn.classList.remove('live-pulse');
+    }
+
+    async function toggleVoiceSession() {
+      if (!me) return;
+      if (voiceActive) {
+        stopVoiceMeter();
+        leaveAudioChannel();
+        showToast('Voice Chat बंद');
+        return;
+      }
+      const joined = await joinAudioChannel('room_pankhi_main');
+      if (!joined) return;
+
+      if (!freeMode && me.gender === 'male' && room.host?.userId) {
+        const ok = await billOneMinute(room.host.userId, 'room');
+        if (!ok) return;
+        startVoiceMeter(room.host.userId, 'room');
+      }
+      voiceActive = true;
+      const btn = document.getElementById('voiceBtn');
+      btn.textContent = '⏹️ Voice Chat Stop';
+      btn.classList.add('live-pulse');
+      showToast('Voice Chat शुरू • Mic On');
+    }
+
+    async function fetchOnlineHosts() {
+      const res = await fetch('/api/hosts');
+      const data = await res.json();
+      const box = document.getElementById('hostsContainer');
+      box.innerHTML = '';
+      if (!data.hosts || !data.hosts.length) {
+        box.innerHTML = '<div style="font-size:13px; color:var(--sub);">अभी कोई Host ऑनलाइन नहीं है।</div>';
+        return;
+      }
+      data.hosts.forEach((h) => {
+        const row = document.createElement('div');
+        row.className = 'pack-item';
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:800;">${h.name}</div>
+            <div style="font-size:12px; color:var(--sub);">${h.language} • Online</div>
+          </div>
+          <button class="pill-btn" onclick='callHost(${JSON.stringify(h)})'>Call</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    function getPairChannel(id1, id2) {
+      return 'call_' + [String(id1), String(id2)].sort().join('_');
+    }
+
+    async function callHost(host) {
+      if (!me) return;
+      const joined = await joinAudioChannel(getPairChannel(me._id, host._id));
+      if (!joined) return;
+
+      if (!freeMode && me.gender === 'male') {
+        const ok = await billOneMinute(host._id, 'private');
+        if (!ok) return;
+        startVoiceMeter(host._id, 'private');
+      }
+      document.getElementById('activeCallCard').classList.remove('hidden');
+      document.getElementById('activeCallLabel').textContent = `1-on-1 Live Audio: ${host.name}`;
+      showToast(`${host.name} से लाइव ऑडियो कॉल शुरू`);
+    }
+
+    function hangupPrivateCall() {
+      stopVoiceMeter();
+      leaveAudioChannel();
+      document.getElementById('activeCallCard').classList.add('hidden');
+      showToast('Call समाप्त');
+    }
+
+    async function rechargePack(packId) {
+      if (!me) return;
+      const res = await fetch('/api/wallet/recharge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, packId })
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Recharge failed');
+      me = data.user;
+      refreshHeader();
+      showToast(`+${data.addedCoins} Coins जुड़ गए!`);
+    }
+
+    async function saveHostUpi() {
+      if (!me) return;
+      const upiId = document.getElementById('upiField').value.trim();
+      const res = await fetch('/api/host/upi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, upiId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        me = data.user;
+        showToast('UPI ID सेव हो गई');
+      }
+    }
+
+    // Socket Signaling Handlers
+    socket.on('webrtc:peer_joined', async ({ socketId }) => {
+      const pc = createPeerConnection(socketId);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socket.emit('webrtc:offer', { to: socketId, offer, fromName: me?.name || 'User' });
+    });
+
+    socket.on('webrtc:offer', async ({ from, offer }) => {
+      if (!localAudioStream) await ensureLocalMic();
+      const pc = createPeerConnection(from);
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socket.emit('webrtc:answer', { to: from, answer });
+    });
+
+    socket.on('webrtc:answer', async ({ from, answer }) => {
+      const pc = peerConnections[from];
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      }
+    });
+
+    socket.on('webrtc:ice', async ({ from, candidate }) => {
+      const pc = peerConnections[from];
+      if (pc && candidate) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch (_) {}
+      }
+    });
+
+    socket.on('webrtc:peer_left', ({ socketId }) => {
+      if (peerConnections[socketId]) {
+        peerConnections[socketId].close();
+        delete peerConnections[socketId];
+      }
+      const audioEl = document.getElementById('audio_' + socketId);
+      if (audioEl) audioEl.remove();
+    });
+
+    socket.on('room:state', (state) => {
+      room = state;
+      drawRoom();
+    });
+
+    socket.on('room:chat', (msg) => {
+      room.messages = [...(room.messages || []), msg];
+      drawRoom();
+    });
+
+    socket.on('room:reaction', (r) => {
+      if (r && r.emoji) showToast(`${r.fromName || 'User'} ने भेजा ${r.emoji}`);
+    });
+  </script>
+</body>
+</html>
