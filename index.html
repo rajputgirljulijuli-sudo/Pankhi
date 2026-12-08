@@ -30,7 +30,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    button, .gender-card, .room-chip, .hub-card, .live-room-card, .gift-btn, .emoji-btn, .dock-btn {
+    button, .gender-card, .hub-card, .live-room-card, .gift-btn, .emoji-btn, .dock-btn {
       touch-action: manipulation;
     }
 
@@ -151,13 +151,13 @@
 
     .hub-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
       margin-bottom: 14px;
     }
 
     .hub-card {
-      padding: 14px 8px;
+      padding: 13px 10px;
       border-radius: 18px;
       border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.05);
@@ -166,7 +166,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       text-align: center;
     }
 
@@ -356,7 +356,7 @@
       background: rgba(255, 255, 255, 0.03);
       text-align: center;
       cursor: pointer;
-      min-height: 108px;
+      min-height: 118px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -395,7 +395,7 @@
     }
 
     .seat-slot {
-      min-height: 102px;
+      min-height: 112px;
       padding: 8px 6px;
       border-radius: 16px;
       border: 1px dashed rgba(255, 255, 255, 0.22);
@@ -404,7 +404,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       text-align: center;
     }
 
@@ -425,6 +425,15 @@
     .seat-sub {
       font-size: 10px;
       color: var(--sub);
+    }
+
+    .timer-badge {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--aqua);
+      background: rgba(34, 211, 238, 0.12);
+      padding: 1px 6px;
+      border-radius: 999px;
     }
 
     .gifts-grid {
@@ -466,25 +475,56 @@
     }
 
     .chat-stream {
-      max-height: 155px;
+      max-height: 210px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 8px;
       margin-bottom: 10px;
+      padding: 4px;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+    }
+
+    .msg-row.mine {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.theirs {
+      align-self: flex-start;
+      align-items: flex-start;
     }
 
     .chat-bubble {
-      padding: 8px 11px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 9px 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
       font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .msg-row.mine .chat-bubble {
+      background: linear-gradient(135deg, rgba(255, 46, 136, 0.32), rgba(139, 92, 246, 0.32));
+      border-color: rgba(255, 46, 136, 0.45);
+    }
+
+    .msg-meta {
+      font-size: 10px;
+      color: var(--sub);
+      margin-top: 2px;
+      padding: 0 4px;
     }
 
     .chat-form {
       display: flex;
-      gap: 8px;
+      gap: 6px;
+      align-items: center;
     }
 
     .person-card {
@@ -687,7 +727,7 @@
           <option value="Hinglish">Hinglish</option>
         </select>
       </div>
-      <button class="cta-btn" onclick="startSession()">लॉगिन / साइन-अप करें</button>
+      <button type="button" class="cta-btn" onclick="startSession()">लॉगिन / साइन-अप करें</button>
 
       <div class="lock-alert hidden" id="deviceLockBox">
         <div id="deviceLockMsg" style="font-weight:800; color:#fca5a5; margin-bottom:8px;"></div>
@@ -710,19 +750,25 @@
 
         <div class="hub-grid">
           <button type="button" class="hub-card active-mode" id="hubVoiceBtn" onclick="selectHubMode('voice')">
-            <span style="font-size:22px;">🎙️</span>
+            <span style="font-size:20px;">🎙️</span>
             <span style="font-size:12px; font-weight:900;">Voice Chat</span>
             <span style="font-size:10px; color:var(--emerald);">Live Rooms</span>
           </button>
 
+          <button type="button" class="hub-card coming-soon" id="hubRjBtn" onclick="selectHubMode('rj')">
+            <span style="font-size:20px;">🎧</span>
+            <span style="font-size:12px; font-weight:900;">RJ Room</span>
+            <span class="soon-tag">Coming Soon</span>
+          </button>
+
           <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
-            <span style="font-size:22px;">📹</span>
+            <span style="font-size:20px;">📹</span>
             <span style="font-size:12px; font-weight:900;">Video Call</span>
             <span class="soon-tag">Coming Soon</span>
           </button>
 
           <button type="button" class="hub-card coming-soon" id="hubGamingBtn" onclick="selectHubMode('gaming')">
-            <span style="font-size:22px;">🎮</span>
+            <span style="font-size:20px;">🎮</span>
             <span style="font-size:12px; font-weight:900;">Gaming</span>
             <span class="soon-tag">Coming Soon</span>
           </button>
@@ -752,7 +798,10 @@
       <div class="panel" id="activeRoomStagePanel">
         <div class="panel-title">
           <span id="roomHeading">Pankhi Main Voice Room</span>
-          <button type="button" class="pill-btn muted-state" onclick="exitCurrentRoom()">🚪 Room Exit</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="pill-btn" onclick="shareCurrentRoomLink()">🔗 Room Link</button>
+            <button type="button" class="pill-btn muted-state" onclick="exitCurrentRoom()">🚪 Room Exit</button>
+          </div>
         </div>
 
         <div class="stage-box">
@@ -840,7 +889,7 @@
           </div>
         </div>
         <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">
-          सुरक्षा नियम: मोबाइल नंबर या Instagram ID शेयर करना मना है।
+          Photo: 100c • Voice Note: 10c (लड़कियों के लिए फ़्री • देखते/सुनते ही डिलीट)
         </div>
         <div id="dmCallBar" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1); display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:12px; font-weight:800;">Audio Call Connected</span>
@@ -848,7 +897,10 @@
         </div>
         <div class="chat-stream" id="dmStream"></div>
         <div class="chat-form">
-          <input type="text" id="dmInput" placeholder="पर्सनल मैसेज लिखें..." />
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('dmPhotoPicker')">📷</button>
+          <button type="button" class="pill-btn" id="dmVoiceBtn" onclick="toggleDmVoiceNote()">🎙️</button>
+          <input type="file" id="dmPhotoPicker" accept="image/*" class="hidden" onchange="sendDmPhoto(event)" />
+          <input type="text" id="dmInput" placeholder="मैसेज लिखें..." />
           <button type="button" class="pill-btn" onclick="sendDmMessage()">भेजें</button>
         </div>
       </div>
@@ -862,8 +914,22 @@
       </div>
     </div>
 
-    <!-- Screen 3: Wallet -->
+    <!-- Screen 3: Wallet & Referrals -->
     <div id="screenWallet" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Refer & Earn (रेफ़र लिंक शेयर करें)</span>
+          <span style="font-size:11px; color:var(--gold);" id="referralRewardLabel">50 Coins / ₹50</span>
+        </div>
+        <div style="font-size:12px; color:var(--sub); margin-bottom:8px;" id="referralRuleText">
+          लड़के के रेफ़र से जुड़े लड़के के पहले रिचार्ज पर 50 Coins • लड़की के रेफ़र पर ₹50 फ्री
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="myReferralLinkField" readonly />
+          <button type="button" class="pill-btn live-pulse" onclick="copyReferralLink()">📋 Copy</button>
+        </div>
+      </div>
+
       <div class="panel hidden" id="maleDepositPanel">
         <div class="panel-title">
           <span>Coins खरीदें (Deposit)</span>
@@ -900,6 +966,7 @@
         <div style="font-size:14px; margin-bottom:12px;">
           Earned Coins: <strong id="femaleEarnedCoinsText" style="color:var(--gold); font-size:17px;">0</strong>
           (<span id="femaleEarnedRupeesText" style="color:var(--emerald); font-weight:800;">₹0</span>)
+          • Referral Bonus: <strong id="femaleRefBonusText" style="color:var(--aqua);">₹0</strong>
         </div>
         <div class="input-group">
           <label class="input-label">अपनी UPI ID डालें</label>
@@ -931,7 +998,38 @@
       </div>
     </div>
 
-    <!-- Screen 4: Secret Admin Panel (?admin=1) -->
+    <!-- Screen 4: User Profile (Followers & Following) -->
+    <div id="screenProfile" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>मेरी प्रोफ़ाइल</span>
+          <span style="font-size:11px; color:var(--aqua);" id="profileRoleBadge">User</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+          <div class="dp-circle" style="width:58px;height:58px;font-size:22px;" id="profilePageDp">P</div>
+          <div>
+            <div style="font-size:16px; font-weight:900;" id="profilePageName">User</div>
+            <div style="font-size:12px; color:var(--sub);" id="profilePagePhone"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:14px; font-size:13px; font-weight:800;">
+          <span>Followers: <strong style="color:var(--emerald);" id="profileFollowersCount">0</strong></span>
+          <span>Following: <strong style="color:var(--aqua);" id="profileFollowingCount">0</strong></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Followers (आपको फ़ॉलो करने वाले)</span></div>
+        <div id="profileFollowersList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Following (जिनको आपने फ़ॉलो किया)</span></div>
+        <div id="profileFollowingList"></div>
+      </div>
+    </div>
+
+    <!-- Screen 5: Secret Admin Panel (?admin=1) -->
     <div id="screenAdmin" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1012,14 +1110,23 @@
   </div>
 
   <div class="dock" id="dockBar" style="display:none;">
-    <button type="button" class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🏠</span><span>Home & Rooms</span></button>
-    <button type="button" class="dock-btn" id="dockPeople" onclick="openScreen('people')"><span>💬</span><span>Follow & Chat</span></button>
+    <button type="button" class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🏠</span><span>Home</span></button>
+    <button type="button" class="dock-btn" id="dockPeople" onclick="openScreen('people')"><span>💬</span><span>Chat</span></button>
     <button type="button" class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span>Wallet</span></button>
+    <button type="button" class="dock-btn" id="dockProfile" onclick="openScreen('profile')"><span>👤</span><span>Profile</span></button>
   </div>
 
   <script>
     const socket = io({ reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 600 });
-    const isSecretAdminUrl = new URLSearchParams(window.location.search).get('admin') === '1';
+    const urlParams = new URLSearchParams(window.location.search);
+    const isSecretAdminUrl = urlParams.get('admin') === '1';
+    const incomingRoomParam = urlParams.get('room') || '';
+    const incomingRefParam = urlParams.get('ref') || '';
+
+    if (incomingRefParam) {
+      localStorage.setItem('pankhi_ref_by', incomingRefParam);
+    }
+    const activeReferrerId = incomingRefParam || localStorage.getItem('pankhi_ref_by') || '';
 
     function getOrCreateDeviceId() {
       let id = localStorage.getItem('pankhi_device_id');
@@ -1042,7 +1149,7 @@
     let freeMode = false;
 
     let roomsList = [];
-    let currentRoomId = 'pankhi-main-room';
+    let currentRoomId = incomingRoomParam || 'pankhi-main-room';
     let room = {
       roomId: 'pankhi-main-room',
       title: 'Pankhi Main Voice Room',
@@ -1059,9 +1166,14 @@
     let activeDmPartner = null;
     let dmMessages = [];
 
+    let dmRecorder = null;
+    let dmAudioChunks = [];
+    let isRecordingDmVoice = false;
+
     let heartbeatTimer = null;
     let seatBillingTimer = null;
     let hostBillingTimer = null;
+    let roomClockTimer = null;
     let micEnabled = true;
 
     let appConfig = {
@@ -1070,15 +1182,7 @@
       adminPayeeName: 'Pankhi Official',
       paymentNote: 'Pankhi Coins Recharge',
       whatsappNumber: '919756790689',
-      packs: [
-        { id: 'pack_50', rupees: 50, coins: 100, tag: 'Starter' },
-        { id: 'pack_100', rupees: 100, coins: 200, tag: 'Popular' },
-        { id: 'pack_200', rupees: 200, coins: 400, tag: 'Standard' },
-        { id: 'pack_250', rupees: 250, coins: 500, tag: 'Value' },
-        { id: 'pack_500', rupees: 500, coins: 1000, tag: 'Mega' },
-        { id: 'pack_600_offer', rupees: 600, coins: 1500, tag: '🔥 Offer 1500' },
-        { id: 'pack_800_offer', rupees: 800, coins: 2000, tag: '🔥 Offer 2000' }
-      ]
+      packs: COIN_PACKS
     };
 
     let localAudioStream = null;
@@ -1110,8 +1214,17 @@
       return (fallbackLetter || 'P')[0].toUpperCase();
     }
 
+    function formatStayTimer(joinedAt) {
+      if (!joinedAt) return '00:00';
+      const sec = Math.max(0, Math.floor((Date.now() - Number(joinedAt)) / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
     function selectHubMode(mode) {
       document.getElementById('hubVoiceBtn').classList.toggle('active-mode', mode === 'voice');
+      document.getElementById('hubRjBtn').classList.toggle('active-mode', mode === 'rj');
       document.getElementById('hubVideoBtn').classList.toggle('active-mode', mode === 'video');
       document.getElementById('hubGamingBtn').classList.toggle('active-mode', mode === 'gaming');
 
@@ -1119,7 +1232,11 @@
       const soonTitle = document.getElementById('comingSoonTitle');
       const soonDesc = document.getElementById('comingSoonDesc');
 
-      if (mode === 'video') {
+      if (mode === 'rj') {
+        soonBox.classList.remove('hidden');
+        soonTitle.textContent = '🎧 RJ Room — Coming Soon';
+        soonDesc.textContent = 'RJ शो और लाइव होस्टिंग रूम जल्द ही शुरू होंगे। अभी Voice Chat चालू है।';
+      } else if (mode === 'video') {
         soonBox.classList.remove('hidden');
         soonTitle.textContent = '📹 Video Call — Coming Soon';
         soonDesc.textContent = 'वीडियो कॉल फ़ीचर अभी तैयार हो रहा है। फिलहाल Voice Chat रूम में बात करें।';
@@ -1169,6 +1286,7 @@
             if (data.success) {
               me = data.user;
               refreshHeader();
+              loadProfileSummary();
               showToast('DP अपडेट हो गई!');
             }
           } else {
@@ -1181,7 +1299,27 @@
       reader.readAsDataURL(file);
     }
 
-    // Keep audio & mic alive when minimized / screen locked until user exits channel or logs out
+    // Immediate exit on closing/minimizing app so seats never stay stuck
+    function notifyImmediateExit() {
+      if (!me?._id) return;
+      try {
+        const payload = JSON.stringify({ roomId: currentRoomId, userId: me._id });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
+        }
+        socket.emit('room:exit', { roomId: currentRoomId, userId: me._id });
+        if (payload) {
+          // keep audio tracks enabled only if not closing
+        }
+      } catch (_) {}
+    }
+
+    window.addEventListener('pagehide', () => {
+      if (me?._id && navigator.sendBeacon) {
+        navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
+      }
+    });
+
     document.addEventListener('visibilitychange', () => {
       if (!me) return;
       if (currentAudioChannel && localAudioStream) {
@@ -1389,24 +1527,36 @@
       renderPacksUI();
     }
 
-    function copyAdminUpi() {
-      const upi = String(appConfig.adminUpiId || '').trim();
-      if (!upi) return showToast('Admin ने अभी UPI ID सेट नहीं की है');
+    function copyTextToClipboard(val, label) {
+      if (!val) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(upi).then(() => {
-          showToast(`UPI कॉपी हो गई: ${upi}`);
-        }).catch(() => {
-          showToast(`UPI: ${upi}`);
-        });
+        navigator.clipboard.writeText(val).then(() => showToast(`${label} कॉपी हो गया`)).catch(() => showToast(val));
       } else {
         const tmp = document.createElement('input');
-        tmp.value = upi;
+        tmp.value = val;
         document.body.appendChild(tmp);
         tmp.select();
         document.execCommand('copy');
         document.body.removeChild(tmp);
-        showToast(`UPI कॉपी हो गई: ${upi}`);
+        showToast(`${label} कॉपी हो गया`);
       }
+    }
+
+    function copyAdminUpi() {
+      const upi = String(appConfig.adminUpiId || '').trim();
+      if (!upi) return showToast('Admin ने अभी UPI ID सेट नहीं की है');
+      copyTextToClipboard(upi, 'UPI ID');
+    }
+
+    function copyReferralLink() {
+      const field = document.getElementById('myReferralLinkField');
+      if (!field || !field.value) return;
+      copyTextToClipboard(field.value, 'रेफ़र लिंक');
+    }
+
+    function shareCurrentRoomLink() {
+      const link = `${window.location.origin}/?room=${encodeURIComponent(currentRoomId)}`;
+      copyTextToClipboard(link, 'रूम लिंक');
     }
 
     function renderPacksUI() {
@@ -1416,7 +1566,7 @@
         upiEl.textContent = appConfig.adminUpiId ? appConfig.adminUpiId : 'UPI सेट नहीं है';
       }
       if (!box) return;
-      const packs = appConfig.packs || [];
+      const packs = appConfig.packs || COIN_PACKS;
       box.innerHTML = packs.map((p) => {
         const isSel = p.id === selectedPackId;
         return `
@@ -1461,10 +1611,20 @@
           if (data.success && me) {
             me.coins = data.coins;
             me.earnedCoins = data.earnedCoins;
+            me.referralBonusRupees = data.referralBonusRupees;
             refreshHeader();
           }
         } catch (_) {}
-      }, 15000);
+      }, 12000);
+    }
+
+    function startRoomClock() {
+      if (roomClockTimer) clearInterval(roomClockTimer);
+      roomClockTimer = setInterval(() => {
+        if (me && !document.getElementById('screenRoom').classList.contains('hidden')) {
+          drawRoom();
+        }
+      }, 1000);
     }
 
     function refreshHeader() {
@@ -1472,18 +1632,30 @@
       const dpToShow = pendingAvatarData || me.avatar || '';
       document.getElementById('headerDpBox').innerHTML = renderAvatarHtml(dpToShow, me.name);
       document.getElementById('logoutBtn').classList.remove('hidden');
+
+      const refInp = document.getElementById('myReferralLinkField');
+      if (refInp) {
+        refInp.value = `${window.location.origin}/?ref=${encodeURIComponent(me._id)}`;
+      }
+
       const badge = document.getElementById('walletBadge');
       if (me.gender === 'male') {
         badge.textContent = `🪙 ${me.coins || 0} Coins`;
         document.getElementById('maleDepositPanel').classList.remove('hidden');
         document.getElementById('femaleWithdrawPanel').classList.add('hidden');
+        document.getElementById('referralRewardLabel').textContent = '+50 Coins / Ref';
+        document.getElementById('referralRuleText').textContent = 'आपके रेफ़र से जुड़े लड़के के पहले रिचार्ज पर आपको 50 Coins मिलेंगे।';
       } else {
         const ec = me.earnedCoins || 0;
+        const rb = me.referralBonusRupees || 0;
         badge.textContent = `🪙 ${ec} Earned`;
         document.getElementById('maleDepositPanel').classList.add('hidden');
         document.getElementById('femaleWithdrawPanel').classList.remove('hidden');
         document.getElementById('femaleEarnedCoinsText').textContent = `${ec} Coins`;
         document.getElementById('femaleEarnedRupeesText').textContent = `₹${(ec / 2).toFixed(2)}`;
+        document.getElementById('femaleRefBonusText').textContent = `₹${rb}`;
+        document.getElementById('referralRewardLabel').textContent = '₹50 Free / Ref';
+        document.getElementById('referralRuleText').textContent = 'आपके रेफ़र से कोई जुड़ने पर आपको ₹50 फ़्री मिलते हैं।';
         if (me.upiId) document.getElementById('upiField').value = me.upiId;
       }
       document.getElementById('userSubline').textContent = `${me.name} • Online`;
@@ -1506,7 +1678,11 @@
       me = userData;
       freeMode = Boolean(isFreeMode);
       socket.emit('user:online', { userId: me._id });
+      if (incomingRoomParam) {
+        socket.emit('room:join', { roomId: incomingRoomParam });
+      }
       startPresenceHeartbeat();
+      startRoomClock();
 
       document.getElementById('loginPanel').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'flex';
@@ -1519,6 +1695,7 @@
       if (!silentAuto) showToast(`${me.name}, स्वागत है!`);
 
       fetchSocialPeople();
+      loadProfileSummary();
       if (me.gender === 'male') loadMaleRecharges();
       if (me.gender === 'female') loadFemaleWithdrawals();
     }
@@ -1552,7 +1729,8 @@
           language,
           deviceId: myDeviceId,
           voiceVerified: femaleVoiceVerified,
-          voiceScore: femaleVoiceScore
+          voiceScore: femaleVoiceScore,
+          referredBy: activeReferrerId
         })
       });
       const data = await res.json();
@@ -1596,12 +1774,13 @@
       stopAllBillingTimers();
       leaveAudioChannel();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (roomClockTimer) clearInterval(roomClockTimer);
       const oldId = me?._id;
       localStorage.removeItem(SESSION_KEY);
       me = null;
       document.getElementById('logoutBtn').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'none';
-      ['screenRoom', 'screenPeople', 'screenWallet'].forEach((id) => {
+      ['screenRoom', 'screenPeople', 'screenWallet', 'screenProfile'].forEach((id) => {
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById('loginPanel').classList.remove('hidden');
@@ -1621,7 +1800,7 @@
       if (name === 'admin' && !isSecretAdminUrl) {
         name = 'room';
       }
-      ['room', 'people', 'wallet', 'admin'].forEach((s) => {
+      ['room', 'people', 'wallet', 'profile', 'admin'].forEach((s) => {
         const cap = s[0].toUpperCase() + s.slice(1);
         const scr = document.getElementById('screen' + cap);
         const dck = document.getElementById('dock' + cap);
@@ -1629,11 +1808,59 @@
         if (dck) dck.classList.toggle('active', s === name);
       });
       if (name === 'people') fetchSocialPeople();
+      if (name === 'profile') loadProfileSummary();
       if (name === 'wallet') {
         renderPacksUI();
         if (me?.gender === 'male') loadMaleRecharges();
         if (me?.gender === 'female') loadFemaleWithdrawals();
       }
+    }
+
+    async function loadProfileSummary() {
+      if (!me?._id) return;
+      try {
+        const res = await fetch('/api/profile/summary?userId=' + encodeURIComponent(me._id));
+        const data = await res.json();
+        if (!data.success) return;
+        const u = data.user;
+        document.getElementById('profilePageDp').innerHTML = renderAvatarHtml(u.avatar, u.name);
+        document.getElementById('profilePageName').textContent = u.name;
+        document.getElementById('profilePagePhone').textContent = u.phone;
+        document.getElementById('profileRoleBadge').textContent = u.gender === 'female' ? 'Female Host' : 'Male User';
+
+        const fwers = data.followersList || [];
+        const fwing = data.followingList || [];
+        document.getElementById('profileFollowersCount').textContent = `${fwers.length}`;
+        document.getElementById('profileFollowingCount').textContent = `${fwing.length}`;
+
+        document.getElementById('profileFollowersList').innerHTML = !fwers.length
+          ? '<div style="font-size:12px; color:var(--sub);">अभी कोई Follower नहीं है।</div>'
+          : fwers.map((p) => `
+            <div class="person-card">
+              <div style="display:flex; align-items:center; gap:9px;">
+                <div class="mini-avatar" style="width:34px;height:34px;font-size:13px;">${renderAvatarHtml(p.avatar, p.name)}</div>
+                <div>
+                  <div style="font-weight:800; font-size:13px;">${p.name}</div>
+                  <div class="status-dot ${p.isOnline ? 'status-online' : 'status-offline'}">${p.isOnline ? 'Online' : 'Offline'}</div>
+                </div>
+              </div>
+            </div>
+          `).join('');
+
+        document.getElementById('profileFollowingList').innerHTML = !fwing.length
+          ? '<div style="font-size:12px; color:var(--sub);">अभी आपने किसी को फ़ॉलो नहीं किया है।</div>'
+          : fwing.map((p) => `
+            <div class="person-card">
+              <div style="display:flex; align-items:center; gap:9px;">
+                <div class="mini-avatar" style="width:34px;height:34px;font-size:13px;">${renderAvatarHtml(p.avatar, p.name)}</div>
+                <div>
+                  <div style="font-weight:800; font-size:13px;">${p.name}</div>
+                  <div class="status-dot ${p.isOnline ? 'status-online' : 'status-offline'}">${p.isOnline ? 'Online' : 'Offline'}</div>
+                </div>
+              </div>
+            </div>
+          `).join('');
+      } catch (_) {}
     }
 
     function stopAllBillingTimers() {
@@ -1710,7 +1937,7 @@
             <div>
               <div style="font-weight:900; font-size:13px;">🎙️ ${r.title || ownerBadge}</div>
               <div style="font-size:11px; color:var(--sub); margin-top:2px;">
-                होस्ट/रूम: <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
+                रूम: <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
               </div>
             </div>
             <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'अंदर हैं' : 'Join करें'}</span>
@@ -1852,6 +2079,7 @@
           card.innerHTML = `
             <div class="mini-avatar">${renderAvatarHtml(h.avatar, h.name)}</div>
             <div class="seat-title">${h.name} ${h.micOn ? '🎤' : '🔇'}</div>
+            <span class="timer-badge">⏱️ ${formatStayTimer(h.joinedAt)}</span>
             <div class="seat-sub">${h.userId === String(me?._id) ? 'उठें (Leave Host)' : 'Host Seat #' + (hIdx + 1)}</div>
           `;
           card.onclick = () => {
@@ -1903,7 +2131,7 @@
           cell.innerHTML = `
             <div class="mini-avatar" style="width:32px;height:32px;font-size:13px;">${renderAvatarHtml(seat.avatar, seat.name)}</div>
             <div class="seat-title">${seat.name} ${seat.micOn ? '🎤' : '🔇'}</div>
-            <div class="seat-sub">Seat #${i + 1}</div>
+            <span class="timer-badge">⏱️ ${formatStayTimer(seat.joinedAt)}</span>
           `;
 
           if (isMeSeat) {
@@ -1920,7 +2148,7 @@
             const ctrlRow = document.createElement('div');
             ctrlRow.style.display = 'flex';
             ctrlRow.style.gap = '4px';
-            ctrlRow.style.marginTop = '3px';
+            ctrlRow.style.marginTop = '2px';
 
             const muteBtn = document.createElement('button');
             muteBtn.className = 'pill-btn';
@@ -1974,10 +2202,14 @@
       const stream = document.getElementById('chatStream');
       stream.innerHTML = '';
       (room.messages || []).forEach((m) => {
-        const item = document.createElement('div');
-        item.className = 'chat-bubble';
-        item.innerHTML = `<strong>${m.senderName}:</strong> ${m.text}`;
-        stream.appendChild(item);
+        const isMine = m.senderName === me?.name;
+        const wrap = document.createElement('div');
+        wrap.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
+        wrap.innerHTML = `
+          <div class="chat-bubble"><strong>${m.senderName}:</strong> ${m.text}</div>
+          <div class="msg-meta">${m.time || ''}</div>
+        `;
+        stream.appendChild(wrap);
       });
       stream.scrollTop = stream.scrollHeight;
     }
@@ -2099,6 +2331,7 @@
       if (data.success) {
         followingIds = (data.following || []).map(String);
         await fetchSocialPeople();
+        loadProfileSummary();
         showToast(data.isFollowing ? `${data.targetName} को Follow किया` : `${data.targetName} को Unfollow किया`);
       }
     }
@@ -2143,38 +2376,163 @@
     function drawDmMessages() {
       const box = document.getElementById('dmStream');
       if (!box) return;
-      box.innerHTML = dmMessages.map((m) => `
-        <div class="chat-bubble">
-          <strong>${String(m.senderId) === String(me?._id) ? 'आप' : m.senderName}:</strong> ${m.text}
-        </div>
-      `).join('');
+      box.innerHTML = dmMessages.map((m) => {
+        const isMine = String(m.senderId) === String(me?._id);
+        let bodyHtml = `<div><strong>${isMine ? 'आप' : m.senderName}:</strong> ${m.text || ''}</div>`;
+
+        if (m.msgType === 'image' || m.msgType === 'audio') {
+          if (m.mediaDeleted) {
+            bodyHtml += `<div style="font-size:11px; color:var(--sub); margin-top:4px;">🗑️ फ़ाइल देखी/सुनी जा चुकी है और स्टोरेज से डिलीट हो गई है</div>`;
+          } else if (m.needsUnlock && !isMine) {
+            const costText = m.msgType === 'image' ? '100 Coins देकर देखें' : '10 Coins देकर सुनें';
+            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn live-pulse" onclick="unlockAndConsumeMedia('${m._id}')">🔓 ${costText}</button></div>`;
+          } else {
+            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn" onclick="unlockAndConsumeMedia('${m._id}')">▶ खोलें/चलाएं (खुलते ही डिलीट होगा)</button></div>`;
+          }
+        }
+
+        return `
+          <div class="msg-row ${isMine ? 'mine' : 'theirs'}">
+            <div class="chat-bubble">${bodyHtml}</div>
+            <div class="msg-meta">${m.time || ''}</div>
+          </div>
+        `;
+      }).join('');
       box.scrollTop = box.scrollHeight;
     }
 
-    async function sendDmMessage() {
-      const inp = document.getElementById('dmInput');
-      if (!me || !activeDmPartner || !inp.value.trim()) return;
-      const res = await fetch('/api/dm/send', {
+    async function unlockAndConsumeMedia(messageId) {
+      if (!me) return;
+      const res = await fetch('/api/dm/media-action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          senderId: me._id,
-          receiverId: activeDmPartner._id,
-          text: inp.value
-        })
+        body: JSON.stringify({ messageId, userId: me._id, action: 'unlock' })
       });
       const data = await res.json();
       if (!data.success) {
-        showToast(data.error || 'मैसेज नहीं भेजा जा सका');
+        showToast(data.error || 'फ़ाइल नहीं खुल सकी');
         if (data.lowCoins) openScreen('wallet');
         return;
       }
-      inp.value = '';
-      me.coins = data.coins;
-      me.earnedCoins = data.earnedCoins;
-      refreshHeader();
-      if (data.coinsDeducted > 0) showToast(`-${data.coinsDeducted} Coins (4 Messages)`);
-      if (data.earnedAdded > 0) showToast(`+${data.earnedAdded} Coin (4 Replies Reward)`);
+      if (typeof data.coins === 'number') {
+        me.coins = data.coins;
+        refreshHeader();
+      }
+      if (data.msgType === 'image' && data.mediaData) {
+        const win = window.open();
+        if (win) {
+          win.document.write(`<img src="${data.mediaData}" style="max-width:100%;height:auto;" />`);
+        }
+      } else if (data.msgType === 'audio' && data.mediaData) {
+        const aud = new Audio(data.mediaData);
+        aud.play().catch(() => {});
+      }
+      if (activeDmPartner) {
+        await openDmWith(activeDmPartner);
+      }
+      showToast('फ़ाइल देखी/सुनी गई और स्टोरेज से डिलीट कर दी गई');
+    }
+
+    async function sendDmPhoto(event) {
+      if (!me || !activeDmPartner) return;
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = async () => {
+          const canvas = document.createElement('canvas');
+          const maxSide = 480;
+          const ratio = Math.min(maxSide / img.width, maxSide / img.height, 1);
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+
+          const res = await fetch('/api/dm/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              senderId: me._id,
+              receiverId: activeDmPartner._id,
+              msgType: 'image',
+              mediaData: dataUrl
+            })
+          });
+          const data = await res.json();
+          if (!data.success) {
+            showToast(data.error || 'फ़ोटो नहीं भेजी जा सकी');
+            if (data.lowCoins) openScreen('wallet');
+            return;
+          }
+          me.coins = data.coins;
+          refreshHeader();
+          showToast(data.coinsDeducted > 0 ? '📷 फ़ोटो भेजी गई (-100 Coins)' : '📷 फ़ोटो भेजी गई');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function toggleDmVoiceNote() {
+      if (!me || !activeDmPartner) return;
+      const btn = document.getElementById('dmVoiceBtn');
+
+      if (!isRecordingDmVoice) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+          return showToast('इस डिवाइस में Voice Note रिकॉर्डिंग उपलब्ध नहीं है');
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          dmAudioChunks = [];
+          dmRecorder = new MediaRecorder(stream);
+          dmRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) dmAudioChunks.push(ev.data);
+          };
+          dmRecorder.onstop = async () => {
+            stream.getTracks().forEach((t) => t.stop());
+            const blob = new Blob(dmAudioChunks, { type: dmRecorder?.mimeType || 'audio/webm' });
+            const base64Audio = await new Promise((resolve) => {
+              const fr = new FileReader();
+              fr.onloadend = () => resolve(String(fr.result || ''));
+              fr.readAsDataURL(blob);
+            });
+            const res = await fetch('/api/dm/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                senderId: me._id,
+                receiverId: activeDmPartner._id,
+                msgType: 'audio',
+                mediaData: base64Audio
+              })
+            });
+            const data = await res.json();
+            if (!data.success) {
+              showToast(data.error || 'Voice Note नहीं भेजा जा सका');
+              if (data.lowCoins) openScreen('wallet');
+              return;
+            }
+            me.coins = data.coins;
+            refreshHeader();
+            showToast(data.coinsDeducted > 0 ? '🎙️ Voice Note भेजा गया (-10 Coins)' : '🎙️ Voice Note भेजा गया');
+          };
+          dmRecorder.start();
+          isRecordingDmVoice = true;
+          btn.textContent = '⏹️';
+          btn.classList.add('muted-state');
+          showToast('बोलें... भेजने के लिए ⏹️ दबाएं');
+        } catch (_) {
+          showToast('Mic permission Allow करें');
+        }
+      } else {
+        isRecordingDmVoice = false;
+        btn.textContent = '🎙️';
+        btn.classList.remove('muted-state');
+        if (dmRecorder && dmRecorder.state !== 'inactive') {
+          dmRecorder.stop();
+        }
+      }
     }
 
     function getPairChannel(id1, id2) {
@@ -2578,7 +2936,10 @@
     });
 
     socket.on('presence:updated', () => {
-      if (me) fetchSocialPeople();
+      if (me) {
+        fetchSocialPeople();
+        loadProfileSummary();
+      }
     });
 
     socket.on('dm:message', (msg) => {
@@ -2590,6 +2951,10 @@
         dmMessages = [...dmMessages, msg];
         drawDmMessages();
       }
+    });
+
+    socket.on('dm:media_pruned', () => {
+      if (me && activeDmPartner) openDmWith(activeDmPartner);
     });
 
     socket.on('config:updated', (cfg) => {
