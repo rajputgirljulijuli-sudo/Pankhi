@@ -98,7 +98,6 @@
       background: rgba(52, 211, 153, 0.15);
       border: 1px solid rgba(52, 211, 153, 0.45);
       white-space: nowrap;
-      cursor: pointer;
     }
 
     .panel {
@@ -403,7 +402,7 @@
           <div class="app-tag" id="userSubline">Dosti & Voice Club</div>
         </div>
       </div>
-      <div class="wallet-chip" id="walletBadge" onclick="openScreen('admin')">LIVE</div>
+      <div class="wallet-chip" id="walletBadge">LIVE</div>
     </div>
 
     <!-- Login Box -->
@@ -524,7 +523,7 @@
       </div>
     </div>
 
-    <!-- Screen 4: Admin Panel (Payment Details + Mode Switch + Users) -->
+    <!-- Screen 4: Secret Admin Panel (?admin=1) -->
     <div id="screenAdmin" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -532,8 +531,8 @@
           <span style="font-size:11px; color:var(--gold);">Payment & Settings</span>
         </div>
         <div class="input-group">
-          <label class="input-label">Admin PIN (Default: 1234)</label>
-          <input type="password" id="adminPinInp" placeholder="1234" />
+          <label class="input-label">Admin PIN</label>
+          <input type="password" id="adminPinInp" placeholder="PIN डालें" />
         </div>
         <button class="pill-btn" onclick="loadAdminDashboard()">Admin खोलें</button>
       </div>
@@ -564,7 +563,7 @@
 
         <div class="input-group">
           <label class="input-label">Payment Note / Instruction</label>
-          <input type="text" id="adminNoteInp" placeholder="UPI से पेमेंट करके UTR डालें" />
+          <input type="text" id="adminNoteInp" placeholder="UPI से पेमेंट करें" />
         </div>
 
         <div class="gender-grid" style="margin-bottom:12px;">
@@ -595,11 +594,11 @@
     <button class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🛋️</span><span>6-Seat Room</span></button>
     <button class="dock-btn" id="dockPrivate" onclick="openScreen('private')"><span>📞</span><span>1-on-1 Call</span></button>
     <button class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span>Wallet</span></button>
-    <button class="dock-btn" id="dockAdmin" onclick="openScreen('admin')"><span>⚙️</span><span>Admin</span></button>
   </div>
 
   <script>
     const socket = io();
+    const isSecretAdminUrl = new URLSearchParams(window.location.search).get('admin') === '1';
     let me = null;
     let chosenGender = 'male';
     let freeMode = true;
@@ -745,7 +744,7 @@
       document.getElementById('paymentUpiPreview').textContent = upiText;
       document.getElementById('paymentInstructionBox').textContent = appConfig.adminUpiId
         ? `${appConfig.adminPayeeName || 'Pankhi'} • UPI: ${appConfig.adminUpiId} (${appConfig.paymentNote || ''})`
-        : 'Admin Panel से अपनी UPI ID डालकर सेव करें।';
+        : '';
     }
 
     async function fetchPublicConfig() {
@@ -795,11 +794,14 @@
 
       refreshHeader();
       renderPacksUI();
-      openScreen('room');
+      openScreen(isSecretAdminUrl ? 'admin' : 'room');
       showToast(`${me.name}, Pankhi में आपका स्वागत है!`);
     }
 
     function openScreen(name) {
+      if (name === 'admin' && !isSecretAdminUrl) {
+        name = 'room';
+      }
       ['room', 'private', 'wallet', 'admin'].forEach((s) => {
         const cap = s[0].toUpperCase() + s.slice(1);
         const scr = document.getElementById('screen' + cap);
@@ -1197,6 +1199,10 @@
       renderPacksUI();
       refreshHeader();
     });
+
+    if (isSecretAdminUrl) {
+      openScreen('admin');
+    }
 
     fetchPublicConfig();
   </script>
