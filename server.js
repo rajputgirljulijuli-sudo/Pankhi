@@ -44,7 +44,6 @@ const COIN_PACKS = [
   { id: 'pack_800_offer', rupees: 800, coins: 2000, tag: '🔥 Offer 2000' }
 ];
 
-// User Schema
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
   name: { type: String, required: true },
@@ -75,7 +74,6 @@ const userSchema = new mongoose.Schema({
 
 const User = mongoose.model('User', userSchema);
 
-// Recharge / UTR Request Schema
 const rechargeRequestSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   userName: { type: String, required: true },
@@ -90,7 +88,6 @@ const rechargeRequestSchema = new mongoose.Schema({
 
 const RechargeRequest = mongoose.model('RechargeRequest', rechargeRequestSchema);
 
-// Direct Message Schema
 const dmSchema = new mongoose.Schema({
   pairKey: { type: String, required: true, index: true },
   senderId: { type: String, required: true },
@@ -103,7 +100,6 @@ const dmSchema = new mongoose.Schema({
 
 const DirectMessage = mongoose.model('DirectMessage', dmSchema);
 
-// Female Withdrawal Request Schema
 const withdrawalSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   userName: { type: String, required: true },
@@ -117,7 +113,6 @@ const withdrawalSchema = new mongoose.Schema({
 
 const Withdrawal = mongoose.model('Withdrawal', withdrawalSchema);
 
-// App Config & Platform Savings Schema
 const configSchema = new mongoose.Schema({
   key: { type: String, default: 'main', unique: true },
   freeMode: { type: Boolean, default: false },
@@ -213,12 +208,13 @@ function detectContactOrSocialLeak(rawText) {
   return null;
 }
 
-function makeRoomObject(roomId, title, creatorId, creatorName) {
+function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender) {
   return {
     roomId,
     title,
     createdBy: creatorId || null,
     createdByName: creatorName || 'Pankhi',
+    createdByGender: creatorGender || 'room',
     hostSeats: [null, null],
     seats: Array(6).fill(null),
     kickedUsers: {},
@@ -227,7 +223,7 @@ function makeRoomObject(roomId, title, creatorId, creatorName) {
 }
 
 let roomsMap = {
-  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Dosti Room', null, 'Pankhi')
+  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Pankhi', 'room')
 };
 
 function sanitizeRoomForClient(r) {
@@ -236,6 +232,7 @@ function sanitizeRoomForClient(r) {
     title: r.title,
     createdBy: r.createdBy,
     createdByName: r.createdByName,
+    createdByGender: r.createdByGender,
     hostSeats: r.hostSeats,
     seats: r.seats,
     messages: r.messages || []
@@ -243,14 +240,26 @@ function sanitizeRoomForClient(r) {
 }
 
 function getRoomsList() {
-  return Object.values(roomsMap).map((r) => ({
-    roomId: r.roomId,
-    title: r.title,
-    createdBy: r.createdBy,
-    createdByName: r.createdByName,
-    hostsCount: r.hostSeats.filter(Boolean).length,
-    seatsCount: r.seats.filter(Boolean).length
-  }));
+  return Object.values(roomsMap).map((r) => {
+    const activeHost = (r.hostSeats || []).find(Boolean);
+    const activeOccupant = activeHost || (r.seats || []).find(Boolean);
+    const displayOwnerName = activeHost
+      ? activeHost.name
+      : (r.createdByName && r.createdByName !== 'Pankhi'
+          ? r.createdByName
+          : (activeOccupant ? activeOccupant.name : 'Pankhi'));
+
+    return {
+      roomId: r.roomId,
+      title: r.title,
+      ownerName: displayOwnerName,
+      ownerGender: activeHost ? 'female' : (r.createdByGender || (activeOccupant ? activeOccupant.gender : 'room')),
+      createdBy: r.createdBy,
+      createdByName: r.createdByName,
+      hostsCount: r.hostSeats.filter(Boolean).length,
+      seatsCount: r.seats.filter(Boolean).length
+    };
+  });
 }
 
 function getPairKey(id1, id2) {
@@ -273,7 +282,6 @@ async function pruneStaleOnlineUsers() {
 
 setInterval(pruneStaleOnlineUsers, 15000);
 
-// Health & Public Config
 app.get('/api/health', async (req, res) => {
   const cfg = await getConfig();
   res.json({
@@ -298,7 +306,6 @@ app.get('/api/config', async (req, res) => {
   });
 });
 
-// Signup / Login with Password, Auto Female Voice Check (No Admin Approval Needed) & 50 Free Coins
 app.post('/api/auth/enter', async (req, res) => {
   try {
     const { phone, name, password, gender, avatar, language, deviceId, voiceVerified, voiceScore } = req.body;
@@ -435,7 +442,6 @@ app.post('/api/auth/enter', async (req, res) => {
   }
 });
 
-// Explicit Logout endpoint
 app.post('/api/auth/logout', async (req, res) => {
   try {
     const { userId } = req.body;
@@ -449,7 +455,6 @@ app.post('/api/auth/logout', async (req, res) => {
   }
 });
 
-// Update DP / Profile Photo
 app.post('/api/profile/avatar', async (req, res) => {
   try {
     const { userId, avatar } = req.body;
@@ -462,7 +467,6 @@ app.post('/api/profile/avatar', async (req, res) => {
   }
 });
 
-// Heartbeat Ping
 app.post('/api/presence/ping', async (req, res) => {
   try {
     const { userId } = req.body;
@@ -483,7 +487,6 @@ app.post('/api/presence/ping', async (req, res) => {
   }
 });
 
-// Send Gift to Host
 app.post('/api/room/gift', async (req, res) => {
   try {
     const { senderId, hostUserId, roomId, giftId } = req.body;
@@ -546,7 +549,6 @@ app.post('/api/room/gift', async (req, res) => {
   }
 });
 
-// Male Submit UTR Recharge Request (Coins added when Admin approves)
 app.post('/api/wallet/recharge', async (req, res) => {
   try {
     const { userId, packId, utrRef } = req.body;
@@ -593,7 +595,6 @@ app.post('/api/wallet/recharge', async (req, res) => {
   }
 });
 
-// Male Recharge History
 app.get('/api/wallet/recharges', async (req, res) => {
   try {
     const { userId } = req.query;
@@ -604,7 +605,6 @@ app.get('/api/wallet/recharges', async (req, res) => {
   }
 });
 
-// Female Save UPI ID
 app.post('/api/host/upi', async (req, res) => {
   try {
     const { userId, upiId } = req.body;
@@ -620,7 +620,6 @@ app.post('/api/host/upi', async (req, res) => {
   }
 });
 
-// Female Withdrawal Request
 app.post('/api/female/withdraw', async (req, res) => {
   try {
     const { userId, coinsToWithdraw } = req.body;
@@ -661,7 +660,6 @@ app.post('/api/female/withdraw', async (req, res) => {
   }
 });
 
-// Female Withdrawal History
 app.get('/api/female/withdrawals', async (req, res) => {
   try {
     const { userId } = req.query;
@@ -672,7 +670,6 @@ app.get('/api/female/withdrawals', async (req, res) => {
   }
 });
 
-// Per-Minute Seat Billing
 app.post('/api/billing/seat-minute', async (req, res) => {
   try {
     const { userId, roomId } = req.body;
@@ -708,7 +705,6 @@ app.post('/api/billing/seat-minute', async (req, res) => {
   }
 });
 
-// Per-Minute Host Earning
 app.post('/api/billing/host-minute', async (req, res) => {
   try {
     const { userId, roomId } = req.body;
@@ -741,7 +737,6 @@ app.post('/api/billing/host-minute', async (req, res) => {
   }
 });
 
-// Follow / Unfollow
 app.post('/api/follow/toggle', async (req, res) => {
   try {
     const { userId, targetUserId } = req.body;
@@ -776,7 +771,6 @@ app.post('/api/follow/toggle', async (req, res) => {
   }
 });
 
-// Block / Unblock User
 app.post('/api/block/toggle', async (req, res) => {
   try {
     const { userId, targetUserId } = req.body;
@@ -809,7 +803,6 @@ app.post('/api/block/toggle', async (req, res) => {
   }
 });
 
-// Social People List
 app.get('/api/social/people', async (req, res) => {
   try {
     await pruneStaleOnlineUsers();
@@ -863,7 +856,6 @@ app.get('/api/social/people', async (req, res) => {
   }
 });
 
-// Personal Chat History
 app.get('/api/dm/history', async (req, res) => {
   try {
     const { userA, userB } = req.query;
@@ -876,7 +868,6 @@ app.get('/api/dm/history', async (req, res) => {
   }
 });
 
-// Send Personal Chat Message
 app.post('/api/dm/send', async (req, res) => {
   try {
     const { senderId, receiverId, text } = req.body;
@@ -1146,6 +1137,7 @@ io.on('connection', (socket) => {
     socket.data.joinedRoom = targetId;
     socket.join(targetId);
     socket.emit('room:state', sanitizeRoomForClient(roomsMap[targetId]));
+    socket.emit('rooms:list', getRoomsList());
   });
 
   socket.on('room:exit', ({ roomId, userId }) => {
@@ -1171,18 +1163,30 @@ io.on('connection', (socket) => {
 
   socket.on('room:create', async ({ userId, name, title }) => {
     const u = userId ? await User.findById(userId) : null;
-    if (!u || u.gender !== 'female') return;
-
-    const cleanTitle = String(title || '').trim().slice(0, 40) || `${name || 'Host'} का Room`;
+    const creatorName = (u && u.name) || name || 'User';
+    const creatorGender = (u && u.gender) || 'male';
+    const cleanTitle = String(title || '').trim().slice(0, 40) || `${creatorName} का Room`;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const newRoom = makeRoomObject(newId, cleanTitle, userId, name);
-    newRoom.hostSeats[0] = {
-      userId: String(userId),
-      name: name || 'Host',
-      avatar: u.avatar || '',
-      language: u.language || 'Hindi',
-      micOn: true
-    };
+    const newRoom = makeRoomObject(newId, cleanTitle, userId || null, creatorName, creatorGender);
+
+    if (creatorGender === 'female') {
+      newRoom.hostSeats[0] = {
+        userId: String(userId || socket.id),
+        name: creatorName,
+        avatar: (u && u.avatar) || '',
+        language: (u && u.language) || 'Hindi',
+        micOn: true
+      };
+    } else if (userId) {
+      newRoom.seats[0] = {
+        userId: String(userId),
+        name: creatorName,
+        avatar: (u && u.avatar) || '',
+        gender: creatorGender,
+        micOn: true
+      };
+    }
+
     roomsMap[newId] = newRoom;
 
     const prevRoom = socket.data.joinedRoom;
@@ -1207,11 +1211,15 @@ io.on('connection', (socket) => {
     r.hostSeats = r.hostSeats.map((h) => (h && h.userId === String(userId) ? null : h));
     r.hostSeats[idx] = {
       userId: String(userId),
-      name,
+      name: name || u.name,
       avatar: u.avatar || '',
-      language: language || 'Hindi',
+      language: language || u.language || 'Hindi',
       micOn: true
     };
+    if (r.roomId === 'pankhi-main-room' && (!r.createdByName || r.createdByName === 'Pankhi')) {
+      r.createdByName = `${name || u.name} का Room`;
+      r.title = `${name || u.name} का Room`;
+    }
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
