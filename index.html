@@ -58,22 +58,24 @@
       backdrop-filter: blur(16px);
       margin-bottom: 14px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      gap: 8px;
     }
 
     .logo-group {
       display: flex;
       align-items: center;
       gap: 10px;
+      min-width: 0;
     }
 
     .dp-circle {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       background: linear-gradient(135deg, var(--rose), var(--violet));
       display: grid;
       place-items: center;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 900;
       overflow: hidden;
       border: 2px solid rgba(255, 255, 255, 0.28);
@@ -87,7 +89,7 @@
     }
 
     .app-name {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 900;
       letter-spacing: 0.4px;
     }
@@ -95,12 +97,22 @@
     .app-tag {
       font-size: 11px;
       color: var(--sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .wallet-chip {
-      padding: 8px 13px;
+      padding: 7px 11px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 800;
       color: var(--emerald);
       background: rgba(52, 211, 153, 0.15);
@@ -126,6 +138,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .input-group {
@@ -239,6 +252,7 @@
       justify-content: space-between;
       gap: 8px;
       font-size: 12px;
+      flex-wrap: wrap;
     }
 
     .room-pills {
@@ -537,17 +551,20 @@
           <div class="app-tag" id="userSubline">Dosti & Voice Club</div>
         </div>
       </div>
-      <div class="wallet-chip" id="walletBadge">50 FREE</div>
+      <div class="header-right">
+        <div class="wallet-chip" id="walletBadge">50 FREE</div>
+        <button type="button" class="pill-btn muted-state hidden" id="logoutBtn" onclick="logoutUser()">Logout</button>
+      </div>
     </div>
 
-    <!-- Signup / Login Panel -->
+    <!-- Signup / Password Login Panel -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
-        <span>Pankhi में जुड़ें</span>
+        <span>Pankhi में जुड़ें / लॉगिन करें</span>
         <span style="font-size:11px; color:var(--gold);">🎁 50 Coins Free</span>
       </div>
       <div class="input-group">
-        <label class="input-label">नाम</label>
+        <label class="input-label">नाम (नए अकाउंट के लिए)</label>
         <input type="text" id="inpName" placeholder="अपना नाम लिखें" />
       </div>
       <div class="input-group">
@@ -555,18 +572,21 @@
         <input type="tel" id="inpPhone" placeholder="10 अंकों का नंबर" />
       </div>
       <div class="input-group">
+        <label class="input-label">पासवर्ड (दोबारा लॉगिन के लिए)</label>
+        <input type="password" id="inpPassword" placeholder="कम से कम 4 अक्षर का पासवर्ड" />
+      </div>
+      <div class="input-group">
         <label class="input-label">DP / प्रोफ़ाइल फ़ोटो (वैकल्पिक)</label>
         <input type="file" id="signupDpFile" accept="image/*" onchange="handleDpPicked(event, false)" />
       </div>
       <div class="input-group">
-        <label class="input-label">आप कौन हैं?</label>
+        <label class="input-label">आप कौन हैं? (नए अकाउंट के लिए)</label>
         <div class="gender-grid">
           <button type="button" class="gender-card selected" id="btnMale" onclick="pickGender('male')">लड़का</button>
           <button type="button" class="gender-card" id="btnFemale" onclick="pickGender('female')">लड़की (Host)</button>
         </div>
       </div>
 
-      <!-- Auto Voice Verification Box for Female Signup -->
       <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
         <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;">
           🎙️ Female Voice Check + Admin Approval जरूरी
@@ -588,7 +608,7 @@
           <option value="Hinglish">Hinglish</option>
         </select>
       </div>
-      <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें (50 Free Coins)</button>
+      <button class="cta-btn" onclick="startSession()">लॉगिन / साइन-अप करें</button>
 
       <div class="lock-alert hidden" id="deviceLockBox">
         <div id="deviceLockMsg" style="font-weight:800; color:#fca5a5; margin-bottom:8px;"></div>
@@ -606,7 +626,10 @@
       <div class="panel">
         <div class="panel-title">
           <span id="roomHeading">Pankhi Main Dosti Room</span>
-          <span style="font-size:11px; color:var(--emerald);" id="audioStateText">Audio Ready</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span style="font-size:11px; color:var(--emerald);" id="audioStateText">Audio Ready</span>
+            <button type="button" class="pill-btn muted-state" onclick="exitCurrentRoom()">🚪 Room Exit</button>
+          </div>
         </div>
 
         <div class="room-pills" id="roomsPills"></div>
@@ -635,7 +658,6 @@
         </div>
         <div class="seats-6" id="seatsGrid"></div>
 
-        <!-- Gifts to Host -->
         <div style="font-size:11px; font-weight:800; color:var(--gold); margin-bottom:6px;">
           🎁 Host को गिफ़्ट भेजें
         </div>
@@ -869,6 +891,7 @@
     }
 
     const myDeviceId = getOrCreateDeviceId();
+    const SESSION_KEY = 'pankhi_saved_session_v1';
 
     let me = null;
     let pendingAvatarData = '';
@@ -981,7 +1004,7 @@
       reader.readAsDataURL(file);
     }
 
-    // Keep audio alive even when screen turns off; only stop when explicitly leaving channel or closing app
+    // Keep audio alive even when screen turns off; only stop on explicit exit/logout/close
     document.addEventListener('visibilitychange', () => {
       if (!me) return;
       if (document.hidden && currentAudioChannel && localAudioStream) {
@@ -1082,7 +1105,6 @@
       setAudioBadge('Audio Ready', false);
     }
 
-    // Auto Female Voice Verification
     async function runAutoFemaleVoiceTest() {
       const statusEl = document.getElementById('voiceTestStatus');
       const btn = document.getElementById('runVoiceTestBtn');
@@ -1247,6 +1269,7 @@
     function refreshHeader() {
       if (!me) return;
       document.getElementById('headerDpBox').innerHTML = renderAvatarHtml(me.avatar, me.name);
+      document.getElementById('logoutBtn').classList.remove('hidden');
       const badge = document.getElementById('walletBadge');
       if (me.gender === 'male') {
         badge.textContent = `🪙 ${me.coins || 0} Coins`;
@@ -1279,52 +1302,9 @@
       `;
     }
 
-    async function startSession() {
-      const name = document.getElementById('inpName').value.trim();
-      const phone = document.getElementById('inpPhone').value.trim();
-      const language = document.getElementById('inpLang').value;
-      if (!name || !phone) return showToast('नाम और मोबाइल नंबर ज़रूरी है');
-
-      if (chosenGender === 'female' && !femaleVoiceVerified) {
-        return showToast('पहले Voice Check पूरा करें');
-      }
-
-      document.getElementById('deviceLockBox').classList.add('hidden');
-
-      const res = await fetch('/api/auth/enter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          phone,
-          gender: chosenGender,
-          avatar: pendingAvatarData,
-          language,
-          deviceId: myDeviceId,
-          voiceVerified: femaleVoiceVerified,
-          voiceScore: femaleVoiceScore
-        })
-      });
-      const data = await res.json();
-
-      if (!data.success) {
-        if (data.pendingFemaleApproval) {
-          showDeviceLockAlert(
-            data.error,
-            data.whatsappNumber,
-            `नमस्ते Admin, मैंने Pankhi पर Female ID (${name} - ${phone}) बनाई है, कृपया मेरी ID Approve करें।`
-          );
-          return;
-        }
-        if (data.blockedByDevice) {
-          showDeviceLockAlert(data.error, data.whatsappNumber);
-          return;
-        }
-        return showToast(data.error || 'Login failed');
-      }
-
-      me = data.user;
-      freeMode = Boolean(data.freeMode);
+    async function completeLoginSuccess(userData, isFreeMode, silentAuto) {
+      me = userData;
+      freeMode = Boolean(isFreeMode);
       socket.emit('user:online', { userId: me._id });
       startPresenceHeartbeat();
 
@@ -1336,7 +1316,108 @@
       await fetchSocialPeople();
       if (me.gender === 'female') await loadFemaleWithdrawals();
       openScreen(isSecretAdminUrl ? 'admin' : 'room');
-      showToast(`${me.name}, स्वागत है!`);
+      if (!silentAuto) showToast(`${me.name}, स्वागत है!`);
+    }
+
+    async function startSession() {
+      const name = document.getElementById('inpName').value.trim();
+      const phone = document.getElementById('inpPhone').value.trim();
+      const password = document.getElementById('inpPassword').value.trim();
+      const language = document.getElementById('inpLang').value;
+
+      if (!phone || password.length < 4) {
+        return showToast('मोबाइल नंबर और कम से कम 4 अक्षर का पासवर्ड डालें');
+      }
+
+      document.getElementById('deviceLockBox').classList.add('hidden');
+
+      const res = await fetch('/api/auth/enter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          phone,
+          password,
+          gender: chosenGender,
+          avatar: pendingAvatarData,
+          language,
+          deviceId: myDeviceId,
+          voiceVerified: femaleVoiceVerified,
+          voiceScore: femaleVoiceScore
+        })
+      });
+      const data = await res.json();
+
+      if (!data.success) {
+        if (data.voiceRequired && chosenGender === 'female' && !femaleVoiceVerified) {
+          return showToast('नया Female अकाउंट बनाने के लिए पहले Voice Check करें');
+        }
+        if (data.pendingFemaleApproval) {
+          showDeviceLockAlert(
+            data.error,
+            data.whatsappNumber,
+            `नमस्ते Admin, मैंने Pankhi पर Female ID (${name || phone} - ${phone}) बनाई है, कृपया मेरी ID Approve करें।`
+          );
+          return;
+        }
+        if (data.blockedByDevice) {
+          showDeviceLockAlert(data.error, data.whatsappNumber);
+          return;
+        }
+        return showToast(data.error || 'Login failed');
+      }
+
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ phone, password }));
+      await completeLoginSuccess(data.user, data.freeMode, false);
+    }
+
+    async function tryAutoLoginOnLoad() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved?.phone || !saved?.password) return;
+
+        const res = await fetch('/api/auth/enter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone: saved.phone,
+            password: saved.password,
+            deviceId: myDeviceId
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.user) {
+          await completeLoginSuccess(data.user, data.freeMode, true);
+        }
+      } catch (_) {}
+    }
+
+    async function logoutUser() {
+      stopAllBillingTimers();
+      leaveAudioChannel();
+      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      if (me?._id) {
+        try {
+          await fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: me._id })
+          });
+        } catch (_) {}
+      }
+      localStorage.removeItem(SESSION_KEY);
+      me = null;
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('dockBar').style.display = 'none';
+      ['screenRoom', 'screenPeople', 'screenWallet'].forEach((id) => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById('loginPanel').classList.remove('hidden');
+      document.getElementById('userSubline').textContent = 'Dosti & Voice Club';
+      document.getElementById('walletBadge').textContent = '50 FREE';
+      showToast('Logout हो गया');
     }
 
     function openScreen(name) {
@@ -1357,7 +1438,6 @@
       }
     }
 
-    // Seat & Host Billing Timers
     function stopAllBillingTimers() {
       if (seatBillingTimer) clearInterval(seatBillingTimer);
       if (hostBillingTimer) clearInterval(hostBillingTimer);
@@ -1435,6 +1515,16 @@
       currentRoomId = roomId;
       renderRoomsPills();
       socket.emit('room:join', { roomId });
+    }
+
+    function exitCurrentRoom() {
+      stopAllBillingTimers();
+      leaveAudioChannel();
+      socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
+      currentRoomId = 'pankhi-main-room';
+      socket.emit('room:join', { roomId: currentRoomId });
+      renderRoomsPills();
+      showToast('आप Room से Exit हो गए');
     }
 
     function createOwnRoom() {
@@ -1689,7 +1779,6 @@
       inp.value = '';
     }
 
-    // Social: Follow, Block/Unblock, Online/Offline, Personal Chat
     async function fetchSocialPeople() {
       if (!me) return;
       try {
@@ -1892,7 +1981,6 @@
       showToast('Call समाप्त');
     }
 
-    // Wallet
     async function rechargePack(packId) {
       if (!me || me.gender !== 'male') return;
       if (appConfig.adminUpiId) showToast(`UPI: ${appConfig.adminUpiId}`);
@@ -1962,7 +2050,6 @@
       `).join('');
     }
 
-    // Admin Dashboard
     async function loadAdminDashboard() {
       const pin = document.getElementById('adminPinInp').value.trim();
       const res = await fetch('/api/admin/dashboard', {
@@ -2273,7 +2360,10 @@
       openScreen('admin');
     }
 
-    fetchPublicConfig();
+    (async () => {
+      await fetchPublicConfig();
+      await tryAutoLoginOnLoad();
+    })();
   </script>
 </body>
 </html>
