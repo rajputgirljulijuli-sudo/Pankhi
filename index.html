@@ -471,11 +471,30 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 13px;
-      border-radius: 16px;
+      padding: 12px;
+      border-radius: 15px;
       border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .pack-item.selected-pack {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
+    }
+
+    .upi-copy-box {
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      background: rgba(34, 211, 238, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
     }
 
     .user-row {
@@ -583,12 +602,11 @@
         <input type="password" id="inpPassword" placeholder="कम से कम 4 अक्षर का पासवर्ड" />
       </div>
 
-      <!-- DP Camera Capture + File Choose on Signup -->
       <div class="input-group">
         <label class="input-label">DP / प्रोफ़ाइल फ़ोटो (कैमरा या फ़ाइल से चुनें)</label>
         <div class="dp-actions">
-          <button type="button" class="pill-btn" onclick="document.getElementById('signupDpCamera').click()">📷 कैमरे से खींचें</button>
-          <button type="button" class="pill-btn" onclick="document.getElementById('signupDpFile').click()">📁 फ़ाइल से चुनें</button>
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('signupDpCamera')">📷 कैमरे से खींचें</button>
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('signupDpFile')">📁 फ़ाइल से चुनें</button>
         </div>
         <input type="file" id="signupDpCamera" accept="image/*" capture="user" class="hidden" onchange="handleDpPicked(event, false)" />
         <input type="file" id="signupDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, false)" />
@@ -602,15 +620,16 @@
         </div>
       </div>
 
+      <!-- Auto Voice Verification Box for Female Signup (No Admin Approval Needed) -->
       <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
         <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;">
-          🎙️ Female Voice Check + Admin को वॉइस भेजना
+          🎙️ Auto Female Voice Check (तुरंत ऑटो-वेरिफ़ाई)
         </div>
         <div style="font-size:12px; color:var(--sub); margin-bottom:9px;">
-          3 सेकंड साफ़ बोलें—आपकी वॉइस Admin पैनल पर जाएगी और Admin की मंजूरी के बाद ही ID चालू होगी।
+          3 सेकंड बोलें—सक्सेस होने पर तुरंत आगे बढ़ें, फ़ेल होने पर ID नहीं बनेगी।
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 वॉइस रिकॉर्ड व चेक करें</button>
+          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 वॉइस टेस्ट शुरू करें</button>
           <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--gold);">Pending</span>
         </div>
       </div>
@@ -707,8 +726,8 @@
           <span style="font-size:11px; color:var(--aqua);">कैमरा या फ़ाइल</span>
         </div>
         <div class="dp-actions">
-          <button type="button" class="pill-btn" onclick="document.getElementById('profileDpCamera').click()">📷 कैमरे से खींचें</button>
-          <button type="button" class="pill-btn" onclick="document.getElementById('profileDpFile').click()">📁 फ़ाइल से चुनें</button>
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('profileDpCamera')">📷 कैमरे से खींचें</button>
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('profileDpFile')">📁 फ़ाइल से चुनें</button>
         </div>
         <input type="file" id="profileDpCamera" accept="image/*" capture="user" class="hidden" onchange="handleDpPicked(event, true)" />
         <input type="file" id="profileDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, true)" />
@@ -765,11 +784,30 @@
     <div id="screenWallet" class="hidden">
       <div class="panel hidden" id="maleDepositPanel">
         <div class="panel-title">
-          <span>Deposit / Coin Packs</span>
-          <span style="font-size:11px; color:var(--gold);">₹1 = 2 Coins</span>
+          <span>Coins खरीदें (Deposit)</span>
+          <span style="font-size:11px; color:var(--gold);">₹50 से शुरू</span>
         </div>
+
+        <div class="upi-copy-box">
+          <div>
+            <div style="font-size:10px; color:var(--aqua); font-weight:800;">ADMIN UPI ID (पेमेंट के लिए कॉपी करें)</div>
+            <div id="displayAdminUpiText" style="font-size:13px; font-weight:900; color:#fff;">UPI सेट नहीं है</div>
+          </div>
+          <button type="button" class="pill-btn live-pulse" onclick="copyAdminUpi()">📋 Copy UPI</button>
+        </div>
+
         <div id="packsListBox"></div>
-        <div id="paymentInstructionBox" style="font-size:12px; color:var(--sub); margin-top:8px;"></div>
+
+        <div class="input-group" style="margin-top:10px;">
+          <label class="input-label">पेमेंट करने के बाद UTR / Transaction ID डालें</label>
+          <input type="text" id="utrInputField" placeholder="12 अंकों का UTR नंबर लिखें" />
+        </div>
+        <button class="cta-btn" onclick="submitUtrRecharge()">UTR रिक्वेस्ट भेजें</button>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:13px; font-weight:800; margin-bottom:8px;">मेरी Deposit / UTR Requests</div>
+          <div id="maleRechargeHistoryBox"></div>
+        </div>
       </div>
 
       <div class="panel hidden" id="femaleWithdrawPanel">
@@ -845,7 +883,7 @@
         </div>
 
         <div class="input-group">
-          <label class="input-label">Admin UPI ID</label>
+          <label class="input-label">Admin UPI ID (यहाँ डाली UPI यूज़र को कॉपी के लिए दिखेगी)</label>
           <input type="text" id="adminUpiInp" placeholder="apna-upi@okaxis" />
         </div>
 
@@ -863,10 +901,10 @@
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
-            <span>Pending Female IDs & Voice Audio</span>
-            <span style="font-size:11px; color:var(--gold);" id="adminPendingFemaleCount">0</span>
+            <span>UTR Deposit Requests</span>
+            <span style="font-size:11px; color:var(--gold);" id="adminRechargeCount">0</span>
           </div>
-          <div id="adminPendingFemalesList"></div>
+          <div id="adminRechargesList"></div>
         </div>
 
         <div style="margin-top:16px;">
@@ -918,7 +956,7 @@
     let chosenGender = 'male';
     let femaleVoiceVerified = false;
     let femaleVoiceScore = 0;
-    let femaleVoiceAudioBase64 = '';
+    let selectedPackId = 'pack_50';
     let freeMode = false;
 
     let roomsList = [];
@@ -951,9 +989,13 @@
       paymentNote: 'Pankhi Coins Recharge',
       whatsappNumber: '919756790689',
       packs: [
-        { id: 'pack_50', rupees: 50, coins: 100 },
-        { id: 'pack_100', rupees: 100, coins: 200 },
-        { id: 'pack_500', rupees: 500, coins: 1000 }
+        { id: 'pack_50', rupees: 50, coins: 100, tag: 'Starter' },
+        { id: 'pack_100', rupees: 100, coins: 200, tag: 'Popular' },
+        { id: 'pack_200', rupees: 200, coins: 400, tag: 'Standard' },
+        { id: 'pack_250', rupees: 250, coins: 500, tag: 'Value' },
+        { id: 'pack_500', rupees: 500, coins: 1000, tag: 'Mega' },
+        { id: 'pack_600_offer', rupees: 600, coins: 1500, tag: '🔥 Offer 1500' },
+        { id: 'pack_800_offer', rupees: 800, coins: 2000, tag: '🔥 Offer 2000' }
       ]
     };
 
@@ -984,6 +1026,14 @@
         return `<img src="${avatarStr}" alt="DP" />`;
       }
       return (fallbackLetter || 'P')[0].toUpperCase();
+    }
+
+    function triggerImagePicker(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) {
+        el.value = '';
+        el.click();
+      }
     }
 
     async function handleDpPicked(event, uploadImmediately) {
@@ -1025,9 +1075,10 @@
       reader.readAsDataURL(file);
     }
 
+    // Keep audio & mic alive when minimized / screen locked until user exits channel or logs out
     document.addEventListener('visibilitychange', () => {
       if (!me) return;
-      if (document.hidden && currentAudioChannel && localAudioStream) {
+      if (currentAudioChannel && localAudioStream) {
         localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
         document.querySelectorAll('#remoteAudioContainer audio').forEach((el) => {
           el.play().catch(() => {});
@@ -1125,7 +1176,7 @@
       setAudioBadge('Audio Ready', false);
     }
 
-    // Record voice clip (for Admin panel) + pitch analysis
+    // Auto Female Voice Verification (No Admin approval needed; pass -> proceed, fail -> block)
     async function runAutoFemaleVoiceTest() {
       const statusEl = document.getElementById('voiceTestStatus');
       const btn = document.getElementById('runVoiceTestBtn');
@@ -1146,16 +1197,6 @@
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 2048;
         src.connect(analyser);
-
-        const chunks = [];
-        let recorder = null;
-        if (typeof MediaRecorder !== 'undefined') {
-          recorder = new MediaRecorder(stream);
-          recorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-          };
-          recorder.start();
-        }
 
         const buf = new Float32Array(analyser.fftSize);
         const pitches = [];
@@ -1197,32 +1238,15 @@
 
         await new Promise((r) => setTimeout(r, 3200));
         clearInterval(sampleInterval);
-
-        if (recorder && recorder.state !== 'inactive') {
-          await new Promise((resolve) => {
-            recorder.onstop = resolve;
-            recorder.stop();
-          });
-        }
-
         stream.getTracks().forEach((t) => t.stop());
         await ctx.close();
         btn.disabled = false;
 
-        if (chunks.length > 0) {
-          const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
-          femaleVoiceAudioBase64 = await new Promise((resolve) => {
-            const fr = new FileReader();
-            fr.onloadend = () => resolve(String(fr.result || ''));
-            fr.readAsDataURL(blob);
-          });
-        }
-
         if (voicedFrames < 5 || pitches.length < 4) {
           femaleVoiceVerified = false;
           statusEl.style.color = '#f87171';
-          statusEl.textContent = 'आवाज़ साफ़ नहीं आई';
-          return showToast('माइक के पास साफ़ आवाज़ में बोलें');
+          statusEl.textContent = '❌ फेल: आवाज़ साफ़ नहीं आई';
+          return showToast('वॉइस टेस्ट फेल हुआ—ID आगे नहीं बढ़ेगी');
         }
 
         pitches.sort((a, b) => a - b);
@@ -1232,18 +1256,18 @@
         if (medianPitch >= 165) {
           femaleVoiceVerified = true;
           statusEl.style.color = '#34d399';
-          statusEl.textContent = `✅ Voice Ready (${femaleVoiceScore} Hz)`;
-          showToast('वॉइस रिकॉर्ड हो गई! अब आगे बढ़ें');
+          statusEl.textContent = `✅ सक्सेस (${femaleVoiceScore} Hz)`;
+          showToast('वॉइस टेस्ट सक्सेस! अब आगे बढ़ें');
         } else {
           femaleVoiceVerified = false;
           statusEl.style.color = '#f87171';
-          statusEl.textContent = `❌ Not Matched (${femaleVoiceScore} Hz)`;
-          showToast('आवाज़ मैच नहीं हुई। सहायता के लिए Admin को मैसेज करें।');
+          statusEl.textContent = `❌ फेल (${femaleVoiceScore} Hz)`;
+          showToast('टेस्ट फेल हुआ—Female रेंज मैच नहीं हुई');
         }
       } catch (err) {
         btn.disabled = false;
         statusEl.style.color = '#f87171';
-        statusEl.textContent = 'Mic Permission Denied';
+        statusEl.textContent = '❌ Mic Permission Denied';
         showToast('Mic permission Allow करें');
       }
     }
@@ -1255,27 +1279,51 @@
       document.getElementById('femaleVoiceVerifyBox').classList.toggle('hidden', g !== 'female');
     }
 
+    function selectPack(packId) {
+      selectedPackId = packId;
+      renderPacksUI();
+    }
+
+    function copyAdminUpi() {
+      const upi = String(appConfig.adminUpiId || '').trim();
+      if (!upi) return showToast('Admin ने अभी UPI ID सेट नहीं की है');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(upi).then(() => {
+          showToast(`UPI कॉपी हो गई: ${upi}`);
+        }).catch(() => {
+          showToast(`UPI: ${upi}`);
+        });
+      } else {
+        const tmp = document.createElement('input');
+        tmp.value = upi;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+        showToast(`UPI कॉपी हो गई: ${upi}`);
+      }
+    }
+
     function renderPacksUI() {
       const box = document.getElementById('packsListBox');
+      const upiEl = document.getElementById('displayAdminUpiText');
+      if (upiEl) {
+        upiEl.textContent = appConfig.adminUpiId ? appConfig.adminUpiId : 'UPI सेट नहीं है';
+      }
       if (!box) return;
-      const packs = appConfig.packs || [
-        { id: 'pack_50', rupees: 50, coins: 100 },
-        { id: 'pack_100', rupees: 100, coins: 200 },
-        { id: 'pack_500', rupees: 500, coins: 1000 }
-      ];
-      box.innerHTML = packs.map((p) => `
-        <div class="pack-item">
-          <div>
-            <div style="font-weight:900; font-size:15px;">${p.coins} Coins</div>
-            <div style="font-size:12px; color:var(--sub);">₹${p.rupees} Pack</div>
+      const packs = appConfig.packs || [];
+      box.innerHTML = packs.map((p) => {
+        const isSel = p.id === selectedPackId;
+        return `
+          <div class="pack-item ${isSel ? 'selected-pack' : ''}" onclick="selectPack('${p.id}')" style="cursor:pointer;">
+            <div>
+              <div style="font-weight:900; font-size:14px;">${p.coins} Coins <span style="font-size:10px; color:var(--gold);">${p.tag || ''}</span></div>
+              <div style="font-size:11px; color:var(--sub);">₹${p.rupees} Pack</div>
+            </div>
+            <button type="button" class="pill-btn ${isSel ? 'live-pulse' : ''}">₹${p.rupees} चुनें</button>
           </div>
-          <button class="pill-btn" onclick="rechargePack('${p.id}')">₹${p.rupees} में लें</button>
-        </div>
-      `).join('');
-
-      document.getElementById('paymentInstructionBox').textContent = appConfig.adminUpiId
-        ? `${appConfig.adminPayeeName || 'Pankhi Official'} • UPI: ${appConfig.adminUpiId} (${appConfig.paymentNote || ''})`
-        : '';
+        `;
+      }).join('');
     }
 
     async function fetchPublicConfig() {
@@ -1336,7 +1384,7 @@
       document.getElementById('createRoomBox').classList.toggle('hidden', me.gender !== 'female');
     }
 
-    function showDeviceLockAlert(msgText, waNum, extraText) {
+    function showDeviceLockAlert(msgText, waNum) {
       const box = document.getElementById('deviceLockBox');
       const msgEl = document.getElementById('deviceLockMsg');
       const actEl = document.getElementById('adminContactAction');
@@ -1344,9 +1392,8 @@
       msgEl.textContent = msgText;
 
       const cleanNum = String(waNum || appConfig.whatsappNumber || '919756790689').replace(/\D/g, '');
-      const textMsg = extraText || 'नमस्ते Admin, मुझे Pankhi ऐप में Female ID Approval / सहायता के लिए मैसेज किया है।';
       actEl.innerHTML = `
-        <a class="pill-btn live-pulse" target="_blank" href="https://wa.me/${cleanNum}?text=${encodeURIComponent(textMsg)}">💬 Admin को मैसेज करें (WhatsApp)</a>
+        <a class="pill-btn live-pulse" target="_blank" href="https://wa.me/${cleanNum}?text=${encodeURIComponent('नमस्ते, मुझे Pankhi ऐप में सहायता चाहिए।')}">💬 WhatsApp सपोर्ट (9756790689)</a>
       `;
     }
 
@@ -1362,6 +1409,7 @@
       refreshHeader();
       renderPacksUI();
       await fetchSocialPeople();
+      if (me.gender === 'male') await loadMaleRecharges();
       if (me.gender === 'female') await loadFemaleWithdrawals();
       openScreen(isSecretAdminUrl ? 'admin' : 'room');
       if (!silentAuto) showToast(`${me.name}, स्वागत है!`);
@@ -1375,6 +1423,10 @@
 
       if (!phone || password.length < 4) {
         return showToast('मोबाइल नंबर और कम से कम 4 अक्षर का पासवर्ड डालें');
+      }
+
+      if (chosenGender === 'female' && !femaleVoiceVerified) {
+        return showToast('Female ID के लिए पहले Voice Test सक्सेस करें');
       }
 
       document.getElementById('deviceLockBox').classList.add('hidden');
@@ -1391,24 +1443,12 @@
           language,
           deviceId: myDeviceId,
           voiceVerified: femaleVoiceVerified,
-          voiceScore: femaleVoiceScore,
-          voiceAudio: femaleVoiceAudioBase64
+          voiceScore: femaleVoiceScore
         })
       });
       const data = await res.json();
 
       if (!data.success) {
-        if (data.voiceRequired && chosenGender === 'female' && !femaleVoiceVerified) {
-          return showToast('नया Female अकाउंट बनाने के लिए पहले Voice Check करें');
-        }
-        if (data.pendingFemaleApproval) {
-          showDeviceLockAlert(
-            data.error,
-            data.whatsappNumber,
-            `नमस्ते Admin, मैंने Pankhi पर Female ID (${name || phone} - ${phone}) बनाई है और वॉइस भेज दी है, कृपया मेरी ID Approve करें।`
-          );
-          return;
-        }
         if (data.blockedByDevice) {
           showDeviceLockAlert(data.error, data.whatsappNumber);
           return;
@@ -1483,6 +1523,7 @@
       if (name === 'people') fetchSocialPeople();
       if (name === 'wallet') {
         renderPacksUI();
+        if (me?.gender === 'male') loadMaleRecharges();
         if (me?.gender === 'female') loadFemaleWithdrawals();
       }
     }
@@ -1577,7 +1618,7 @@
     }
 
     function createOwnRoom() {
-      if (!me || me.gender !== 'female') return showToast('नया Host Room केवल Approved लड़की बना सकती है');
+      if (!me || me.gender !== 'female') return showToast('नया Host Room केवल लड़की बना सकती है');
       const inp = document.getElementById('newRoomTitleInp');
       const title = inp.value.trim() || `${me.name} का Room`;
       stopAllBillingTimers();
@@ -1698,7 +1739,7 @@
           card.onclick = async () => {
             if (!me) return;
             if (me.gender !== 'female') {
-              return showToast('Host Seat केवल Approved लड़कियों के लिए है');
+              return showToast('Host Seat केवल लड़कियों के लिए है');
             }
             socket.emit('room:become_host', {
               roomId: currentRoomId,
@@ -2030,19 +2071,49 @@
       showToast('Call समाप्त');
     }
 
-    async function rechargePack(packId) {
+    // Wallet: Male UTR Submission & History
+    async function submitUtrRecharge() {
       if (!me || me.gender !== 'male') return;
-      if (appConfig.adminUpiId) showToast(`UPI: ${appConfig.adminUpiId}`);
+      const utrRef = document.getElementById('utrInputField').value.trim();
+      if (!utrRef) return showToast('पेमेंट का UTR नंबर डालें');
+
       const res = await fetch('/api/wallet/recharge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: me._id, packId })
+        body: JSON.stringify({
+          userId: me._id,
+          packId: selectedPackId,
+          utrRef
+        })
       });
       const data = await res.json();
-      if (!data.success) return showToast(data.error || 'Deposit failed');
-      me = data.user;
-      refreshHeader();
-      showToast(`+${data.addedCoins} Coins जुड़ गए!`);
+      if (!data.success) return showToast(data.error || 'UTR submit failed');
+
+      document.getElementById('utrInputField').value = '';
+      await loadMaleRecharges();
+      showToast(data.message || 'UTR रिक्वेस्ट भेज दी गई');
+    }
+
+    async function loadMaleRecharges() {
+      if (!me || me.gender !== 'male') return;
+      const res = await fetch('/api/wallet/recharges?userId=' + encodeURIComponent(me._id));
+      const data = await res.json();
+      const box = document.getElementById('maleRechargeHistoryBox');
+      if (!box) return;
+      if (!data.recharges || !data.recharges.length) {
+        box.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी कोई UTR रिक्वेस्ट नहीं है।</div>';
+        return;
+      }
+      box.innerHTML = data.recharges.map((r) => `
+        <div class="user-row">
+          <div>
+            <strong>₹${r.rupees}</strong> (${r.coins} Coins) • UTR: <strong>${r.utrRef}</strong>
+          </div>
+          <span style="font-weight:800; color:${r.status === 'approved' ? '#34d399' : r.status === 'rejected' ? '#f87171' : '#fbbf24'};">
+            ${r.status.toUpperCase()}
+          </span>
+        </div>
+      `).join('');
     }
 
     async function saveHostUpi() {
@@ -2099,7 +2170,7 @@
       `).join('');
     }
 
-    // Admin Dashboard with Female Voice Audio Player
+    // Admin Dashboard
     async function loadAdminDashboard() {
       const pin = document.getElementById('adminPinInp').value.trim();
       const res = await fetch('/api/admin/dashboard', {
@@ -2120,23 +2191,22 @@
       document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi Official';
       document.getElementById('adminNoteInp').value = cfg.paymentNote || '';
 
-      const pendingF = data.pendingFemales || [];
-      document.getElementById('adminPendingFemaleCount').textContent = `${pendingF.length}`;
-      document.getElementById('adminPendingFemalesList').innerHTML = !pendingF.length
-        ? '<div style="font-size:12px; color:var(--sub);">कोई Pending Female ID नहीं है।</div>'
-        : pendingF.map((f) => `
+      const recs = data.recharges || [];
+      document.getElementById('adminRechargeCount').textContent = `${recs.length}`;
+      document.getElementById('adminRechargesList').innerHTML = !recs.length
+        ? '<div style="font-size:12px; color:var(--sub);">कोई UTR रिक्वेस्ट नहीं।</div>'
+        : recs.map((r) => `
           <div class="user-row">
-            <div style="width:100%;">
-              <strong>${f.name}</strong> (${f.phone}) • Voice: ${f.voiceScore || 0}Hz
-              ${f.voiceAudio
-                ? `<div style="margin-top:6px;"><audio controls src="${f.voiceAudio}" style="height:30px;max-width:100%;"></audio></div>`
-                : `<div style="font-size:11px; color:var(--sub); margin-top:4px;">कोई वॉइस ऑडियो अटैच नहीं है</div>`
-              }
+            <div>
+              <strong>${r.userName}</strong> (${r.phone}) • <strong>₹${r.rupees} (${r.coins} Coins)</strong>
+              <div style="color:var(--aqua); font-size:11px;">UTR: <strong>${r.utrRef}</strong> • Status: ${r.status}</div>
             </div>
-            <div style="display:flex; gap:5px;">
-              <button class="pill-btn live-pulse" onclick="decideFemaleId('${f._id}', true)">Approve</button>
-              <button class="pill-btn muted-state" onclick="decideFemaleId('${f._id}', false)">Reject</button>
-            </div>
+            ${r.status === 'pending' ? `
+              <div style="display:flex; gap:5px;">
+                <button class="pill-btn live-pulse" onclick="handleRechargeAction('${r._id}', 'approved')">Approve</button>
+                <button class="pill-btn muted-state" onclick="handleRechargeAction('${r._id}', 'rejected')">Reject</button>
+              </div>
+            ` : `<span>${r.status.toUpperCase()}</span>`}
           </div>
         `).join('');
 
@@ -2164,7 +2234,7 @@
       document.getElementById('adminUsersList').innerHTML = users.map((u) => `
         <div class="user-row">
           <div>
-            <strong>${u.name}</strong> (${u.gender}${u.gender === 'female' ? (u.femaleApproved ? '/Approved' : '/Pending') : ''}) • ${u.phone}
+            <strong>${u.name}</strong> (${u.gender}) • ${u.phone}
             <div style="color:var(--sub); font-size:11px;">
               ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
             </div>
@@ -2179,16 +2249,16 @@
       `).join('');
     }
 
-    async function decideFemaleId(userId, approved) {
+    async function handleRechargeAction(rechargeId, status) {
       const pin = document.getElementById('adminPinInp').value.trim();
-      const res = await fetch('/api/admin/female-approval', {
+      const res = await fetch('/api/admin/recharge-action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, userId, approved })
+        body: JSON.stringify({ pin, rechargeId, status })
       });
       const data = await res.json();
       if (data.success) {
-        showToast(approved ? 'Female ID Approved!' : 'Female ID Rejected!');
+        showToast(status === 'approved' ? 'UTR Approved & Coins जुड़े!' : 'UTR Rejected');
         await loadAdminDashboard();
       }
     }
@@ -2400,11 +2470,7 @@
       appConfig = {
         ...appConfig,
         ...cfg,
-        packs: [
-          { id: 'pack_50', rupees: cfg.pack50Rupees || 50, coins: cfg.pack50Coins || 100 },
-          { id: 'pack_100', rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 200 },
-          { id: 'pack_500', rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 1000 }
-        ]
+        packs: COIN_PACKS
       };
       renderPacksUI();
       refreshHeader();
