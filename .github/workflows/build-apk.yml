@@ -1,11 +1,11 @@
-name: Build Pankhi APK
+name: Build Pankhi Native APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
-      - '.github/workflows/build-apk.yml'
+      - '.github/workflows/build-native-apk.yml'
 
 jobs:
   build:
@@ -14,11 +14,6 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -29,36 +24,234 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Create Capacitor Android wrapper for Pankhi
+      - name: Create Native Kotlin Android App and build APK
         run: |
-          mkdir -p android-app
-          cd android-app
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init Pankhi com.pankhi.voiceclub --web-dir ../public
-          mkdir -p ../public
-          cat << 'EOF' > ../public/index.html
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <meta charset="utf-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <meta http-equiv="refresh" content="0; url=https://pankhi.onrender.com" />
-            <title>Pankhi</title>
-          </head>
-          <body style="background:#090514;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-            <p>Opening Pankhi...</p>
-          </body>
-          </html>
+          mkdir -p pankhi-native/app/src/main/java/com/pankhi/nativeapp
+          mkdir -p pankhi-native/app/src/main/res/layout
+          mkdir -p pankhi-native/app/src/main/res/values
+
+          cat << 'EOF' > pankhi-native/settings.gradle
+          rootProject.name = "Pankhi"
+          include ':app'
           EOF
-          npx cap add android
-          sed -i 's/android:usesCleartextTraffic="true"/android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml || true
-          cd android
+
+          cat << 'EOF' > pankhi-native/build.gradle
+          buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.2.2'
+                  classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.22'
+              }
+          }
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > pankhi-native/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/build.gradle
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.pankhi.nativeapp'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.pankhi.nativeapp"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          dependencies {
+              implementation 'androidx.core:core-ktx:1.12.0'
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.11.0'
+              implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+          }
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+              <application
+                  android:label="Pankhi"
+                  android:theme="@style/Theme.Material3.Dark.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Pankhi</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:gravity="center"
+              android:padding="24dp"
+              android:background="#090514">
+
+              <TextView
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:text="PANKHI"
+                  android:textSize="32sp"
+                  android:textStyle="bold"
+                  android:textColor="#FF2E88" />
+
+              <TextView
+                  android:id="@+id/statusText"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="12dp"
+                  android:text="Native Android App Ready"
+                  android:textSize="15sp"
+                  android:textColor="#E2E8F0" />
+
+              <EditText
+                  android:id="@+id/nameInput"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="20dp"
+                  android:hint="अपना नाम लिखें"
+                  android:textColor="#FFFFFF"
+                  android:textColorHint="#94A3B8"
+                  android:backgroundTint="#8B5CF6" />
+
+              <EditText
+                  android:id="@+id/phoneInput"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="10dp"
+                  android:hint="मोबाइल नंबर"
+                  android:inputType="phone"
+                  android:textColor="#FFFFFF"
+                  android:textColorHint="#94A3B8"
+                  android:backgroundTint="#8B5CF6" />
+
+              <Button
+                  android:id="@+id/connectBtn"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="18dp"
+                  android:text="Server Connect (Pankhi API)"
+                  android:backgroundTint="#FF2E88"
+                  android:textColor="#FFFFFF" />
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > pankhi-native/app/src/main/java/com/pankhi/nativeapp/MainActivity.kt
+          package com.pankhi.nativeapp
+
+          import android.os.Bundle
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+          import okhttp3.Call
+          import okhttp3.Callback
+          import okhttp3.OkHttpClient
+          import okhttp3.Request
+          import okhttp3.Response
+          import java.io.IOException
+
+          class MainActivity : AppCompatActivity() {
+              private val client = OkHttpClient()
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  val statusText = findViewById<TextView>(R.id.statusText)
+                  val nameInput = findViewById<EditText>(R.id.nameInput)
+                  val phoneInput = findViewById<EditText>(R.id.phoneInput)
+                  val connectBtn = findViewById<Button>(R.id.connectBtn)
+
+                  connectBtn.setOnClickListener {
+                      val name = nameInput.text.toString().trim()
+                      val phone = phoneInput.text.toString().trim()
+                      if (name.isEmpty() || phone.isEmpty()) {
+                          statusText.text = "नाम और नंबर डालें"
+                          return@setOnClickListener
+                      }
+
+                      statusText.text = "Connecting to Pankhi server..."
+                      val req = Request.Builder()
+                          .url("https://pankhi.onrender.com/api/health")
+                          .build()
+
+                      client.newCall(req).enqueue(object : Callback {
+                          override fun onFailure(call: Call, e: IOException) {
+                              runOnUiThread {
+                                  statusText.text = "Server Error: ${e.message}"
+                              }
+                          }
+
+                          override fun onResponse(call: Call, response: Response) {
+                              val bodyStr = response.body?.string() ?: ""
+                              runOnUiThread {
+                                  statusText.text = if (response.isSuccessful) {
+                                      "Connected ($name): $bodyStr"
+                                  } else {
+                                      "HTTP ${response.code}"
+                                  }
+                              }
+                          }
+                      })
+                  }
+              }
+          }
+          EOF
+
+          gradle wrapper --gradle-version 8.5 --distribution-type all -p pankhi-native
+          cd pankhi-native
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK Artifact
+      - name: Upload Native APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: pankhi-debug-apk
-          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: pankhi-native-apk
+          path: pankhi-native/app/build/outputs/apk/debug/app-debug.apk
