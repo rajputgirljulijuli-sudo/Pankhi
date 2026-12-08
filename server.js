@@ -28,7 +28,6 @@ if (!MONGO_URI) {
     .catch((err) => console.error('❌ MongoDB Error:', err.message));
 }
 
-// User Schema
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
   name: { type: String, required: true },
@@ -37,12 +36,24 @@ const userSchema = new mongoose.Schema({
   coins: { type: Number, default: 0 },
   earnings: { type: Number, default: 0 },
   upiId: { type: String, default: '' },
-  isOnline: { type: Boolean, default: true }
+  following: [{ type: String }],
+  isOnline: { type: Boolean, default: true },
+  lastSeen: { type: Date, default: Date.now }
 }, { timestamps: true });
 
 const User = mongoose.model('User', userSchema);
 
-// App Config Schema (Admin Payment Details + Free Mode Switch)
+const dmSchema = new mongoose.Schema({
+  pairKey: { type: String, required: true, index: true },
+  senderId: { type: String, required: true },
+  senderName: { type: String, required: true },
+  receiverId: { type: String, required: true },
+  text: { type: String, required: true },
+  time: { type: String, required: true }
+}, { timestamps: true });
+
+const DirectMessage = mongoose.model('DirectMessage', dmSchema);
+
 const configSchema = new mongoose.Schema({
   key: { type: String, default: 'main', unique: true },
   freeMode: { type: Boolean, default: true },
@@ -77,14 +88,36 @@ async function getConfig() {
   return cfg;
 }
 
-let roomState = {
-  roomId: 'pankhi-main-room',
-  title: 'Pankhi Masti & Dosti Room',
-  host: null,
-  seats: Array(6).fill(null),
-  messages: [],
-  lastReaction: null
+function makeRoomObject(roomId, title, creatorId, creatorName) {
+  return {
+    roomId,
+    title,
+    createdBy: creatorId || null,
+    createdByName: creatorName || 'Pankhi',
+    hostSeats: [null, null], // 2 Host Seats for girls
+    seats: Array(6).fill(null), // 6 speaker seats
+    messages: []
+  };
+}
+
+let roomsMap = {
+  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Dosti Room', null, 'Pankhi')
 };
+
+function getRoomsList() {
+  return Object.values(roomsMap).map((r) => ({
+    roomId: r.roomId,
+    title: r.title,
+    createdBy: r.createdBy,
+    createdByName: r.createdByName,
+    hostsCount: r.hostSeats.filter(Boolean).length,
+    seatsCount: r.seats.filter(Boolean).length
+  }));
+}
+
+function getPairKey(id1, id2) {
+  return [String(id1), String(id2)].sort().join('__');
+}
 
 function rupeesToCoinsToDeduct(rupees = 2) {
   return Math.max(1, Math.round(rupees * 2.5));
@@ -115,7 +148,6 @@ app.get('/api/config', async (req, res) => {
   });
 });
 
-// Admin Login & Dashboard Data
 app.post('/api/admin/dashboard', async (req, res) => {
   try {
     const { pin } = req.body;
@@ -124,17 +156,12 @@ app.post('/api/admin/dashboard', async (req, res) => {
     }
     const cfg = await getConfig();
     const users = await User.find({}).sort({ createdAt: -1 }).limit(50);
-    res.json({
-      success: true,
-      config: cfg,
-      users
-    });
+    res.json({ success: true, config: cfg, users });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Admin Save Payment Details & Free/Charge Mode
 app.post('/api/admin/settings', async (req, res) => {
   try {
     const {
@@ -194,27 +221,116 @@ app.post('/api/auth/enter', async (req, res) => {
         language: language || 'Hindi',
         coins: gender === 'male' ? 25 : 0,
         earnings: 0,
-        isOnline: true
+        following: [],
+        isOnline: true,
+        lastSeen: new Date()
       });
     } else {
       user.name = String(name).trim();
       user.gender = gender;
       user.language = language || user.language;
       user.isOnline = true;
+      user.lastSeen = new Date();
       await user.save();
     }
 
-    if (user.gender === 'female' && !roomState.host) {
-      roomState.host = {
-        userId: user._id.toString(),
-        name: user.name,
-        language: user.language,
-        micOn: true
-      };
-      io.emit('room:state', roomState);
-    }
-
+    io.emit('presence:updated');
     res.json({ success: true, user, freeMode: cfg.freeMode });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Follow / Unfollow a user
+app.post('/api/follow/toggle', async (req, res) => {
+  try {
+    const { userId, targetUserId } = req.body;
+    if (!userId || !targetUserId || String(userId) === String(targetUserId)) {
+      return res.status(400).json({ error: 'Invalid follow target' });
+    }
+    const me = await User.findById(userId);
+    const target = await User.findById(targetUserId);
+    if (!me || !target) return res.status(404).json({ error: 'User not found' });
+
+    const targetIdStr = String(targetUserId);
+    const exists = (me.following || []).includes(targetIdStr);
+    if (exists) {
+      me.following = me.following.filter((id) => id !== targetIdStr);
+    } else {
+      me.following = [...(me.following || []), targetIdStr];
+    }
+    await me.save();
+
+    res.json({
+      success: true,
+      following: me.following,
+      isFollowing: !exists,
+      targetName: target.name
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Get online users + my followed users
+app.get('/api/social/people', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    const me = userId ? await User.findById(userId) : null;
+    const followingIds = me ? (me.following || []).map(String) : [];
+
+    // Online people for discovery/follow
+    const onlinePeople = await User.find({
+      isOnline: true,
+      ...(userId ? { _id: { $ne: userId } } : {})
+    }).select('name gender language isOnline earnings');
+
+    // Only users that current user follows (showing Online/Offline accurately)
+    const followedPeople = followingIds.length
+      ? await User.find({ _id: { $in: followingIds } }).select('name gender language isOnline earnings')
+      : [];
+
+    res.json({
+      success: true,
+      followingIds,
+      onlinePeople,
+      followedPeople
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Personal 1-on-1 chat history
+app.get('/api/dm/history', async (req, res) => {
+  try {
+    const { userA, userB } = req.query;
+    if (!userA || !userB) return res.json({ success: true, messages: [] });
+    const pairKey = getPairKey(userA, userB);
+    const messages = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
+    res.json({ success: true, messages });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/dm/send', async (req, res) => {
+  try {
+    const { senderId, senderName, receiverId, text } = req.body;
+    if (!senderId || !receiverId || !text || !String(text).trim()) {
+      return res.status(400).json({ error: 'Message required' });
+    }
+    const pairKey = getPairKey(senderId, receiverId);
+    const msg = await DirectMessage.create({
+      pairKey,
+      senderId: String(senderId),
+      senderName: String(senderName || 'User'),
+      receiverId: String(receiverId),
+      text: String(text).trim().slice(0, 300),
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+    io.emit('dm:message', msg);
+    res.json({ success: true, message: msg });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -340,67 +456,115 @@ app.post('/api/billing/minute', async (req, res) => {
 });
 
 io.on('connection', (socket) => {
-  socket.emit('room:state', roomState);
+  socket.data.userId = null;
 
-  socket.on('room:become_host', ({ userId, name, language, title }) => {
-    roomState.host = {
-      userId,
+  socket.emit('rooms:list', getRoomsList());
+  socket.emit('room:state', roomsMap['pankhi-main-room']);
+
+  socket.on('user:online', async ({ userId }) => {
+    if (!userId) return;
+    socket.data.userId = String(userId);
+    try {
+      await User.findByIdAndUpdate(userId, { isOnline: true, lastSeen: new Date() });
+      io.emit('presence:updated');
+    } catch (_) {}
+  });
+
+  socket.on('room:create', ({ userId, name, title }) => {
+    const cleanTitle = String(title || '').trim().slice(0, 40) || `${name || 'Host'} का Room`;
+    const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+    const newRoom = makeRoomObject(newId, cleanTitle, userId, name);
+    // Auto-place creating girl in Host Seat #1 if female
+    if (userId) {
+      newRoom.hostSeats[0] = {
+        userId: String(userId),
+        name: name || 'Host',
+        language: 'Hindi',
+        micOn: true
+      };
+    }
+    roomsMap[newId] = newRoom;
+    io.emit('rooms:list', getRoomsList());
+    socket.emit('room:switched', newRoom);
+    io.emit('room:state', newRoom);
+  });
+
+  socket.on('room:select', ({ roomId }) => {
+    const target = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    socket.emit('room:state', target);
+  });
+
+  socket.on('room:become_host', ({ roomId, hostSeatIndex, userId, name, language }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const idx = hostSeatIndex === 1 ? 1 : 0;
+    // Remove user if already in other host seat
+    r.hostSeats = r.hostSeats.map((h) => (h && h.userId === String(userId) ? null : h));
+    r.hostSeats[idx] = {
+      userId: String(userId),
       name,
       language: language || 'Hindi',
       micOn: true
     };
-    if (title && title.trim()) {
-      roomState.title = title.trim().slice(0, 45);
-    }
-    io.emit('room:state', roomState);
+    io.emit('rooms:list', getRoomsList());
+    io.emit('room:state', r);
   });
 
-  socket.on('room:take_seat', ({ seatIndex, user }) => {
+  socket.on('room:leave_host', ({ roomId, userId }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    r.hostSeats = r.hostSeats.map((h) => (h && h.userId === String(userId) ? null : h));
+    io.emit('rooms:list', getRoomsList());
+    io.emit('room:state', r);
+  });
+
+  socket.on('room:take_seat', ({ roomId, seatIndex, user }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (seatIndex < 0 || seatIndex > 5 || !user) return;
-    roomState.seats = roomState.seats.map((s) =>
-      s && s.userId === user.userId ? null : s
-    );
-    roomState.seats[seatIndex] = {
-      userId: user.userId,
+    r.seats = r.seats.map((s) => (s && s.userId === String(user.userId) ? null : s));
+    r.seats[seatIndex] = {
+      userId: String(user.userId),
       name: user.name,
       gender: user.gender,
       micOn: true
     };
-    io.emit('room:state', roomState);
+    io.emit('rooms:list', getRoomsList());
+    io.emit('room:state', r);
   });
 
-  socket.on('room:leave_seat', ({ userId }) => {
-    roomState.seats = roomState.seats.map((s) =>
-      s && s.userId === userId ? null : s
+  socket.on('room:leave_seat', ({ roomId, userId }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    r.seats = r.seats.map((s) => (s && s.userId === String(userId) ? null : s));
+    io.emit('rooms:list', getRoomsList());
+    io.emit('room:state', r);
+  });
+
+  socket.on('room:toggle_mic', ({ roomId, userId, micOn }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    r.hostSeats = r.hostSeats.map((h) =>
+      h && h.userId === String(userId) ? { ...h, micOn: Boolean(micOn) } : h
     );
-    io.emit('room:state', roomState);
-  });
-
-  socket.on('room:toggle_mic', ({ userId, micOn }) => {
-    if (roomState.host && roomState.host.userId === userId) {
-      roomState.host.micOn = Boolean(micOn);
-    }
-    roomState.seats = roomState.seats.map((s) =>
-      s && s.userId === userId ? { ...s, micOn: Boolean(micOn) } : s
+    r.seats = r.seats.map((s) =>
+      s && s.userId === String(userId) ? { ...s, micOn: Boolean(micOn) } : s
     );
-    io.emit('room:state', roomState);
+    io.emit('room:state', r);
   });
 
-  socket.on('room:reaction', ({ emoji, fromName }) => {
-    roomState.lastReaction = { emoji, fromName, at: Date.now() };
-    io.emit('room:reaction', roomState.lastReaction);
+  socket.on('room:reaction', ({ roomId, emoji, fromName }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    io.emit('room:reaction', { roomId: r.roomId, emoji, fromName, at: Date.now() });
   });
 
-  socket.on('room:chat', ({ senderName, gender, text }) => {
+  socket.on('room:chat', ({ roomId, senderName, gender, text }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (!text || !text.trim()) return;
     const msg = {
       id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 6),
+      roomId: r.roomId,
       senderName,
       gender,
       text: text.trim().slice(0, 200),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
-    roomState.messages = [...roomState.messages.slice(-39), msg];
+    r.messages = [...(r.messages || []).slice(-39), msg];
     io.emit('room:chat', msg);
   });
 
@@ -426,8 +590,21 @@ io.on('connection', (socket) => {
     io.to(to).emit('webrtc:ice', { from: socket.id, candidate });
   });
 
-  socket.on('disconnect', () => {
+  socket.on('disconnect', async () => {
+    const uid = socket.data.userId;
     socket.broadcast.emit('webrtc:peer_left', { socketId: socket.id });
+    if (uid) {
+      try {
+        await User.findByIdAndUpdate(uid, { isOnline: false, lastSeen: new Date() });
+        Object.values(roomsMap).forEach((r) => {
+          r.hostSeats = r.hostSeats.map((h) => (h && h.userId === uid ? null : h));
+          r.seats = r.seats.map((s) => (s && s.userId === uid ? null : s));
+        });
+        io.emit('rooms:list', getRoomsList());
+        io.emit('room:state', roomsMap['pankhi-main-room']);
+        io.emit('presence:updated');
+      } catch (_) {}
+    }
   });
 });
 
