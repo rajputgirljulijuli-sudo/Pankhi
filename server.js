@@ -4,6 +4,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
@@ -29,16 +30,23 @@ if (!MONGO_URI) {
     .catch((err) => console.error('❌ MongoDB Error:', err.message));
 }
 
+function hashPassword(rawPass) {
+  return crypto.createHash('sha256').update(String(rawPass)).digest('hex');
+}
+
 // User Schema
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
   name: { type: String, required: true },
+  passwordHash: { type: String, default: '' },
+  failedLoginAttempts: { type: Number, default: 0 },
+  loginLockUntil: { type: Number, default: 0 },
   gender: { type: String, enum: ['male', 'female'], required: true },
-  avatar: { type: String, default: '' }, // Base64 DP image or empty
+  avatar: { type: String, default: '' },
   language: { type: String, default: 'Hindi' },
   deviceId: { type: String, default: '' },
   deviceApproved: { type: Boolean, default: true },
-  femaleApproved: { type: Boolean, default: false }, // Female ID needs Admin approval
+  femaleApproved: { type: Boolean, default: false },
   voiceVerified: { type: Boolean, default: false },
   voiceScore: { type: Number, default: 0 },
   coins: { type: Number, default: 50 },
@@ -109,6 +117,12 @@ const GIFT_CATALOG = {
   dil: { id: 'dil', name: 'Dil', emoji: '💖', coins: 50, hostShare: 25, sysShare: 25 },
   ring: { id: 'ring', name: 'Ring', emoji: '💍', coins: 100, hostShare: 50, sysShare: 50 }
 };
+
+function safeUserPayload(u) {
+  const obj = u.toObject ? u.toObject() : { ...u };
+  delete obj.passwordHash;
+  return obj;
+}
 
 async function getConfig() {
   if (mongoose.connection.readyState !== 1) {
@@ -195,7 +209,7 @@ function makeRoomObject(roomId, title, creatorId, creatorName) {
     createdByName: creatorName || 'Pankhi',
     hostSeats: [null, null],
     seats: Array(6).fill(null),
-    kickedUsers: {}, // userId -> timestamp until allowed again
+    kickedUsers: {},
     messages: []
   };
 }
@@ -276,18 +290,21 @@ app.get('/api/config', async (req, res) => {
   });
 });
 
-// Signup / Login with Strict 1-Device-1-ID, Gender Lock, Female Admin Approval & Voice Check
+// Signup / Login with Password, Strict 1-Device-1-ID, Gender Lock, Female Admin Approval & Voice Check
 app.post('/api/auth/enter', async (req, res) => {
   try {
-    const { phone, name, gender, avatar, language, deviceId, voiceVerified, voiceScore } = req.body;
-    if (!phone || !name || !['male', 'female'].includes(gender)) {
-      return res.status(400).json({ error: 'नाम, मोबाइल नंबर और जेंडर सही से डालें' });
+    const { phone, name, password, gender, avatar, language, deviceId, voiceVerified, voiceScore } = req.body;
+    const cleanPhone = String(phone || '').trim();
+    const cleanPass = String(password || '').trim();
+
+    if (!cleanPhone || cleanPass.length < 4) {
+      return res.status(400).json({ error: 'मोबाइल नंबर और कम से कम 4 अक्षर का पासवर्ड ज़रूरी है' });
     }
 
     const cfg = await getConfig();
-    const cleanPhone = String(phone).trim();
     const cleanDevice = String(deviceId || '').trim();
     const waNum = cfg.whatsappNumber || DEFAULT_WHATSAPP;
+    const incomingHash = hashPassword(cleanPass);
 
     let user = await User.findOne({ phone: cleanPhone });
 
@@ -300,7 +317,31 @@ app.post('/api/auth/enter', async (req, res) => {
         });
       }
 
-      if (user.gender !== gender) {
+      if (Date.now() < (user.loginLockUntil || 0)) {
+        const secLeft = Math.ceil((user.loginLockUntil - Date.now()) / 1000);
+        return res.status(429).json({
+          error: `बार-बार गलत पासवर्ड के कारण ${secLeft} सेकंड लॉक है।`
+        });
+      }
+
+      if (user.passwordHash && user.passwordHash !== incomingHash) {
+        const nextFails = (user.failedLoginAttempts || 0) + 1;
+        user.failedLoginAttempts = nextFails;
+        if (nextFails >= 5) {
+          user.loginLockUntil = Date.now() + 60000;
+          user.failedLoginAttempts = 0;
+        }
+        await user.save();
+        return res.status(401).json({ error: 'गलत पासवर्ड! कृपया सही पासवर्ड डालें।' });
+      }
+
+      if (!user.passwordHash) {
+        user.passwordHash = incomingHash;
+      }
+      user.failedLoginAttempts = 0;
+      user.loginLockUntil = 0;
+
+      if (gender && user.gender !== gender) {
         return res.status(403).json({
           blockedByDevice: true,
           error: `यह नंबर पहले से ${user.gender === 'female' ? 'Female' : 'Male'} ID से रजिस्टर्ड है। जेंडर बदला नहीं जा सकता।`,
@@ -317,6 +358,7 @@ app.post('/api/auth/enter', async (req, res) => {
       }
 
       if (user.gender === 'female' && !user.femaleApproved) {
+        if (name) user.name = String(name).trim();
         if (avatar) user.avatar = avatar;
         if (voiceVerified) {
           user.voiceVerified = true;
@@ -330,14 +372,19 @@ app.post('/api/auth/enter', async (req, res) => {
         });
       }
 
-      user.name = String(name).trim();
+      if (name && String(name).trim()) user.name = String(name).trim();
       if (avatar) user.avatar = avatar;
-      user.language = language || user.language;
+      if (language) user.language = language;
       if (cleanDevice) user.deviceId = cleanDevice;
       user.isOnline = true;
       user.lastSeen = new Date();
       await user.save();
     } else {
+      // New account creation requires name + gender
+      if (!name || !String(name).trim() || !['male', 'female'].includes(gender)) {
+        return res.status(400).json({ error: 'नया अकाउंट बनाने के लिए नाम, पासवर्ड और जेंडर चुनें' });
+      }
+
       if (cleanDevice) {
         const existingOnDevice = await User.findOne({ deviceId: cleanDevice });
         if (existingOnDevice && !existingOnDevice.deviceApproved) {
@@ -360,12 +407,13 @@ app.post('/api/auth/enter', async (req, res) => {
         user = await User.create({
           phone: cleanPhone,
           name: String(name).trim(),
+          passwordHash: incomingHash,
           gender: 'female',
           avatar: avatar || '',
           language: language || 'Hindi',
           deviceId: cleanDevice,
           deviceApproved: true,
-          femaleApproved: false, // Must be approved by Admin
+          femaleApproved: false,
           voiceVerified: true,
           voiceScore: Number(voiceScore) || 0,
           coins: 50,
@@ -384,6 +432,7 @@ app.post('/api/auth/enter', async (req, res) => {
       user = await User.create({
         phone: cleanPhone,
         name: String(name).trim(),
+        passwordHash: incomingHash,
         gender: 'male',
         avatar: avatar || '',
         language: language || 'Hindi',
@@ -404,12 +453,26 @@ app.post('/api/auth/enter', async (req, res) => {
     io.emit('presence:updated');
     res.json({
       success: true,
-      user,
+      user: safeUserPayload(user),
       freeMode: cfg.freeMode,
       whatsappNumber: waNum
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Explicit Logout endpoint
+app.post('/api/auth/logout', async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (userId) {
+      await User.findByIdAndUpdate(userId, { isOnline: false, lastSeen: new Date() });
+      io.emit('presence:updated');
+    }
+    res.json({ success: true });
+  } catch (_) {
+    res.json({ success: true });
   }
 });
 
@@ -420,7 +483,7 @@ app.post('/api/profile/avatar', async (req, res) => {
     if (!userId || !avatar) return res.status(400).json({ error: 'DP फ़ोटो चुनें' });
     const user = await User.findByIdAndUpdate(userId, { avatar }, { new: true });
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({ success: true, user });
+    res.json({ success: true, user: safeUserPayload(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -447,7 +510,7 @@ app.post('/api/presence/ping', async (req, res) => {
   }
 });
 
-// Send Gift to Host (Gulab, Chocolate, Dil, Ring etc.)
+// Send Gift to Host
 app.post('/api/room/gift', async (req, res) => {
   try {
     const { senderId, hostUserId, roomId, giftId } = req.body;
@@ -537,7 +600,7 @@ app.post('/api/wallet/recharge', async (req, res) => {
       addedCoins: pack.coins,
       rupees: pack.rupees,
       utrRef: utrRef || 'UPI_DEPOSIT',
-      user
+      user: safeUserPayload(user)
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -554,7 +617,7 @@ app.post('/api/host/upi', async (req, res) => {
     }
     user.upiId = String(upiId || '').trim();
     await user.save();
-    res.json({ success: true, user });
+    res.json({ success: true, user: safeUserPayload(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -598,7 +661,7 @@ app.post('/api/female/withdraw', async (req, res) => {
       status: 'pending'
     });
 
-    res.json({ success: true, withdrawal: wd, user });
+    res.json({ success: true, withdrawal: wd, user: safeUserPayload(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -923,8 +986,8 @@ app.post('/api/admin/dashboard', async (req, res) => {
       return res.status(401).json({ error: 'गलत Admin PIN' });
     }
     const cfg = await getConfig();
-    const pendingFemales = await User.find({ gender: 'female', femaleApproved: false }).sort({ createdAt: -1 });
-    const users = await User.find({}).sort({ createdAt: -1 }).limit(100);
+    const pendingFemales = await User.find({ gender: 'female', femaleApproved: false }).select('-passwordHash').sort({ createdAt: -1 });
+    const users = await User.find({}).select('-passwordHash').sort({ createdAt: -1 }).limit(100);
     const withdrawals = await Withdrawal.find({}).sort({ createdAt: -1 }).limit(50);
     res.json({ success: true, config: cfg, pendingFemales, users, withdrawals });
   } catch (err) {
@@ -1021,7 +1084,7 @@ app.post('/api/admin/device-action', async (req, res) => {
       user.isBanned = !user.isBanned;
     }
     await user.save();
-    res.json({ success: true, user });
+    res.json({ success: true, user: safeUserPayload(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1077,7 +1140,7 @@ app.post('/api/admin/delete-user', async (req, res) => {
   }
 });
 
-// ================= SOCKET.IO ROOMS (STRICT ROOM ISOLATION & HOST MODERATION) =================
+// ================= SOCKET.IO ROOMS =================
 
 io.on('connection', (socket) => {
   socket.data.userId = null;
@@ -1106,6 +1169,27 @@ io.on('connection', (socket) => {
     socket.data.joinedRoom = targetId;
     socket.join(targetId);
     socket.emit('room:state', sanitizeRoomForClient(roomsMap[targetId]));
+  });
+
+  socket.on('room:exit', ({ roomId, userId }) => {
+    const r = roomsMap[roomId] || roomsMap[socket.data.joinedRoom] || roomsMap['pankhi-main-room'];
+    const uidStr = String(userId || socket.data.userId || '');
+    if (uidStr && r) {
+      r.hostSeats = r.hostSeats.map((h) => (h && h.userId === uidStr ? null : h));
+      r.seats = r.seats.map((s) => (s && s.userId === uidStr ? null : s));
+      io.emit('rooms:list', getRoomsList());
+      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    }
+    if (r) {
+      socket.leave(r.roomId);
+      socket.leave('audio_' + r.roomId);
+      socket.to('audio_' + r.roomId).emit('webrtc:peer_left', { socketId: socket.id });
+    }
+    if (socket.data.audioChannel) {
+      socket.leave(socket.data.audioChannel);
+      socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
+      socket.data.audioChannel = null;
+    }
   });
 
   socket.on('room:create', async ({ userId, name, title }) => {
@@ -1192,7 +1276,6 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
-  // Self or Host toggling member mic
   socket.on('room:toggle_mic', async ({ roomId, actorUserId, targetUserId, micOn }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const targetId = String(targetUserId || actorUserId);
@@ -1221,7 +1304,6 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
-  // Host kicks member from seat / room
   socket.on('room:kick_member', async ({ roomId, hostUserId, targetUserId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const hostDoc = hostUserId ? await User.findById(hostUserId) : null;
@@ -1231,7 +1313,7 @@ io.on('connection', (socket) => {
     const targetStr = String(targetUserId);
     r.seats = r.seats.map((s) => (s && s.userId === targetStr ? null : s));
     if (!r.kickedUsers) r.kickedUsers = {};
-    r.kickedUsers[targetStr] = Date.now() + 60000; // 1 min seat cooldown
+    r.kickedUsers[targetStr] = Date.now() + 60000;
 
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:kicked_member', {
@@ -1263,7 +1345,6 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:chat', msg);
   });
 
-  // Strict Room-Scoped WebRTC Audio Signaling (No cross-room audio leak)
   socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
     if (!channel) return;
     if (socket.data.audioChannel && socket.data.audioChannel !== channel) {
