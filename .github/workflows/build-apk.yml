@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/build-native-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,7 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build Full Real Pankhi Android App
+      - name: Build Full Real Pankhi Android App with Background Audio Service
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -79,8 +82,8 @@ jobs:
                   applicationId "com.pankhi.app"
                   minSdk 24
                   targetSdk 34
-                  versionCode 5
-                  versionName "5.0"
+                  versionCode 6
+                  versionName "6.0"
               }
               buildTypes {
                   release {
@@ -148,6 +151,10 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -159,6 +166,13 @@ jobs:
                   android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true"
                   android:theme="@style/Theme.Material3.Dark.NoActionBar">
+
+                  <service
+                      android:name=".BackgroundAudioService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="microphone" />
+
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -228,6 +242,82 @@ jobs:
                       android:textColor="#FFFFFF" />
               </LinearLayout>
           </FrameLayout>
+          EOF
+
+          cat << 'EOF' > pankhi-real-app/app/src/main/java/com/pankhi/app/BackgroundAudioService.kt
+          package com.pankhi.app
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Context
+          import android.content.Intent
+          import android.media.AudioManager
+          import android.os.Build
+          import android.os.IBinder
+          import android.os.PowerManager
+          import androidx.core.app.NotificationCompat
+
+          class BackgroundAudioService : Service() {
+              private var wakeLock: PowerManager.WakeLock? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  createChannel()
+                  val notifIntent = Intent(this, MainActivity::class.java)
+                  val pending = PendingIntent.getActivity(
+                      this,
+                      0,
+                      notifIntent,
+                      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+                  val notif: Notification = NotificationCompat.Builder(this, "pankhi_audio_channel")
+                      .setContentTitle("Pankhi Voice Active")
+                      .setContentText("बैकग्राउंड में माइक और ऑडियो चालू है")
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentIntent(pending)
+                      .setOngoing(true)
+                      .build()
+
+                  startForeground(707, notif)
+
+                  val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                  wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Pankhi:AudioWakeLock").apply {
+                      acquire(6 * 60 * 60 * 1000L)
+                  }
+
+                  val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                  am.mode = AudioManager.MODE_IN_COMMUNICATION
+                  am.isSpeakerphoneOn = true
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  try {
+                      if (wakeLock?.isHeld == true) wakeLock?.release()
+                  } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              private fun createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val ch = NotificationChannel(
+                          "pankhi_audio_channel",
+                          "Pankhi Background Audio",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      mgr.createNotificationChannel(ch)
+                  }
+              }
+          }
           EOF
 
           cat << 'EOF' > pankhi-real-app/app/src/main/java/com/pankhi/app/MainActivity.kt
@@ -317,6 +407,7 @@ jobs:
                   retryBtn = findViewById(R.id.retryBtn)
 
                   requestAppPermissionsIfNeeded()
+                  startAudioBackgroundService()
 
                   val settings = webView.settings
                   settings.javaScriptEnabled = true
@@ -326,7 +417,7 @@ jobs:
                   settings.allowFileAccess = true
                   settings.allowContentAccess = true
                   settings.cacheMode = WebSettings.LOAD_DEFAULT
-                  settings.userAgentString = settings.userAgentString + " PankhiNativeApp/5.0"
+                  settings.userAgentString = settings.userAgentString + " PankhiNativeApp/6.0"
 
                   webView.addJavascriptInterface(PankhiNativeBridge(), "PankhiAndroid")
 
@@ -392,22 +483,13 @@ jobs:
                           this@MainActivity.filePathCallback?.onReceiveValue(null)
                           this@MainActivity.filePathCallback = filePathCallback
 
-                          val capturePhoto = fileChooserParams?.isCaptureEnabled == true
                           val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
                               addCategory(Intent.CATEGORY_OPENABLE)
                               type = "image/*"
                           }
-
-                          val chooserIntent = if (capturePhoto) {
-                              val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                              Intent.createChooser(pickIntent, "DP चुनें या खींचें").apply {
-                                  putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
-                              }
-                          } else {
-                              val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                              Intent.createChooser(pickIntent, "फ़ाइल या कैमरा चुनें").apply {
-                                  putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
-                              }
+                          val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                          val chooserIntent = Intent.createChooser(pickIntent, "फ़ाइल या कैमरा चुनें").apply {
+                              putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
                           }
 
                           return try {
@@ -431,12 +513,35 @@ jobs:
                           if (webView.canGoBack()) {
                               webView.goBack()
                           } else {
+                              stopAudioBackgroundService()
                               finish()
                           }
                       }
                   })
 
                   webView.loadUrl(appUrl)
+              }
+
+              override fun onDestroy() {
+                  stopAudioBackgroundService()
+                  super.onDestroy()
+              }
+
+              private fun startAudioBackgroundService() {
+                  try {
+                      val intent = Intent(this, BackgroundAudioService::class.java)
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          startForegroundService(intent)
+                      } else {
+                          startService(intent)
+                      }
+                  } catch (_: Exception) {}
+              }
+
+              private fun stopAudioBackgroundService() {
+                  try {
+                      stopService(Intent(this, BackgroundAudioService::class.java))
+                  } catch (_: Exception) {}
               }
 
               private fun requestAppPermissionsIfNeeded() {
@@ -447,6 +552,7 @@ jobs:
                   )
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                       perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+                      perms.add(Manifest.permission.POST_NOTIFICATIONS)
                   } else {
                       perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
                   }
@@ -464,9 +570,19 @@ jobs:
           cd pankhi-real-app
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Pankhi-Latest.apk
 
-      - name: Upload Real Pankhi APK
+      - name: Upload Real Pankhi APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: pankhi-real-apk
-          path: pankhi-real-app/app/build/outputs/apk/debug/app-debug.apk
+          path: Pankhi-Latest.apk
+
+      - name: Publish Direct Download APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Pankhi Latest APK
+          body: "Pankhi ऐप का सीधा डाउनलोड होने वाला APK (.apk)"
+          files: Pankhi-Latest.apk
+          make_latest: true
