@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pankhi — Friend Making Rooms & Calls</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-dark: #090514;
+      --bg-mid: #160a2e;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-strong: rgba(255, 255, 255, 0.11);
+      --line: rgba(255, 255, 255, 0.14);
+      --rose: #ff2e88;
+      --violet: #8b5cf6;
+      --aqua: #22d3ee;
+      --gold: #fbbf24;
+      --emerald: #34d399;
+      --ink: #f8fafc;
+      --sub: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(255, 46, 136, 0.24), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(139, 92, 246, 0.28), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(34, 211, 238, 0.14), transparent 45%),
+        linear-gradient(170deg, var(--bg-mid), var(--bg-dark) 68%);
+      color: var(--ink);
+      padding-bottom: 92px;
+    }
+
+    .wrap {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(16px);
+      margin-bottom: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .logo-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--rose), var(--violet));
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      font-weight: 900;
+      box-shadow: 0 0 22px rgba(255, 46, 136, 0.55);
+    }
+
+    .app-name {
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+    }
+
+    .app-tag {
+      font-size: 11px;
+      color: var(--sub);
+    }
+
+    .wallet-chip {
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--emerald);
+      background: rgba(52, 211, 153, 0.15);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      white-space: nowrap;
+    }
+
+    .promo-strip {
+      padding: 9px 13px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold);
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.14), rgba(255, 46, 136, 0.14));
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      text-align: center;
+    }
+
+    .panel {
+      background: var(--glass);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 16px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .input-group {
+      margin-bottom: 12px;
+    }
+
+    .input-label {
+      display: block;
+      font-size: 12px;
+      color: var(--sub);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(8, 5, 18, 0.75);
+      color: var(--ink);
+      font-size: 14px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--rose);
+      box-shadow: 0 0 0 3px rgba(255, 46, 136, 0.18);
+    }
+
+    .gender-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .gender-card {
+      padding: 12px;
+      border-radius: 15px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .gender-card.selected {
+      border-color: var(--rose);
+      background: linear-gradient(135deg, rgba(255, 46, 136, 0.28), rgba(139, 92, 246, 0.28));
+      box-shadow: 0 0 18px rgba(255, 46, 136, 0.3);
+    }
+
+    .cta-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 15px;
+      background: linear-gradient(135deg, var(--rose), var(--violet));
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(255, 46, 136, 0.4);
+    }
+
+    .pill-btn {
+      padding: 9px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--glass-strong);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .pill-btn.live-pulse {
+      border-color: var(--emerald);
+      background: rgba(52, 211, 153, 0.18);
+      color: var(--emerald);
+    }
+
+    .stage-box {
+      position: relative;
+      text-align: center;
+      padding: 16px 14px;
+      border-radius: 20px;
+      background: linear-gradient(160deg, rgba(255, 46, 136, 0.18), rgba(139, 92, 246, 0.1));
+      border: 1px solid rgba(255, 46, 136, 0.38);
+      margin-bottom: 14px;
+    }
+
+    .host-ring {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--rose), var(--aqua));
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+      font-weight: 900;
+      box-shadow: 0 0 26px rgba(255, 46, 136, 0.6);
+      animation: glowPulse 2.4s infinite ease-in-out;
+    }
+
+    @keyframes glowPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(255, 46, 136, 0.45); }
+      50% { transform: scale(1.04); box-shadow: 0 0 32px rgba(34, 211, 238, 0.55); }
+    }
+
+    .seats-6 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .seat-slot {
+      min-height: 92px;
+      padding: 10px 8px;
+      border-radius: 16px;
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .seat-slot.occupied {
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      background: linear-gradient(145deg, rgba(34, 211, 238, 0.14), rgba(139, 92, 246, 0.12));
+    }
+
+    .seat-title {
+      font-size: 12px;
+      font-weight: 800;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .seat-sub {
+      font-size: 10px;
+      color: var(--sub);
+    }
+
+    .reaction-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .emoji-btn {
+      flex: 1;
+      padding: 7px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .chat-stream {
+      max-height: 165px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .chat-bubble {
+      padding: 8px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .pack-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+      margin-bottom: 10px;
+    }
+
+    .dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(10, 6, 22, 0.94);
+      border-top: 1px solid var(--line);
+      backdrop-filter: blur(16px);
+      display: flex;
+      justify-content: space-around;
+      padding: 9px 8px;
+      z-index: 30;
+    }
+
+    .dock-btn {
+      background: none;
+      border: none;
+      color: var(--sub);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    .dock-btn.active {
+      color: var(--rose);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 10, 38, 0.96);
+      border: 1px solid var(--aqua);
+      color: var(--ink);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      z-index: 50;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <div id="toastBanner" class="toast-banner hidden"></div>
+
+  <div class="wrap">
+    <div class="header">
+      <div class="logo-group">
+        <div class="logo-badge">P</div>
+        <div>
+          <div class="app-name">Pankhi</div>
+          <div class="app-tag" id="userSubline">2 Days Free Launch • Charge Ready</div>
+        </div>
+      </div>
+      <div class="wallet-chip" id="walletBadge">FREE PASS</div>
+    </div>
+
+    <div class="promo-strip" id="promoBanner">
+      🎉 2 Days Free Launch Offer: अभी बातचीत बिल्कुल फ्री! 2 दिन बाद ₹2/मिनट कटौती व ₹1/मिनट कमाई चालू होगी।
+    </div>
+
+    <!-- Login Box -->
+    <div class="panel" id="loginPanel">
+      <div class="panel-title">
+        <span>Pankhi में जुड़ें</span>
+        <span style="font-size:11px; color:var(--emerald);">2 Days Free</span>
+      </div>
+      <div class="input-group">
+        <label class="input-label">नाम</label>
+        <input type="text" id="inpName" placeholder="अपना नाम लिखें" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">मोबाइल नंबर</label>
+        <input type="tel" id="inpPhone" placeholder="10 अंकों का नंबर" />
+      </div>
+      <div class="input-group">
+        <label class="input-label">आप कौन हैं?</label>
+        <div class="gender-grid">
+          <button type="button" class="gender-card selected" id="btnMale" onclick="pickGender('male')">लड़का (Free Now)</button>
+          <button type="button" class="gender-card" id="btnFemale" onclick="pickGender('female')">लड़की (Free Host)</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">भाषा</label>
+        <select id="inpLang">
+          <option value="Hindi">Hindi</option>
+          <option value="Bhojpuri">Bhojpuri</option>
+          <option value="Hinglish">Hinglish</option>
+        </select>
+      </div>
+      <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें</button>
+    </div>
+
+    <!-- Screen 1: Friend Making Room (Female Host + 6 Seats) -->
+    <div id="screenRoom" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span id="roomHeading">Pankhi Masti & Dosti Room</span>
+          <span style="font-size:11px; color:var(--emerald);" id="modeBadge">FREE NOW</span>
+        </div>
+
+        <div class="stage-box">
+          <div class="host-ring" id="hostAvatarLetter">👑</div>
+          <div style="font-size:11px; color:var(--gold); font-weight:800;">HOST (लड़की)</div>
+          <div style="font-size:16px; font-weight:900; margin-top:2px;" id="hostLabel">कोई Host ऑनलाइन नहीं</div>
+          <div style="margin-top:11px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <button class="pill-btn" id="hostBtn" onclick="claimHost()">Host बनें</button>
+            <button class="pill-btn" id="voiceBtn" onclick="toggleVoiceSession()">🎙️ Voice Chat Start</button>
+            <button class="pill-btn" id="micBtn" onclick="toggleMic()">🎤 Mic On</button>
+          </div>
+        </div>
+
+        <div class="panel-title" style="font-size:14px;">
+          <span>नीचे 6 Seats (Voice Chat)</span>
+          <span style="font-size:11px; color:var(--aqua);" id="seatCountText">0/6 Seated</span>
+        </div>
+        <div class="seats-6" id="seatsGrid"></div>
+
+        <div class="reaction-bar">
+          <button class="emoji-btn" onclick="sendReaction('❤️')">❤️</button>
+          <button class="emoji-btn" onclick="sendReaction('🔥')">🔥</button>
+          <button class="emoji-btn" onclick="sendReaction('🌹')">🌹</button>
+          <button class="emoji-btn" onclick="sendReaction('😂')">😂</button>
+          <button class="emoji-btn" onclick="sendReaction('✨')">✨</button>
+        </div>
+
+        <div class="chat-stream" id="chatStream"></div>
+        <div class="chat-form">
+          <input type="text" id="chatInput" placeholder="रूम में कुछ लिखें..." />
+          <button class="pill-btn" onclick="sendChat()">भेजें</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 2: 1-on-1 Private Call -->
+    <div id="screenPrivate" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>1-on-1 Private Call</span>
+          <span style="font-size:11px; color:var(--aqua);">Direct Connect</span>
+        </div>
+        <div id="hostsContainer"></div>
+        <div id="activeCallCard" class="hidden" style="margin-top:12px; padding:13px; border-radius:16px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1);">
+          <div id="activeCallLabel" style="font-weight:800; font-size:13px; margin-bottom:9px;">Call Connected</div>
+          <button class="pill-btn" onclick="hangupPrivateCall()">Call End करें</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: Wallet / Packs / Earnings (Ready for 2 days later) -->
+    <div id="screenWallet" class="hidden">
+      <div class="panel" id="malePackPanel">
+        <div class="panel-title">
+          <span>Coin Packs (2 दिन बाद Charge के लिए)</span>
+          <span style="font-size:11px; color:var(--gold);">UPI Ready</span>
+        </div>
+        <div class="pack-item">
+          <div>
+            <div style="font-weight:900; font-size:15px;">250 Coins</div>
+            <div style="font-size:12px; color:var(--sub);">₹100 Pack</div>
+          </div>
+          <button class="pill-btn" onclick="rechargePack('pack_100')">₹100 में लें</button>
+        </div>
+        <div class="pack-item">
+          <div>
+            <div style="font-weight:900; font-size:15px;">750 Coins</div>
+            <div style="font-size:12px; color:var(--sub);">₹500 Pack</div>
+          </div>
+          <button class="pill-btn" onclick="rechargePack('pack_500')">₹500 में लें</button>
+        </div>
+      </div>
+
+      <div class="panel" id="femaleEarningPanel">
+        <div class="panel-title">
+          <span>Host Earning (लड़कियों के लिए Free)</span>
+          <span style="font-size:11px; color:var(--emerald);">₹1/min Ready</span>
+        </div>
+        <div style="font-size:14px; margin-bottom:12px;">
+          कुल कमाई: <strong id="earningAmount" style="color:var(--emerald); font-size:17px;">₹0</strong>
+        </div>
+        <div class="input-group">
+          <label class="input-label">अपनी UPI ID डालें</label>
+          <input type="text" id="upiField" placeholder="yourname@upi" />
+        </div>
+        <button class="pill-btn" onclick="saveHostUpi()">UPI सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock" id="dockBar" style="display:none;">
+    <button class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🛋️</span><span>6-Seat Room</span></button>
+    <button class="dock-btn" id="dockPrivate" onclick="openScreen('private')"><span>📞</span><span>1-on-1 Call</span></button>
+    <button class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span>Wallet</span></button>
+  </div>
+
+  <script>
+    const socket = io();
+    let me = null;
+    let chosenGender = 'male';
+    let freeMode = true;
+    let room = { title: 'Pankhi Masti & Dosti Room', host: null, seats: Array(6).fill(null), messages: [] };
+    let meterTimer = null;
+    let voiceActive = false;
+    let micEnabled = true;
+
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function pickGender(g) {
+      chosenGender = g;
+      document.getElementById('btnMale').classList.toggle('selected', g === 'male');
+      document.getElementById('btnFemale').classList.toggle('selected', g === 'female');
+    }
+
+    function refreshHeader() {
+      if (!me) return;
+      const badge = document.getElementById('walletBadge');
+      if (freeMode) {
+        badge.textContent = me.gender === 'male' ? `FREE • 🪙 ${me.coins}` : `FREE • ₹${me.earnings || 0}`;
+      } else {
+        badge.textContent = me.gender === 'male' ? `🪙 ${me.coins} Coins` : `₹${me.earnings || 0}`;
+      }
+      document.getElementById('earningAmount').textContent = `₹${me.earnings || 0}`;
+      if (me.upiId) document.getElementById('upiField').value = me.upiId;
+      document.getElementById('userSubline').textContent = freeMode
+        ? `${me.name} • 2-Day Free Pass`
+        : `${me.name} • ${me.gender === 'male' ? '₹2/min' : '₹1/min'}`;
+    }
+
+    async function startSession() {
+      const name = document.getElementById('inpName').value.trim();
+      const phone = document.getElementById('inpPhone').value.trim();
+      const language = document.getElementById('inpLang').value;
+      if (!name || !phone) return showToast('नाम और मोबाइल नंबर ज़रूरी है');
+
+      const res = await fetch('/api/auth/enter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phone, gender: chosenGender, language })
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Login failed');
+
+      me = data.user;
+      freeMode = Boolean(data.freeMode);
+      document.getElementById('modeBadge').textContent = freeMode ? 'FREE NOW' : '₹2/min • ₹1/min';
+      document.getElementById('promoBanner').style.display = freeMode ? 'block' : 'none';
+      document.getElementById('loginPanel').classList.add('hidden');
+      document.getElementById('dockBar').style.display = 'flex';
+      document.getElementById('hostBtn').style.display = me.gender === 'female' ? 'inline-block' : 'none';
+
+      refreshHeader();
+      openScreen('room');
+      showToast(`${me.name}, Pankhi में आपका स्वागत है!`);
+    }
+
+    function openScreen(name) {
+      ['room', 'private', 'wallet'].forEach((s) => {
+        const cap = s[0].toUpperCase() + s.slice(1);
+        document.getElementById('screen' + cap).classList.toggle('hidden', s !== name);
+        document.getElementById('dock' + cap).classList.toggle('active', s === name);
+      });
+      if (name === 'private') fetchOnlineHosts();
+    }
+
+    function claimHost() {
+      if (!me || me.gender !== 'female') return showToast('Host हमेशा लड़की रहेगी');
+      socket.emit('room:become_host', {
+        userId: me._id,
+        name: me.name,
+        language: me.language
+      });
+      showToast('आप Room Host बन गईं');
+    }
+
+    function toggleMic() {
+      if (!me) return;
+      micEnabled = !micEnabled;
+      document.getElementById('micBtn').textContent = micEnabled ? '🎤 Mic On' : '🔇 Mic Off';
+      socket.emit('room:toggle_mic', { userId: me._id, micOn: micEnabled });
+    }
+
+    function drawRoom() {
+      document.getElementById('roomHeading').textContent = room.title || 'Pankhi Masti & Dosti Room';
+      const host = room.host;
+      document.getElementById('hostLabel').textContent = host
+        ? `${host.name} (${host.language}) ${host.micOn ? '🎤' : '🔇'}`
+        : 'कोई Host ऑनलाइन नहीं';
+      document.getElementById('hostAvatarLetter').textContent = host ? host.name[0].toUpperCase() : '👑';
+
+      const grid = document.getElementById('seatsGrid');
+      grid.innerHTML = '';
+      let seatedCount = 0;
+
+      for (let i = 0; i < 6; i++) {
+        const seat = room.seats[i];
+        if (seat) seatedCount++;
+        const cell = document.createElement('div');
+        cell.className = 'seat-slot ' + (seat ? 'occupied' : '');
+        if (seat) {
+          cell.innerHTML = `
+            <div style="font-size:18px;">${seat.micOn ? '🎙️' : '🔇'}</div>
+            <div class="seat-title">${seat.name}</div>
+            <div class="seat-sub">${seat.userId === me?._id ? 'उठें (Leave)' : 'Seat #' + (i + 1)}</div>
+          `;
+          cell.onclick = () => {
+            if (seat.userId === me?._id) {
+              socket.emit('room:leave_seat', { userId: me._id });
+            }
+          };
+        } else {
+          cell.innerHTML = `
+            <div style="font-size:18px;">➕</div>
+            <div class="seat-title">Seat #${i + 1}</div>
+            <div class="seat-sub">सीट लें</div>
+          `;
+          cell.onclick = () => {
+            if (!me) return;
+            socket.emit('room:take_seat', {
+              seatIndex: i,
+              user: { userId: me._id, name: me.name, gender: me.gender }
+            });
+          };
+        }
+        grid.appendChild(cell);
+      }
+
+      document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
+
+      const stream = document.getElementById('chatStream');
+      stream.innerHTML = '';
+      (room.messages || []).forEach((m) => {
+        const item = document.createElement('div');
+        item.className = 'chat-bubble';
+        item.innerHTML = `<strong>${m.senderName}:</strong> ${m.text}`;
+        stream.appendChild(item);
+      });
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function sendReaction(emoji) {
+      if (!me) return;
+      socket.emit('room:reaction', { emoji, fromName: me.name });
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('chatInput');
+      if (!me || !inp.value.trim()) return;
+      socket.emit('room:chat', {
+        senderName: me.name,
+        gender: me.gender,
+        text: inp.value
+      });
+      inp.value = '';
+    }
+
+    async function billOneMinute(femaleUserId, mode) {
+      if (!me || !femaleUserId) return true;
+      const res = await fetch('/api/billing/minute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maleUserId: me._id, femaleUserId, mode })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        stopVoiceMeter();
+        showToast('Coins खत्म! Wallet से रिचार्ज करें');
+        openScreen('wallet');
+        return false;
+      }
+      if (data.freeMode) return true;
+      if (me.gender === 'male') {
+        me.coins = data.maleCoins;
+        refreshHeader();
+        showToast(`-${data.deductedCoins} Coins (₹2/min)`);
+      }
+      return true;
+    }
+
+    function startVoiceMeter(femaleUserId, mode) {
+      stopVoiceMeter();
+      meterTimer = setInterval(() => billOneMinute(femaleUserId, mode), 60000);
+    }
+
+    function stopVoiceMeter() {
+      if (meterTimer) clearInterval(meterTimer);
+      meterTimer = null;
+      voiceActive = false;
+      const btn = document.getElementById('voiceBtn');
+      btn.textContent = '🎙️ Voice Chat Start';
+      btn.classList.remove('live-pulse');
+    }
+
+    async function toggleVoiceSession() {
+      if (!me) return;
+      if (!room.host || !room.host.userId) {
+        return showToast('पहले किसी लड़की को Host बनना होगा');
+      }
+      if (voiceActive) {
+        stopVoiceMeter();
+        showToast('Voice Chat बंद');
+        return;
+      }
+      if (!freeMode && me.gender === 'male') {
+        const ok = await billOneMinute(room.host.userId, 'room');
+        if (!ok) return;
+        startVoiceMeter(room.host.userId, 'room');
+      }
+      voiceActive = true;
+      const btn = document.getElementById('voiceBtn');
+      btn.textContent = '⏹️ Voice Chat Stop';
+      btn.classList.add('live-pulse');
+      showToast(freeMode ? 'Free Voice Chat शुरू!' : 'Voice Chat शुरू (₹2/min)');
+    }
+
+    async function fetchOnlineHosts() {
+      const res = await fetch('/api/hosts');
+      const data = await res.json();
+      const box = document.getElementById('hostsContainer');
+      box.innerHTML = '';
+      if (!data.hosts || !data.hosts.length) {
+        box.innerHTML = '<div style="font-size:13px; color:var(--sub);">अभी कोई Host ऑनलाइन नहीं है।</div>';
+        return;
+      }
+      data.hosts.forEach((h) => {
+        const row = document.createElement('div');
+        row.className = 'pack-item';
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:800;">${h.name}</div>
+            <div style="font-size:12px; color:var(--sub);">${h.language} • Online</div>
+          </div>
+          <button class="pill-btn" onclick='callHost(${JSON.stringify(h)})'>Call</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    async function callHost(host) {
+      if (!me) return;
+      if (!freeMode && me.gender === 'male') {
+        const ok = await billOneMinute(host._id, 'private');
+        if (!ok) return;
+        startVoiceMeter(host._id, 'private');
+      }
+      document.getElementById('activeCallCard').classList.remove('hidden');
+      document.getElementById('activeCallLabel').textContent = `1-on-1 Call Active: ${host.name}`;
+      showToast(`${host.name} से 1-on-1 कॉल शुरू`);
+    }
+
+    function hangupPrivateCall() {
+      stopVoiceMeter();
+      document.getElementById('activeCallCard').classList.add('hidden');
+      showToast('Call समाप्त');
+    }
+
+    async function rechargePack(packId) {
+      if (!me) return;
+      const res = await fetch('/api/wallet/recharge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, packId })
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Recharge failed');
+      me = data.user;
+      refreshHeader();
+      showToast(`+${data.addedCoins} Coins जुड़ गए!`);
+    }
+
+    async function saveHostUpi() {
+      if (!me) return;
+      const upiId = document.getElementById('upiField').value.trim();
+      const res = await fetch('/api/host/upi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, upiId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        me = data.user;
+        showToast('UPI ID सेव हो गई');
+      }
+    }
+
+    socket.on('room:state', (state) => {
+      room = state;
+      drawRoom();
+    });
+
+    socket.on('room:chat', (msg) => {
+      room.messages = [...(room.messages || []), msg];
+      drawRoom();
+    });
+
+    socket.on('room:reaction', (r) => {
+      if (r && r.emoji) showToast(`${r.fromName || 'User'} ने भेजा ${r.emoji}`);
+    });
+  </script>
+</body>
+</html>
