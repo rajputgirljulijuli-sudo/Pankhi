@@ -79,8 +79,8 @@ jobs:
                   applicationId "com.pankhi.app"
                   minSdk 24
                   targetSdk 34
-                  versionCode 4
-                  versionName "4.0"
+                  versionCode 5
+                  versionName "5.0"
               }
               buildTypes {
                   release {
@@ -98,7 +98,6 @@ jobs:
           dependencies {
               implementation 'androidx.core:core-ktx:1.12.0'
               implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
               implementation 'com.google.android.material:material:1.11.0'
           }
           EOF
@@ -149,6 +148,9 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
               <application
                   android:label="Pankhi"
@@ -211,7 +213,7 @@ jobs:
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:layout_marginTop="10dp"
-                      android:text="Dosti &amp; Voice Club लोड हो रहा है..."
+                      android:text="लोड हो रहा है..."
                       android:textSize="14sp"
                       android:textColor="#CBD5E1" />
 
@@ -233,15 +235,19 @@ jobs:
 
           import android.Manifest
           import android.annotation.SuppressLint
+          import android.app.Activity
           import android.content.Intent
           import android.content.pm.PackageManager
           import android.graphics.Bitmap
           import android.net.Uri
+          import android.os.Build
           import android.os.Bundle
+          import android.provider.MediaStore
           import android.provider.Settings
           import android.view.View
           import android.webkit.JavascriptInterface
           import android.webkit.PermissionRequest
+          import android.webkit.ValueCallback
           import android.webkit.WebChromeClient
           import android.webkit.WebResourceError
           import android.webkit.WebResourceRequest
@@ -252,6 +258,7 @@ jobs:
           import android.widget.LinearLayout
           import android.widget.TextView
           import androidx.activity.OnBackPressedCallback
+          import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
           import androidx.core.app.ActivityCompat
           import androidx.core.content.ContextCompat
@@ -263,22 +270,39 @@ jobs:
               private lateinit var splashSubtitle: TextView
               private lateinit var retryBtn: Button
 
+              private var filePathCallback: ValueCallback<Array<Uri>>? = null
               private val appUrl = "https://pankhi.onrender.com"
+
+              private val fileChooserLauncher = registerForActivityResult(
+                  ActivityResultContracts.StartActivityForResult()
+              ) { result ->
+                  val cb = filePathCallback
+                  filePathCallback = null
+                  if (cb == null) return@registerForActivityResult
+
+                  if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+                      val data = result.data!!
+                      val clipData = data.clipData
+                      val singleUri = data.data
+                      when {
+                          clipData != null && clipData.itemCount > 0 -> {
+                              cb.onReceiveValue(arrayOf(clipData.getItemAt(0).uri))
+                          }
+                          singleUri != null -> {
+                              cb.onReceiveValue(arrayOf(singleUri))
+                          }
+                          else -> cb.onReceiveValue(null)
+                      }
+                  } else {
+                      cb.onReceiveValue(null)
+                  }
+              }
 
               inner class PankhiNativeBridge {
                   @JavascriptInterface
                   fun getHardwareDeviceId(): String {
                       val androidId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
                       return if (!androidId.isNullOrBlank()) "android_hw_$androidId" else "android_hw_unknown"
-                  }
-
-                  @JavascriptInterface
-                  fun openWhatsApp(phone: String, message: String) {
-                      try {
-                          val clean = phone.replace(Regex("[^0-9]"), "")
-                          val uri = Uri.parse("https://wa.me/$clean?text=${Uri.encode(message)}")
-                          startActivity(Intent(Intent.ACTION_VIEW, uri))
-                      } catch (_: Exception) {}
                   }
               }
 
@@ -292,7 +316,7 @@ jobs:
                   splashSubtitle = findViewById(R.id.splashSubtitle)
                   retryBtn = findViewById(R.id.retryBtn)
 
-                  requestMicPermissionIfNeeded()
+                  requestAppPermissionsIfNeeded()
 
                   val settings = webView.settings
                   settings.javaScriptEnabled = true
@@ -300,8 +324,9 @@ jobs:
                   settings.databaseEnabled = true
                   settings.mediaPlaybackRequiresUserGesture = false
                   settings.allowFileAccess = true
+                  settings.allowContentAccess = true
                   settings.cacheMode = WebSettings.LOAD_DEFAULT
-                  settings.userAgentString = settings.userAgentString + " PankhiNativeApp/4.0"
+                  settings.userAgentString = settings.userAgentString + " PankhiNativeApp/5.0"
 
                   webView.addJavascriptInterface(PankhiNativeBridge(), "PankhiAndroid")
 
@@ -325,7 +350,7 @@ jobs:
 
                       override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                           retryBtn.visibility = View.GONE
-                          splashSubtitle.text = "Pankhi कनेक्ट हो रहा है..."
+                          splashSubtitle.text = "लोड हो रहा है..."
                       }
 
                       override fun onPageFinished(view: WebView?, url: String?) {
@@ -346,7 +371,7 @@ jobs:
                       ) {
                           if (request?.isForMainFrame == true) {
                               splashOverlay.visibility = View.VISIBLE
-                              splashSubtitle.text = "सर्वर से कनेक्ट नहीं हो पाया (इंटरनेट जांचें या 30 सेकंड रुकें)"
+                              splashSubtitle.text = "कनेक्ट नहीं हो पाया, दोबारा कोशिश करें"
                               retryBtn.visibility = View.VISIBLE
                           }
                       }
@@ -356,6 +381,41 @@ jobs:
                       override fun onPermissionRequest(request: PermissionRequest?) {
                           runOnUiThread {
                               request?.grant(request.resources)
+                          }
+                      }
+
+                      override fun onShowFileChooser(
+                          webView: WebView?,
+                          filePathCallback: ValueCallback<Array<Uri>>?,
+                          fileChooserParams: FileChooserParams?
+                      ): Boolean {
+                          this@MainActivity.filePathCallback?.onReceiveValue(null)
+                          this@MainActivity.filePathCallback = filePathCallback
+
+                          val capturePhoto = fileChooserParams?.isCaptureEnabled == true
+                          val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                              type = "image/*"
+                          }
+
+                          val chooserIntent = if (capturePhoto) {
+                              val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                              Intent.createChooser(pickIntent, "DP चुनें या खींचें").apply {
+                                  putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
+                              }
+                          } else {
+                              val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                              Intent.createChooser(pickIntent, "फ़ाइल या कैमरा चुनें").apply {
+                                  putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
+                              }
+                          }
+
+                          return try {
+                              fileChooserLauncher.launch(chooserIntent)
+                              true
+                          } catch (_: Exception) {
+                              this@MainActivity.filePathCallback = null
+                              false
                           }
                       }
                   }
@@ -379,11 +439,17 @@ jobs:
                   webView.loadUrl(appUrl)
               }
 
-              private fun requestMicPermissionIfNeeded() {
-                  val perms = arrayOf(
+              private fun requestAppPermissionsIfNeeded() {
+                  val perms = mutableListOf(
                       Manifest.permission.RECORD_AUDIO,
-                      Manifest.permission.MODIFY_AUDIO_SETTINGS
+                      Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                      Manifest.permission.CAMERA
                   )
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+                  } else {
+                      perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                  }
                   val missing = perms.filter {
                       ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
                   }
