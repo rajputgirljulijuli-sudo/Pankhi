@@ -18,9 +18,7 @@ app.use(express.static(__dirname));
 
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
-
-// Keep true for initial free launch; set to false later to activate ₹2/min deduction & ₹1/min earning
-const FREE_MODE_ENABLED = true;
+const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -30,6 +28,7 @@ if (!MONGO_URI) {
     .catch((err) => console.error('❌ MongoDB Error:', err.message));
 }
 
+// User Schema
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
   name: { type: String, required: true },
@@ -42,6 +41,41 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const User = mongoose.model('User', userSchema);
+
+// App Config Schema (Admin Payment Details + Free Mode Switch)
+const configSchema = new mongoose.Schema({
+  key: { type: String, default: 'main', unique: true },
+  freeMode: { type: Boolean, default: true },
+  adminUpiId: { type: String, default: '' },
+  adminPayeeName: { type: String, default: 'Pankhi' },
+  paymentNote: { type: String, default: 'Coins Recharge' },
+  pack100Rupees: { type: Number, default: 100 },
+  pack100Coins: { type: Number, default: 250 },
+  pack500Rupees: { type: Number, default: 500 },
+  pack500Coins: { type: Number, default: 750 }
+}, { timestamps: true });
+
+const AppConfig = mongoose.model('AppConfig', configSchema);
+
+async function getConfig() {
+  if (mongoose.connection.readyState !== 1) {
+    return {
+      freeMode: true,
+      adminUpiId: '',
+      adminPayeeName: 'Pankhi',
+      paymentNote: 'Coins Recharge',
+      pack100Rupees: 100,
+      pack100Coins: 250,
+      pack500Rupees: 500,
+      pack500Coins: 750
+    };
+  }
+  let cfg = await AppConfig.findOne({ key: 'main' });
+  if (!cfg) {
+    cfg = await AppConfig.create({ key: 'main' });
+  }
+  return cfg;
+}
 
 let roomState = {
   roomId: 'pankhi-main-room',
@@ -56,13 +90,89 @@ function rupeesToCoinsToDeduct(rupees = 2) {
   return Math.max(1, Math.round(rupees * 2.5));
 }
 
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  const cfg = await getConfig();
   res.json({
     ok: true,
     app: 'Pankhi',
-    freeMode: FREE_MODE_ENABLED,
+    freeMode: cfg.freeMode,
     dbConnected: mongoose.connection.readyState === 1
   });
+});
+
+app.get('/api/config', async (req, res) => {
+  const cfg = await getConfig();
+  res.json({
+    success: true,
+    freeMode: cfg.freeMode,
+    adminUpiId: cfg.adminUpiId,
+    adminPayeeName: cfg.adminPayeeName,
+    paymentNote: cfg.paymentNote,
+    packs: [
+      { id: 'pack_100', rupees: cfg.pack100Rupees, coins: cfg.pack100Coins },
+      { id: 'pack_500', rupees: cfg.pack500Rupees, coins: cfg.pack500Coins }
+    ]
+  });
+});
+
+// Admin Login & Dashboard Data
+app.post('/api/admin/dashboard', async (req, res) => {
+  try {
+    const { pin } = req.body;
+    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
+      return res.status(401).json({ error: 'गलत Admin PIN' });
+    }
+    const cfg = await getConfig();
+    const users = await User.find({}).sort({ createdAt: -1 }).limit(50);
+    res.json({
+      success: true,
+      config: cfg,
+      users
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin Save Payment Details & Free/Charge Mode
+app.post('/api/admin/settings', async (req, res) => {
+  try {
+    const {
+      pin,
+      freeMode,
+      adminUpiId,
+      adminPayeeName,
+      paymentNote,
+      pack100Rupees,
+      pack100Coins,
+      pack500Rupees,
+      pack500Coins
+    } = req.body;
+
+    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
+      return res.status(401).json({ error: 'गलत Admin PIN' });
+    }
+
+    const updated = await AppConfig.findOneAndUpdate(
+      { key: 'main' },
+      {
+        freeMode: Boolean(freeMode),
+        adminUpiId: String(adminUpiId || '').trim(),
+        adminPayeeName: String(adminPayeeName || 'Pankhi').trim(),
+        paymentNote: String(paymentNote || 'Coins Recharge').trim(),
+        pack100Rupees: Number(pack100Rupees) || 100,
+        pack100Coins: Number(pack100Coins) || 250,
+        pack500Rupees: Number(pack500Rupees) || 500,
+        pack500Coins: Number(pack500Coins) || 750
+      },
+      { new: true, upsert: true }
+    );
+
+    io.emit('config:updated', updated);
+    res.json({ success: true, config: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/auth/enter', async (req, res) => {
@@ -72,6 +182,7 @@ app.post('/api/auth/enter', async (req, res) => {
       return res.status(400).json({ error: 'नाम, नंबर और जेंडर सही से डालें' });
     }
 
+    const cfg = await getConfig();
     const cleanPhone = String(phone).trim();
     let user = await User.findOne({ phone: cleanPhone });
 
@@ -103,7 +214,7 @@ app.post('/api/auth/enter', async (req, res) => {
       io.emit('room:state', roomState);
     }
 
-    res.json({ success: true, user, freeMode: FREE_MODE_ENABLED });
+    res.json({ success: true, user, freeMode: cfg.freeMode });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -112,9 +223,10 @@ app.post('/api/auth/enter', async (req, res) => {
 app.post('/api/wallet/recharge', async (req, res) => {
   try {
     const { userId, packId, utrRef } = req.body;
+    const cfg = await getConfig();
     const packMap = {
-      pack_100: { rupees: 100, coins: 250 },
-      pack_500: { rupees: 500, coins: 750 }
+      pack_100: { rupees: cfg.pack100Rupees, coins: cfg.pack100Coins },
+      pack_500: { rupees: cfg.pack500Rupees, coins: cfg.pack500Coins }
     };
     const pack = packMap[packId];
     if (!pack) {
@@ -137,7 +249,7 @@ app.post('/api/wallet/recharge', async (req, res) => {
       success: true,
       addedCoins: pack.coins,
       rupees: pack.rupees,
-      utrRef: utrRef || 'UPI_READY_FOR_LATER',
+      utrRef: utrRef || 'ADMIN_UPI_FLOW',
       user
     });
   } catch (err) {
@@ -173,6 +285,7 @@ app.post('/api/host/upi', async (req, res) => {
 app.post('/api/billing/minute', async (req, res) => {
   try {
     const { maleUserId, femaleUserId, mode } = req.body;
+    const cfg = await getConfig();
     const male = await User.findById(maleUserId);
     const female = await User.findById(femaleUserId);
 
@@ -180,7 +293,7 @@ app.post('/api/billing/minute', async (req, res) => {
       return res.status(404).json({ error: 'Male or Female user not found' });
     }
 
-    if (FREE_MODE_ENABLED) {
+    if (cfg.freeMode) {
       return res.json({
         success: true,
         freeMode: true,
@@ -291,7 +404,6 @@ io.on('connection', (socket) => {
     io.emit('room:chat', msg);
   });
 
-  // WebRTC Audio Signaling (Room + 1-on-1 Call)
   socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
     socket.join(channel);
     socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId, name });
@@ -324,5 +436,5 @@ app.get('*', (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Pankhi server running on port ${PORT} | FREE_MODE=${FREE_MODE_ENABLED}`);
+  console.log(`🚀 Pankhi server running on port ${PORT}`);
 });
