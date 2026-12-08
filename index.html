@@ -646,6 +646,29 @@
       flex-wrap: wrap;
     }
 
+    .ring-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 3, 15, 0.85);
+      backdrop-filter: blur(10px);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .ring-card {
+      width: 100%;
+      max-width: 360px;
+      background: linear-gradient(160deg, #211044, #0d071c);
+      border: 1px solid rgba(255, 46, 136, 0.5);
+      border-radius: 24px;
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+
     .dock {
       position: fixed;
       left: 0;
@@ -693,7 +716,7 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
-      z-index: 50;
+      z-index: 70;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
       max-width: 92vw;
       text-align: center;
@@ -702,7 +725,21 @@
 </head>
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
-  <div id="remoteAudioContainer" style="display:none;"></div>
+  <div id="remoteMediaContainer" style="display:none;"></div>
+
+  <!-- Incoming Call Ringing Modal -->
+  <div id="incomingCallModal" class="ring-modal hidden">
+    <div class="ring-card">
+      <div style="font-size:11px; font-weight:900; color:var(--aqua); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
+      <div class="mini-avatar" style="width:68px; height:68px; font-size:26px; margin:0 auto 12px;" id="ringCallerAvatar">P</div>
+      <div style="font-size:18px; font-weight:900; margin-bottom:4px;" id="ringCallerName">Caller</div>
+      <div style="font-size:12px; color:var(--sub); margin-bottom:18px;">घंटी बज रही है... कॉल उठाएं या काटें</div>
+      <div style="display:flex; gap:12px; justify-content:center;">
+        <button type="button" class="pill-btn live-pulse" style="padding:11px 20px; font-size:13px;" onclick="acceptIncomingCall()">📞 Accept</button>
+        <button type="button" class="pill-btn muted-state" style="padding:11px 20px; font-size:13px;" onclick="declineIncomingCall()">✕ Decline</button>
+      </div>
+    </div>
+  </div>
 
   <div class="wrap">
     <div class="header">
@@ -790,7 +827,7 @@
       </div>
     </div>
 
-    <!-- Screen 1: Home Dashboard (Rooms stay hidden until user taps Voice Chat and selects a room) -->
+    <!-- Screen 1: Home Dashboard (Rooms stay hidden until user taps Voice Chat or RJ Room and selects a room) -->
     <div id="screenRoom" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -805,10 +842,10 @@
             <span style="font-size:10px; color:var(--emerald);">Available Rooms</span>
           </button>
 
-          <button type="button" class="hub-card coming-soon" id="hubRjBtn" onclick="selectHubMode('rj')">
+          <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
             <span style="font-size:20px;">🎧</span>
             <span style="font-size:12px; font-weight:900;">RJ Room</span>
-            <span class="soon-tag">Coming Soon</span>
+            <span style="font-size:10px; color:var(--aqua);">RJ & Requests</span>
           </button>
 
           <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
@@ -826,14 +863,14 @@
 
         <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(251,191,36,0.55); background:rgba(251,191,36,0.12); margin-bottom:12px;">
           <div id="comingSoonTitle" style="font-weight:900; color:var(--gold); font-size:14px;">Coming Soon</div>
-          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">यह फ़ीचर जल्द ही अपडेट में आएगा। अभी Voice Chat चालू है।</div>
+          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">यह फ़ीचर जल्द ही अपडेट में आएगा।</div>
         </div>
 
-        <!-- Available Voice Rooms (Opens only when user clicks Voice Chat) -->
+        <!-- Available Rooms List (Opens when user clicks Voice Chat or RJ Room) -->
         <div id="voiceRoomsSection" class="hidden">
           <div class="panel-title" style="font-size:14px; margin-bottom:8px;">
-            <span>Available Voice Rooms</span>
-            <span style="font-size:11px; color:var(--aqua);" id="activeRoomsCount">1 Room</span>
+            <span id="roomsListHeading">Available Voice Rooms</span>
+            <span style="font-size:11px; color:var(--aqua);" id="activeRoomsCount">0 Rooms</span>
           </div>
 
           <div class="live-rooms-list" id="liveRoomsList"></div>
@@ -845,7 +882,7 @@
         </div>
       </div>
 
-      <!-- Active Room Stage (Hidden by default until user picks a room) -->
+      <!-- Active Room Stage (Opens only after user taps a room) -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title">
           <span id="roomHeading">Voice Room</span>
@@ -857,7 +894,7 @@
 
         <div class="stage-box">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--gold); font-weight:800;">2 HOST SEATS</span>
+            <span style="font-size:11px; color:var(--gold); font-weight:800;" id="hostStageLabel">2 HOST SEATS</span>
             <span style="font-size:11px; color:var(--sub);" id="hostSeatCount">0/2 Host</span>
           </div>
 
@@ -866,6 +903,15 @@
           <div id="seatedMicControls" class="hidden" style="margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
             <button type="button" class="pill-btn" id="micBtn" onclick="toggleSelfMic()">🎤 Mic On</button>
           </div>
+        </div>
+
+        <!-- RJ Seat Request Box (Visible in RJ Rooms) -->
+        <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid rgba(34,211,238,0.35); background:rgba(34,211,238,0.06);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:12px; font-weight:900; color:var(--aqua);">🎧 RJ Seat Requests</span>
+            <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Seat Request भेजें</button>
+          </div>
+          <div id="rjRequestsListBox"></div>
         </div>
 
         <div class="panel-title" style="font-size:14px;">
@@ -894,7 +940,6 @@
 
         <div class="chat-stream" id="chatStream"></div>
 
-        <!-- Room chat input allowed ONLY when user is seated on Host Seat or 6 Seats -->
         <div id="roomSeatLockNotice" class="seat-lock-banner">
           🔒 पहले ऊपर Host Seat या नीचे 6 Seats में से किसी सीट पर बैठें, तभी रूम की आवाज़ सुनाई देगी और आप लिख पाएंगे।
         </div>
@@ -907,7 +952,6 @@
 
     <!-- Screen 2: Inbox-style Chats & Follow / Block -->
     <div id="screenPeople" class="hidden">
-      <!-- Chat Inbox List View -->
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
           <span style="font-size:18px; font-weight:900;">Chats <span style="color:var(--emerald);">•</span></span>
@@ -934,18 +978,20 @@
             <button type="button" class="pill-btn" onclick="closeDmChat()">←</button>
             <span id="dmPartnerTitle">Chat</span>
           </div>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="pill-btn" id="dmCallBtn" onclick="startDmCall()">📞 Call</button>
-            <button type="button" class="pill-btn muted-state" id="dmBlockQuickBtn" onclick="blockCurrentDmPartner()">Block</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="pill-btn live-pulse" id="dmVoiceCallBtn" onclick="initiatePrivateCall('voice')">📞 Voice Call</button>
+            <button type="button" class="pill-btn" id="dmVideoCallBtn" style="border-color:var(--aqua); color:var(--aqua);" onclick="initiatePrivateCall('video')">📹 Video Call</button>
+            <button type="button" class="pill-btn muted-state" onclick="blockCurrentDmPartner()">Block</button>
           </div>
         </div>
-        <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">
-          Photo: 100c • Voice Note: 10c (लड़कियों के लिए फ़्री • देखते/सुनते ही डिलीट)
+
+        <div id="dmCallBar" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span id="dmCallStatusText" style="font-size:12px; font-weight:800;">Call Ringing...</span>
+          <button type="button" class="pill-btn muted-state" onclick="hangupPrivateCall()">End</button>
         </div>
-        <div id="dmCallBar" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1); display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:12px; font-weight:800;">Audio Call Connected</span>
-          <button type="button" class="pill-btn" onclick="hangupPrivateCall()">End</button>
-        </div>
+
+        <video id="remoteVideoPlayer" autoplay playsinline class="hidden" style="width:100%; max-height:190px; border-radius:14px; background:#05030b; margin-bottom:10px; object-fit:cover;"></video>
+
         <div class="chat-stream" id="dmStream"></div>
         <div class="chat-form">
           <button type="button" class="pill-btn" onclick="triggerImagePicker('dmPhotoPicker')">📷</button>
@@ -1158,7 +1204,7 @@
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
-            <span>Users & Device Locks</span>
+            <span>Users, RJ Role & Device Locks</span>
             <div style="display:flex; gap:6px; align-items:center;">
               <button type="button" class="pill-btn" onclick="resetAllOffline()">All Offline</button>
               <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
@@ -1219,14 +1265,17 @@
     let selectedPackId = 'pack_50';
     let freeMode = false;
 
+    let currentHubTab = 'voice';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
     let activeRoomOpened = Boolean(incomingRoomParam);
     let room = {
       roomId: 'pankhi-main-room',
+      roomType: 'voice',
       title: 'Pankhi Main Voice Room',
       hostSeats: [null, null],
       seats: Array(6).fill(null),
+      seatRequests: [],
       messages: []
     };
 
@@ -1238,6 +1287,12 @@
     let blockedPeople = [];
     let activeDmPartner = null;
     let dmMessages = [];
+
+    let incomingCallData = null;
+    let activeCallSession = null; // { callKey, peerUserId, callType }
+    let ringToneTimer = null;
+    let ringTimeoutTimer = null;
+    let callBillingTimer = null;
 
     let dmRecorder = null;
     let dmAudioChunks = [];
@@ -1258,7 +1313,7 @@
       packs: FALLBACK_PACKS
     };
 
-    let localAudioStream = null;
+    let localMediaStream = null;
     let currentAudioChannel = null;
     const peerConnections = {};
     const rtcConfig = {
@@ -1309,6 +1364,7 @@
     }
 
     function selectHubMode(mode) {
+      currentHubTab = mode;
       document.getElementById('hubVoiceBtn').classList.toggle('active-mode', mode === 'voice');
       document.getElementById('hubRjBtn').classList.toggle('active-mode', mode === 'rj');
       document.getElementById('hubVideoBtn').classList.toggle('active-mode', mode === 'video');
@@ -1319,24 +1375,20 @@
       const soonDesc = document.getElementById('comingSoonDesc');
       const voiceSec = document.getElementById('voiceRoomsSection');
 
-      if (mode === 'rj') {
-        voiceSec.classList.add('hidden');
-        soonBox.classList.remove('hidden');
-        soonTitle.textContent = '🎧 RJ Room — Coming Soon';
-        soonDesc.textContent = 'RJ शो और लाइव होस्टिंग रूम जल्द ही शुरू होंगे। अभी Voice Chat चालू है।';
-      } else if (mode === 'video') {
+      if (mode === 'video') {
         voiceSec.classList.add('hidden');
         soonBox.classList.remove('hidden');
         soonTitle.textContent = '📹 Video Call — Coming Soon';
-        soonDesc.textContent = 'वीडियो कॉल फ़ीचर अभी तैयार हो रहा है। फिलहाल Voice Chat रूम में बात करें।';
+        soonDesc.textContent = 'वीडियो कॉल रूम जल्द ही आएंगे।';
       } else if (mode === 'gaming') {
         voiceSec.classList.add('hidden');
         soonBox.classList.remove('hidden');
         soonTitle.textContent = '🎮 Gaming — Coming Soon';
-        soonDesc.textContent = 'गेमिंग ज़ोन जल्द ही शुरू होगा। अभी Voice Chat रूम में दोस्तों से जुड़ें।';
+        soonDesc.textContent = 'गेमिंग ज़ोन जल्द ही आएगा।';
       } else {
         soonBox.classList.add('hidden');
         voiceSec.classList.remove('hidden');
+        document.getElementById('roomsListHeading').textContent = mode === 'rj' ? 'Available RJ Rooms' : 'Available Voice Rooms';
         renderLiveRoomsList();
       }
     }
@@ -1401,33 +1453,43 @@
 
     document.addEventListener('visibilitychange', () => {
       if (!me) return;
-      if (currentAudioChannel && localAudioStream) {
-        localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-        document.querySelectorAll('#remoteAudioContainer audio').forEach((el) => {
+      if (currentAudioChannel && localMediaStream) {
+        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        document.querySelectorAll('#remoteMediaContainer audio, #remoteMediaContainer video').forEach((el) => {
           el.play().catch(() => {});
         });
       }
     });
 
-    async function ensureLocalMic() {
-      if (localAudioStream) return localAudioStream;
+    async function ensureLocalMedia(withVideo = false) {
+      if (localMediaStream) {
+        const hasVideo = localMediaStream.getVideoTracks().length > 0;
+        if (!withVideo || hasVideo) {
+          localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+          return localMediaStream;
+        }
+        localMediaStream.getTracks().forEach((tr) => tr.stop());
+        localMediaStream = null;
+      }
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('इस डिवाइस में Mic सपोर्ट नहीं है');
+        showToast('इस डिवाइस में Media सपोर्ट नहीं है');
         return null;
       }
+
       try {
-        localAudioStream = await navigator.mediaDevices.getUserMedia({
+        localMediaStream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true
           },
-          video: false
+          video: withVideo ? { facingMode: 'user' } : false
         });
-        localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-        return localAudioStream;
-      } catch (err) {
-        showToast('Mic permission Allow करें');
+        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        return localMediaStream;
+      } catch (_) {
+        showToast(withVideo ? 'Camera और Mic permission Allow करें' : 'Mic permission Allow करें');
         return null;
       }
     }
@@ -1437,17 +1499,17 @@
         try { peerConnections[peerSocketId].close(); } catch (_) {}
         delete peerConnections[peerSocketId];
       }
-      const el = document.getElementById('audio_' + peerSocketId);
+      const el = document.getElementById('media_' + peerSocketId);
       if (el) el.remove();
     }
 
-    function createPeerConnection(peerSocketId) {
+    function createPeerConnection(peerSocketId, isVideoCall = false) {
       closeSinglePeer(peerSocketId);
       const pc = new RTCPeerConnection(rtcConfig);
       peerConnections[peerSocketId] = pc;
 
-      if (localAudioStream) {
-        localAudioStream.getTracks().forEach((track) => pc.addTrack(track, localAudioStream));
+      if (localMediaStream) {
+        localMediaStream.getTracks().forEach((track) => pc.addTrack(track, localMediaStream));
       }
 
       pc.onicecandidate = (event) => {
@@ -1460,26 +1522,35 @@
         if (currentAudioChannel && currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
           return;
         }
-        let audioEl = document.getElementById('audio_' + peerSocketId);
-        if (!audioEl) {
-          audioEl = document.createElement('audio');
-          audioEl.id = 'audio_' + peerSocketId;
-          audioEl.autoplay = true;
-          audioEl.playsInline = true;
-          document.getElementById('remoteAudioContainer').appendChild(audioEl);
+        if (isVideoCall && event.track.kind === 'video') {
+          const vid = document.getElementById('remoteVideoPlayer');
+          if (vid) {
+            vid.classList.remove('hidden');
+            vid.srcObject = event.streams[0];
+            vid.play().catch(() => {});
+          }
+          return;
         }
-        audioEl.srcObject = event.streams[0];
-        audioEl.play().catch(() => {});
+        let mediaEl = document.getElementById('media_' + peerSocketId);
+        if (!mediaEl) {
+          mediaEl = document.createElement('audio');
+          mediaEl.id = 'media_' + peerSocketId;
+          mediaEl.autoplay = true;
+          mediaEl.playsInline = true;
+          document.getElementById('remoteMediaContainer').appendChild(mediaEl);
+        }
+        mediaEl.srcObject = event.streams[0];
+        mediaEl.play().catch(() => {});
       };
 
       return pc;
     }
 
-    async function joinAudioChannel(channel) {
+    async function joinAudioChannel(channel, isVideoCall = false) {
       if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
         return false;
       }
-      const stream = await ensureLocalMic();
+      const stream = await ensureLocalMedia(isVideoCall);
       if (!stream) return false;
 
       if (currentAudioChannel && currentAudioChannel !== channel) {
@@ -1493,7 +1564,7 @@
         userId: me?._id,
         name: me?.name || 'User'
       });
-      setAudioBadge(micEnabled ? 'Mic Live' : 'Mic Muted', true);
+      setAudioBadge(isVideoCall ? 'Video Call Active' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
       return true;
     }
 
@@ -1503,7 +1574,191 @@
         currentAudioChannel = null;
       }
       Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
+      const vid = document.getElementById('remoteVideoPlayer');
+      if (vid) {
+        vid.srcObject = null;
+        vid.classList.add('hidden');
+      }
       setAudioBadge('Audio Locked (Seat Needed)', false);
+    }
+
+    function playRingTonePulse() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          ctx.close().catch(() => {});
+        }, 420);
+      } catch (_) {}
+    }
+
+    function stopRingingTimers() {
+      if (ringToneTimer) clearInterval(ringToneTimer);
+      if (ringTimeoutTimer) clearTimeout(ringTimeoutTimer);
+      ringToneTimer = null;
+      ringTimeoutTimer = null;
+    }
+
+    function showIncomingRingModal(data) {
+      incomingCallData = data;
+      document.getElementById('ringCallKindText').textContent =
+        data.callType === 'video' ? '📹 INCOMING VIDEO CALL' : '📞 INCOMING VOICE CALL';
+      document.getElementById('ringCallerAvatar').innerHTML = renderAvatarHtml(data.callerAvatar, data.callerName);
+      document.getElementById('ringCallerName').textContent = data.callerName || 'User';
+      document.getElementById('incomingCallModal').classList.remove('hidden');
+
+      stopRingingTimers();
+      playRingTonePulse();
+      ringToneTimer = setInterval(playRingTonePulse, 1700);
+      ringTimeoutTimer = setTimeout(() => {
+        if (incomingCallData) {
+          declineIncomingCall();
+        }
+      }, 30000);
+    }
+
+    function hideIncomingRingModal() {
+      stopRingingTimers();
+      incomingCallData = null;
+      document.getElementById('incomingCallModal').classList.add('hidden');
+    }
+
+    async function acceptIncomingCall() {
+      if (!incomingCallData || !me) return;
+      const callObj = { ...incomingCallData };
+      hideIncomingRingModal();
+
+      activeCallSession = {
+        callKey: callObj.callKey,
+        peerUserId: callObj.callerId,
+        callType: callObj.callType
+      };
+
+      openScreen('people');
+      document.getElementById('chatInboxView').classList.add('hidden');
+      document.getElementById('personalChatPanel').classList.remove('hidden');
+      document.getElementById('dmPartnerTitle').textContent = callObj.callerName || 'Call';
+      const bar = document.getElementById('dmCallBar');
+      bar.classList.remove('hidden');
+      document.getElementById('dmCallStatusText').textContent =
+        `${callObj.callType === 'video' ? 'Video' : 'Voice'} Call Connected (${callObj.callerName})`;
+
+      await joinAudioChannel(callObj.callKey, callObj.callType === 'video');
+      socket.emit('call:accept', {
+        callKey: callObj.callKey,
+        callerId: callObj.callerId,
+        calleeId: me._id,
+        callType: callObj.callType
+      });
+    }
+
+    function declineIncomingCall() {
+      if (!incomingCallData || !me) return;
+      const callObj = { ...incomingCallData };
+      hideIncomingRingModal();
+      socket.emit('call:decline', {
+        callKey: callObj.callKey,
+        callerId: callObj.callerId,
+        calleeId: me._id
+      });
+      showToast('कॉल काट दी गई');
+    }
+
+    async function billCallMinuteTick(callerId, calleeId, callType) {
+      try {
+        const res = await fetch('/api/call/minute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ callerId, calleeId, callType })
+        });
+        const data = await res.json();
+        if (!data.success && data.reason === 'LOW_COINS') {
+          showToast('कॉल के लिए Coins ख़त्म हो गए। कॉल बंद की जा रही है।');
+          hangupPrivateCall();
+          openScreen('wallet');
+          return false;
+        }
+        if (data.success && !data.freeMode && me) {
+          if (me.gender === 'male' && typeof data.coins === 'number') {
+            me.coins = data.coins;
+            refreshHeader();
+          } else if (me.gender === 'female' && typeof data.earnedCoins === 'number') {
+            me.earnedCoins = data.earnedCoins;
+            refreshHeader();
+          }
+        }
+        return true;
+      } catch (_) {
+        return true;
+      }
+    }
+
+    async function initiatePrivateCall(callType) {
+      if (!me || !activeDmPartner) return;
+      const type = callType === 'video' ? 'video' : 'voice';
+      const neededCoins = type === 'video' ? 50 : 4;
+
+      if (!freeMode && me.gender === 'male' && (me.coins || 0) < neededCoins) {
+        showToast(`${type === 'video' ? 'Video' : 'Voice'} कॉल के लिए पर्याप्त Coins नहीं हैं`);
+        return openScreen('wallet');
+      }
+
+      const callKey = getPairChannel(me._id, activeDmPartner._id);
+      activeCallSession = {
+        callKey,
+        peerUserId: String(activeDmPartner._id),
+        callType: type
+      };
+
+      const bar = document.getElementById('dmCallBar');
+      bar.classList.remove('hidden');
+      document.getElementById('dmCallStatusText').textContent =
+        `${activeDmPartner.name} को ${type === 'video' ? 'Video' : 'Voice'} कॉल की घंटी जा रही है...`;
+
+      socket.emit('call:invite', {
+        callerId: me._id,
+        calleeId: activeDmPartner._id,
+        callType: type
+      });
+
+      const okFirst = await billCallMinuteTick(me._id, activeDmPartner._id, type);
+      if (!okFirst) return;
+
+      if (callBillingTimer) clearInterval(callBillingTimer);
+      callBillingTimer = setInterval(() => {
+        if (!activeCallSession) return;
+        billCallMinuteTick(me._id, activeCallPartner._id, type);
+      }, 60000);
+
+      showToast(`${activeDmPartner.name} को कॉल रिंग जा रही है`);
+    }
+
+    function hangupPrivateCall() {
+      if (callBillingTimer) {
+        clearInterval(callBillingTimer);
+        callBillingTimer = null;
+      }
+      if (activeCallSession) {
+        socket.emit('call:end', {
+          callKey: activeCallSession.callKey,
+          peerUserId: activeCallSession.peerUserId
+        });
+        activeCallSession = null;
+      }
+      stopAllBillingTimers();
+      leaveAudioChannel();
+      document.getElementById('dmCallBar').classList.add('hidden');
+      showToast('Call समाप्त');
     }
 
     async function runAutoFemaleVoiceTest() {
@@ -1700,6 +1955,7 @@
             me.earnedCoins = data.earnedCoins;
             me.referralBonusRupees = data.referralBonusRupees;
             me.referredCount = data.referredCount;
+            me.isRj = Boolean(data.isRj);
             refreshHeader();
           }
         } catch (_) {}
@@ -1750,7 +2006,7 @@
         document.getElementById('referralRuleText').textContent = 'आपके रेफ़र से कोई जुड़ने पर आपको ₹50 फ़्री मिलते हैं।';
         if (me.upiId) document.getElementById('upiField').value = me.upiId;
       }
-      document.getElementById('userSubline').textContent = `${me.name} • Online`;
+      document.getElementById('userSubline').textContent = `${me.name}${me.isRj ? ' • RJ' : ''} • Online`;
     }
 
     function showDeviceLockAlert(msgText, waNum) {
@@ -1779,7 +2035,6 @@
       refreshHeader();
       renderPacksUI();
 
-      // Keep rooms collapsed by default unless user arrived via a direct ?room=... link
       if (incomingRoomParam) {
         activeRoomOpened = true;
         currentRoomId = incomingRoomParam;
@@ -1877,6 +2132,7 @@
     }
 
     async function logoutUser() {
+      hangupPrivateCall();
       stopAllBillingTimers();
       leaveAudioChannel();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
@@ -1934,7 +2190,7 @@
         document.getElementById('profilePageDp').innerHTML = renderAvatarHtml(u.avatar, u.name);
         document.getElementById('profilePageName').textContent = u.name;
         document.getElementById('profilePagePhone').textContent = u.phone;
-        document.getElementById('profileRoleBadge').textContent = u.gender === 'female' ? 'Female Host' : 'Male User';
+        document.getElementById('profileRoleBadge').textContent = u.isRj ? 'RJ Host' : (u.gender === 'female' ? 'Female Host' : 'Male User');
 
         const fwers = data.followersList || [];
         const fwing = data.followingList || [];
@@ -2036,18 +2292,25 @@
       const countEl = document.getElementById('activeRoomsCount');
       if (!box) return;
 
-      const list = roomsList.length ? roomsList : [
-        { roomId: 'pankhi-main-room', title: 'Pankhi Main Voice Room', ownerName: 'Pankhi', hostsCount: 0, seatsCount: 0 }
-      ];
-      if (countEl) countEl.textContent = `${list.length} Room${list.length > 1 ? 's' : ''}`;
+      const filtered = (roomsList || []).filter((r) => {
+        if (currentHubTab === 'rj') return r.roomType === 'rj';
+        return r.roomType !== 'rj';
+      });
 
-      box.innerHTML = list.map((r) => {
+      if (countEl) countEl.textContent = `${filtered.length} Room${filtered.length === 1 ? '' : 's'}`;
+
+      if (!filtered.length) {
+        box.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी कोई रूम उपलब्ध नहीं है।</div>';
+        return;
+      }
+
+      box.innerHTML = filtered.map((r) => {
         const isCur = activeRoomOpened && r.roomId === currentRoomId;
         const ownerBadge = r.ownerName ? `${r.ownerName} का रूम` : r.title;
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
-              <div style="font-weight:900; font-size:13px;">🎙️ ${r.title || ownerBadge}</div>
+              <div style="font-weight:900; font-size:13px;">${r.roomType === 'rj' ? '🎧' : '🎙️'} ${r.title || ownerBadge}</div>
               <div style="font-size:11px; color:var(--sub); margin-top:2px;">
                 रूम: <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
               </div>
@@ -2059,7 +2322,6 @@
     }
 
     function selectRoom(roomId) {
-      selectHubMode('voice');
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
         leaveAudioChannel();
@@ -2088,17 +2350,41 @@
 
     function createOwnRoom() {
       if (!me) return showToast('पहले लॉगिन करें');
+      const isRjMode = currentHubTab === 'rj';
+      if (isRjMode && !me.isRj) {
+        return showToast('RJ Room केवल Approved RJ ही बना सकते हैं');
+      }
       const inp = document.getElementById('newRoomTitleInp');
       const customName = inp.value.trim();
-      const finalTitle = customName || `${me.name} का रूम`;
+      const finalTitle = customName || (isRjMode ? `${me.name} RJ Show` : `${me.name} का रूम`);
       stopAllBillingTimers();
       leaveAudioChannel();
-      selectHubMode('voice');
       activeRoomOpened = true;
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
-      socket.emit('room:create', { userId: me._id, name: me.name, title: finalTitle });
+      socket.emit('room:create', {
+        userId: me._id,
+        name: me.name,
+        title: finalTitle,
+        roomType: isRjMode ? 'rj' : 'voice'
+      });
       inp.value = '';
       showToast(`"${finalTitle}" बन गया!`);
+    }
+
+    function requestSeatInRjRoom() {
+      if (!me || !currentRoomId) return;
+      socket.emit('rj:request_seat', { roomId: currentRoomId, userId: me._id });
+      showToast('RJ को Seat Request भेज दी गई है');
+    }
+
+    function rjAssignSeat(targetUserId) {
+      if (!me || !currentRoomId || !me.isRj) return;
+      socket.emit('rj:assign_seat', {
+        roomId: currentRoomId,
+        rjUserId: me._id,
+        targetUserId
+      });
+      showToast('सीट पर बैठा दिया गया है');
     }
 
     function updateMicButtonUI() {
@@ -2112,9 +2398,9 @@
       if (!me || !amISeatedInCurrentRoom()) return showToast('पहले सीट पर बैठें');
       micEnabled = !micEnabled;
       updateMicButtonUI();
-      if (!localAudioStream) await ensureLocalMic();
-      if (localAudioStream) {
-        localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      if (!localMediaStream) await ensureLocalMedia(false);
+      if (localMediaStream) {
+        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
       }
       socket.emit('room:toggle_mic', {
         roomId: currentRoomId,
@@ -2178,9 +2464,15 @@
 
     function seatSelfOnHostOptimistic(hIdx) {
       if (!me) return showToast('पहले लॉगिन करें');
-      if (me.gender !== 'female') {
+      const isRjRoom = room.roomType === 'rj';
+      if (isRjRoom) {
+        if (!me.isRj) {
+          return showToast('RJ Room में होस्ट केवल RJ ही बन सकता है');
+        }
+      } else if (me.gender !== 'female') {
         return showToast('Host Seat केवल लड़कियों के लिए है');
       }
+
       const uidStr = String(me._id);
       room.hostSeats = (room.hostSeats || [null, null]).map((h) => (h && String(h.userId) === uidStr ? null : h));
       room.seats = (room.seats || Array(6).fill(null)).map((s) => (s && String(s.userId) === uidStr ? null : s));
@@ -2203,12 +2495,18 @@
         name: me.name,
         language: me.language
       });
-      joinAudioChannel('audio_' + currentRoomId);
-      startFemaleHostBilling();
+      joinAudioChannel('audio_' + currentRoomId, false);
+      if (me.gender === 'female') {
+        startFemaleHostBilling();
+      }
     }
 
     function seatSelfOnMemberOptimistic(i) {
       if (!me) return showToast('पहले लॉगिन करें');
+      if (room.roomType === 'rj') {
+        requestSeatInRjRoom();
+        return;
+      }
       if (!freeMode && me.gender === 'male' && (me.coins || 0) < 4) {
         showToast('सीट पर बैठने के लिए पर्याप्त Coins नहीं हैं। कृपया रिचार्ज करें।');
         return openScreen('wallet');
@@ -2233,7 +2531,7 @@
         seatIndex: i,
         user: { userId: me._id, name: me.name, avatar: me.avatar || '', gender: me.gender }
       });
-      joinAudioChannel('audio_' + currentRoomId);
+      joinAudioChannel('audio_' + currentRoomId, false);
       if (me.gender === 'male') {
         startMaleSeatBilling();
       }
@@ -2241,15 +2539,32 @@
 
     function drawRoom() {
       if (!activeRoomOpened) return;
-      document.getElementById('roomHeading').textContent = room.title || 'Voice Room';
+      const isRjRoom = room.roomType === 'rj';
+      document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? 'RJ Room' : 'Voice Room');
+      document.getElementById('hostStageLabel').textContent = isRjRoom ? 'RJ HOST SEATS (ONLY RJ)' : '2 HOST SEATS';
 
       const isSeatedMe = amISeatedInCurrentRoom();
       const isHostMe = amIHostInCurrentRoom();
 
-      // Strict seat gating: no room audio & no room chat until user takes a seat
       document.getElementById('seatedMicControls').classList.toggle('hidden', !isSeatedMe);
       document.getElementById('roomSeatLockNotice').classList.toggle('hidden', isSeatedMe);
       document.getElementById('roomChatFormBox').classList.toggle('hidden', !isSeatedMe);
+
+      const rjBox = document.getElementById('rjSeatRequestsPanel');
+      rjBox.classList.toggle('hidden', !isRjRoom);
+      if (isRjRoom) {
+        const reqs = room.seatRequests || [];
+        document.getElementById('rjRequestsListBox').innerHTML = !reqs.length
+          ? '<div style="font-size:11px; color:var(--sub);">अभी कोई Seat Request नहीं है।</div>'
+          : reqs.map((rq) => `
+            <div class="user-row">
+              <span><strong>${rq.name}</strong> (${rq.gender})</span>
+              ${isHostMe && me?.isRj
+                ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">सीट पर बैठाएं</button>`
+                : `<span style="font-size:11px; color:var(--gold);">Requested</span>`}
+            </div>
+          `).join('');
+      }
 
       if (!isSeatedMe && currentAudioChannel && currentAudioChannel.startsWith('audio_')) {
         leaveAudioChannel();
@@ -2280,10 +2595,13 @@
             }
           };
         } else {
+          const hint = isRjRoom
+            ? (me?.isRj ? 'RJ Host बनने के लिए टैप करें' : 'केवल RJ Host सीट')
+            : (me?.gender === 'female' ? 'Host बनने के लिए टैप करें' : 'लड़की Host Seat');
           card.innerHTML = `
-            <div style="font-size:20px;">👑</div>
+            <div style="font-size:20px;">${isRjRoom ? '🎧' : '👑'}</div>
             <div class="seat-title">Host Seat #${hIdx + 1}</div>
-            <div class="seat-sub">${me?.gender === 'female' ? 'Host बनने के लिए टैप करें' : 'लड़की Host Seat'}</div>
+            <div class="seat-sub">${hint}</div>
           `;
           card.onclick = () => seatSelfOnHostOptimistic(hIdx);
         }
@@ -2354,7 +2672,7 @@
           cell.innerHTML = `
             <div style="font-size:18px;">➕</div>
             <div class="seat-title">Seat #${i + 1}</div>
-            <div class="seat-sub">सीट लें</div>
+            <div class="seat-sub">${isRjRoom ? 'Request भेजें' : 'सीट लें'}</div>
           `;
           cell.onclick = () => seatSelfOnMemberOptimistic(i);
         }
@@ -2428,7 +2746,6 @@
       const bBox = document.getElementById('blockedListBox');
       document.getElementById('blockedCountBadge').textContent = `${blockedPeople.length}`;
 
-      // Merge followed and online people without duplicates
       const map = new Map();
       followedPeople.forEach((p) => map.set(String(p._id), { ...p, isFollowed: true }));
       onlinePeople.forEach((p) => {
@@ -2573,15 +2890,14 @@
         const isMine = String(m.senderId) === String(me?._id);
         let bodyHtml = `<div><strong>${isMine ? 'आप' : m.senderName}:</strong> ${m.text || ''}</div>`;
 
-        if (m.msgType === 'image' || m.msgType === 'audio') {
-          if (m.mediaDeleted) {
-            bodyHtml += `<div style="font-size:11px; color:var(--sub); margin-top:4px;">🗑️ फ़ाइल देखी/सुनी जा चुकी है और स्टोरेज से डिलीट हो गई है</div>`;
-          } else if (m.needsUnlock && !isMine) {
-            const costText = m.msgType === 'image' ? '100 Coins देकर देखें' : '10 Coins देकर सुनें';
-            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn live-pulse" onclick="unlockAndConsumeMedia('${m._id}')">🔓 ${costText}</button></div>`;
-          } else {
-            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn" onclick="unlockAndConsumeMedia('${m._id}')">▶ खोलें/चलाएं (खुलते ही डिलीट होगा)</button></div>`;
+        if (m.msgType === 'image') {
+          if (m.needsUnlock && !isMine) {
+            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn live-pulse" onclick="unlockPhoto('${m._id}')">🔓 100 Coins देकर Photo देखें</button></div>`;
+          } else if (m.mediaData) {
+            bodyHtml += `<div style="margin-top:6px;"><img src="${m.mediaData}" style="max-width:190px; border-radius:10px; display:block;" /></div>`;
           }
+        } else if (m.msgType === 'audio' && m.mediaData) {
+          bodyHtml += `<div style="margin-top:6px;"><audio controls src="${m.mediaData}" style="max-width:210px; height:32px;"></audio></div>`;
         }
 
         return `
@@ -2594,17 +2910,17 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    async function unlockAndConsumeMedia(messageId) {
+    async function unlockPhoto(messageId) {
       if (!me) return;
       try {
-        const res = await fetch('/api/dm/media-action', {
+        const res = await fetch('/api/dm/unlock-photo', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messageId, userId: me._id, action: 'unlock' })
+          body: JSON.stringify({ messageId, userId: me._id })
         });
         const data = await res.json();
         if (!data.success) {
-          showToast(data.error || 'फ़ाइल नहीं खुल सकी');
+          showToast(data.error || 'Photo नहीं खुल सकी');
           if (data.lowCoins) openScreen('wallet');
           return;
         }
@@ -2612,22 +2928,11 @@
           me.coins = data.coins;
           refreshHeader();
         }
-        if (data.msgType === 'image' && data.mediaData) {
-          const win = window.open();
-          if (win) {
-            win.document.write(`<img src="${data.mediaData}" style="max-width:100%;height:auto;" />`);
-          }
-        } else if (data.msgType === 'audio' && data.mediaData) {
-          const aud = new Audio(data.mediaData);
-          aud.play().catch(() => {});
-        }
-        if (activeDmPartner) {
-          await openDmWith(activeDmPartner);
-        }
-        showToast('फ़ाइल देखी/सुनी गई और स्टोरेज से डिलीट कर दी गई');
-      } catch (_) {
-        showToast('मीडिया खोलने में एरर आया');
-      }
+        dmMessages = dmMessages.map((m) =>
+          String(m._id) === String(messageId) ? { ...m, mediaData: data.mediaData, needsUnlock: false } : m
+        );
+        drawDmMessages();
+      } catch (_) {}
     }
 
     async function sendDmPhoto(event) {
@@ -2644,7 +2949,7 @@
           canvas.width = Math.round(img.width * ratio);
           canvas.height = Math.round(img.height * ratio);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
 
           try {
             const res = await fetch('/api/dm/send', {
@@ -2799,33 +3104,6 @@
 
     function getPairChannel(id1, id2) {
       return 'call_' + [String(id1), String(id2)].sort().join('_');
-    }
-
-    async function startDmCall() {
-      if (!me || !activeDmPartner) return;
-      if (!freeMode && me.gender === 'male' && (me.coins || 0) < 4) {
-        showToast('कॉल के लिए पर्याप्त Coins नहीं हैं');
-        return openScreen('wallet');
-      }
-      const bar = document.getElementById('dmCallBar');
-      bar.classList.remove('hidden');
-      bar.querySelector('span').textContent = `${activeDmPartner.name} से कॉल जोड़ रहे हैं...`;
-
-      const joined = await joinAudioChannel(getPairChannel(me._id, activeDmPartner._id));
-      if (!joined) {
-        bar.classList.add('hidden');
-        return;
-      }
-      if (me.gender === 'male') startMaleSeatBilling();
-      bar.querySelector('span').textContent = `Audio Call Active (${activeDmPartner.name})`;
-      showToast(`${activeDmPartner.name} से कॉल कनेक्ट हो रही है`);
-    }
-
-    function hangupPrivateCall() {
-      stopAllBillingTimers();
-      leaveAudioChannel();
-      document.getElementById('dmCallBar').classList.add('hidden');
-      showToast('Call समाप्त');
     }
 
     async function submitUtrRecharge() {
@@ -3002,12 +3280,13 @@
         document.getElementById('adminUsersList').innerHTML = users.map((u) => `
           <div class="user-row">
             <div>
-              <strong>${u.name}</strong> (${u.gender}) • ${u.phone}
+              <strong>${u.name}</strong> (${u.gender}${u.isRj ? ' • RJ' : ''}) • ${u.phone}
               <div style="color:var(--sub); font-size:11px;">
                 ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
               </div>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" class="pill-btn ${u.isRj ? 'live-pulse' : ''}" onclick="deviceAction('${u._id}', 'toggle_rj')">${u.isRj ? 'RJ: ON' : 'Make RJ'}</button>
               <button type="button" class="pill-btn" onclick="deviceAction('${u._id}', 'approve')">Approve</button>
               <button type="button" class="pill-btn" onclick="deviceAction('${u._id}', 'reset')">Reset Dev</button>
               <button type="button" class="pill-btn muted-state" onclick="deviceAction('${u._id}', 'ban')">${u.isBanned ? 'Unban' : 'Ban'}</button>
@@ -3113,6 +3392,56 @@
       showToast('सभी सेटिंग्स सेव हो गईं!');
     }
 
+    socket.on('call:incoming', (data) => {
+      if (!me || String(data.calleeId) !== String(me._id)) return;
+      showIncomingRingModal(data);
+    });
+
+    socket.on('call:accepted', async (data) => {
+      if (!me) return;
+      const isCaller = String(data.callerId) === String(me._id);
+      const isCallee = String(data.calleeId) === String(me._id);
+      if (!isCaller && !isCallee) return;
+
+      const peerId = isCaller ? data.calleeId : data.callerId;
+      activeCallSession = {
+        callKey: data.callKey,
+        peerUserId: String(peerId),
+        callType: data.callType
+      };
+
+      const bar = document.getElementById('dmCallBar');
+      bar.classList.remove('hidden');
+      document.getElementById('dmCallStatusText').textContent =
+        `${data.callType === 'video' ? 'Video' : 'Voice'} Call Connected`;
+
+      await joinAudioChannel(data.callKey, data.callType === 'video');
+      showToast('कॉल जुड़ गई!');
+    });
+
+    socket.on('call:declined', () => {
+      stopRingingTimers();
+      if (callBillingTimer) {
+        clearInterval(callBillingTimer);
+        callBillingTimer = null;
+      }
+      activeCallSession = null;
+      document.getElementById('dmCallBar').classList.add('hidden');
+      showToast('सामने वाले ने कॉल काट दी');
+    });
+
+    socket.on('call:ended', () => {
+      hideIncomingRingModal();
+      if (callBillingTimer) {
+        clearInterval(callBillingTimer);
+        callBillingTimer = null;
+      }
+      activeCallSession = null;
+      leaveAudioChannel();
+      document.getElementById('dmCallBar').classList.add('hidden');
+      showToast('कॉल समाप्त हो गई');
+    });
+
     socket.on('connect', () => {
       if (me?._id) {
         socket.emit('user:online', { userId: me._id });
@@ -3128,7 +3457,8 @@
     socket.on('webrtc:peer_joined', async ({ socketId }) => {
       if (!currentAudioChannel) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      const pc = createPeerConnection(socketId);
+      const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
+      const pc = createPeerConnection(socketId, isVid);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       socket.emit('webrtc:offer', { to: socketId, offer, fromName: me?.name || 'User' });
@@ -3137,8 +3467,9 @@
     socket.on('webrtc:offer', async ({ from, offer }) => {
       if (!currentAudioChannel) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      if (!localAudioStream) await ensureLocalMic();
-      const pc = createPeerConnection(from);
+      const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
+      if (!localMediaStream) await ensureLocalMedia(isVid);
+      const pc = createPeerConnection(from, isVid);
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
@@ -3176,7 +3507,7 @@
       renderLiveRoomsList();
       drawRoom();
       if (amISeatedInCurrentRoom()) {
-        joinAudioChannel('audio_' + currentRoomId);
+        joinAudioChannel('audio_' + currentRoomId, false);
         if (me?.gender === 'female') startFemaleHostBilling();
         else if (!freeMode) startMaleSeatBilling();
       }
@@ -3190,12 +3521,16 @@
       }
     });
 
+    socket.on('room:error', ({ error }) => {
+      showToast(error || 'अनुमति नहीं है');
+    });
+
     socket.on('room:mic_forced', ({ roomId, targetUserId, micOn, byHost }) => {
       if (roomId !== currentRoomId || !me) return;
       if (String(targetUserId) === String(me._id)) {
         micEnabled = Boolean(micOn);
-        if (localAudioStream) {
-          localAudioStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        if (localMediaStream) {
+          localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
         }
         updateMicButtonUI();
         if (byHost) {
@@ -3262,10 +3597,6 @@
           drawDmMessages();
         }
       }
-    });
-
-    socket.on('dm:media_pruned', () => {
-      if (me && activeDmPartner) openDmWith(activeDmPartner);
     });
 
     socket.on('config:updated', (cfg) => {
