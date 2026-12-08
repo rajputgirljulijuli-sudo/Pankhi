@@ -14,7 +14,7 @@ const io = new Server(server, {
 });
 
 app.use(cors());
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '8mb' }));
 app.use(express.static(__dirname));
 
 const PORT = process.env.PORT || 3000;
@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema({
   femaleApproved: { type: Boolean, default: false },
   voiceVerified: { type: Boolean, default: false },
   voiceScore: { type: Number, default: 0 },
+  voiceAudio: { type: String, default: '' }, // Recorded female voice sample for Admin review
   coins: { type: Number, default: 50 },
   earnedCoins: { type: Number, default: 0 },
   maleMsgCounter: { type: Number, default: 0 },
@@ -121,6 +122,7 @@ const GIFT_CATALOG = {
 function safeUserPayload(u) {
   const obj = u.toObject ? u.toObject() : { ...u };
   delete obj.passwordHash;
+  delete obj.voiceAudio;
   return obj;
 }
 
@@ -290,10 +292,10 @@ app.get('/api/config', async (req, res) => {
   });
 });
 
-// Signup / Login with Password, Strict 1-Device-1-ID, Gender Lock, Female Admin Approval & Voice Check
+// Signup / Login with Password, Voice Audio Sample, 1-Device-1-ID & Female Approval
 app.post('/api/auth/enter', async (req, res) => {
   try {
-    const { phone, name, password, gender, avatar, language, deviceId, voiceVerified, voiceScore } = req.body;
+    const { phone, name, password, gender, avatar, language, deviceId, voiceVerified, voiceScore, voiceAudio } = req.body;
     const cleanPhone = String(phone || '').trim();
     const cleanPass = String(password || '').trim();
 
@@ -364,10 +366,11 @@ app.post('/api/auth/enter', async (req, res) => {
           user.voiceVerified = true;
           user.voiceScore = Number(voiceScore) || user.voiceScore;
         }
+        if (voiceAudio) user.voiceAudio = voiceAudio;
         await user.save();
         return res.status(403).json({
           pendingFemaleApproval: true,
-          error: 'आपकी Female ID अभी Admin मंज़ूरी के लिए Pending है। बिना Admin मंजूरी के ID एक्टिव नहीं होगी—कृपया Admin को मैसेज करें।',
+          error: 'आपकी Female ID अभी Admin मंज़ूरी के लिए Pending है। आपकी वॉइस Admin को भेज दी गई है—बिना Admin मंजूरी के ID एक्टिव नहीं होगी।',
           whatsappNumber: waNum
         });
       }
@@ -380,7 +383,6 @@ app.post('/api/auth/enter', async (req, res) => {
       user.lastSeen = new Date();
       await user.save();
     } else {
-      // New account creation requires name + gender
       if (!name || !String(name).trim() || !['male', 'female'].includes(gender)) {
         return res.status(400).json({ error: 'नया अकाउंट बनाने के लिए नाम, पासवर्ड और जेंडर चुनें' });
       }
@@ -416,6 +418,7 @@ app.post('/api/auth/enter', async (req, res) => {
           femaleApproved: false,
           voiceVerified: true,
           voiceScore: Number(voiceScore) || 0,
+          voiceAudio: voiceAudio || '',
           coins: 50,
           earnedCoins: 0,
           isOnline: false,
@@ -424,7 +427,7 @@ app.post('/api/auth/enter', async (req, res) => {
 
         return res.status(403).json({
           pendingFemaleApproval: true,
-          error: 'आपकी Female ID रिक्वेस्ट सेव हो गई है। बिना Admin की मंजूरी के ID नहीं बनेगी—कृपया Admin को मैसेज करके Approve करवाएं।',
+          error: 'आपकी Female ID और वॉइस Admin पैनल पर भेज दी गई है। बिना Admin की मंजूरी के ID एक्टिव नहीं होगी—कृपया Admin को मैसेज करके Approve करवाएं।',
           whatsappNumber: waNum
         });
       }
@@ -441,6 +444,7 @@ app.post('/api/auth/enter', async (req, res) => {
         femaleApproved: true,
         voiceVerified: true,
         voiceScore: 0,
+        voiceAudio: '',
         coins: 50,
         earnedCoins: 0,
         following: [],
@@ -678,7 +682,7 @@ app.get('/api/female/withdrawals', async (req, res) => {
   }
 });
 
-// Per-Minute Seat Billing (Seated Male loses 4 Coins/min -> System Savings)
+// Per-Minute Seat Billing
 app.post('/api/billing/seat-minute', async (req, res) => {
   try {
     const { userId, roomId } = req.body;
@@ -714,7 +718,7 @@ app.post('/api/billing/seat-minute', async (req, res) => {
   }
 });
 
-// Per-Minute Host Earning (Approved Female Host earns 2 Coins/min)
+// Per-Minute Host Earning
 app.post('/api/billing/host-minute', async (req, res) => {
   try {
     const { userId, roomId } = req.body;
@@ -986,8 +990,10 @@ app.post('/api/admin/dashboard', async (req, res) => {
       return res.status(401).json({ error: 'गलत Admin PIN' });
     }
     const cfg = await getConfig();
-    const pendingFemales = await User.find({ gender: 'female', femaleApproved: false }).select('-passwordHash').sort({ createdAt: -1 });
-    const users = await User.find({}).select('-passwordHash').sort({ createdAt: -1 }).limit(100);
+    const pendingFemales = await User.find({ gender: 'female', femaleApproved: false })
+      .select('name phone voiceScore voiceAudio createdAt')
+      .sort({ createdAt: -1 });
+    const users = await User.find({}).select('-passwordHash -voiceAudio').sort({ createdAt: -1 }).limit(100);
     const withdrawals = await Withdrawal.find({}).sort({ createdAt: -1 }).limit(50);
     res.json({ success: true, config: cfg, pendingFemales, users, withdrawals });
   } catch (err) {
