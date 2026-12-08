@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#160a2e" />
   <title>Pankhi — Friend Making Rooms & Calls</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
@@ -97,6 +98,7 @@
       background: rgba(52, 211, 153, 0.15);
       border: 1px solid rgba(52, 211, 153, 0.45);
       white-space: nowrap;
+      cursor: pointer;
     }
 
     .panel {
@@ -325,6 +327,17 @@
       margin-bottom: 10px;
     }
 
+    .user-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
     .dock {
       position: fixed;
       left: 0;
@@ -390,7 +403,7 @@
           <div class="app-tag" id="userSubline">Dosti & Voice Club</div>
         </div>
       </div>
-      <div class="wallet-chip" id="walletBadge">LIVE</div>
+      <div class="wallet-chip" id="walletBadge" onclick="openScreen('admin')">LIVE</div>
     </div>
 
     <!-- Login Box -->
@@ -425,7 +438,7 @@
       <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें</button>
     </div>
 
-    <!-- Screen 1: Friend Making Room (Female Host + 6 Seats) -->
+    <!-- Screen 1: Friend Making Room -->
     <div id="screenRoom" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -489,22 +502,10 @@
       <div class="panel" id="malePackPanel">
         <div class="panel-title">
           <span>Coin Packs</span>
-          <span style="font-size:11px; color:var(--gold);">Wallet</span>
+          <span style="font-size:11px; color:var(--gold);" id="paymentUpiPreview">UPI Ready</span>
         </div>
-        <div class="pack-item">
-          <div>
-            <div style="font-weight:900; font-size:15px;">250 Coins</div>
-            <div style="font-size:12px; color:var(--sub);">₹100 Pack</div>
-          </div>
-          <button class="pill-btn" onclick="rechargePack('pack_100')">₹100 में लें</button>
-        </div>
-        <div class="pack-item">
-          <div>
-            <div style="font-weight:900; font-size:15px;">750 Coins</div>
-            <div style="font-size:12px; color:var(--sub);">₹500 Pack</div>
-          </div>
-          <button class="pill-btn" onclick="rechargePack('pack_500')">₹500 में लें</button>
-        </div>
+        <div id="packsListBox"></div>
+        <div id="paymentInstructionBox" style="font-size:12px; color:var(--sub); margin-top:8px;"></div>
       </div>
 
       <div class="panel" id="femaleEarningPanel">
@@ -522,12 +523,79 @@
         <button class="pill-btn" onclick="saveHostUpi()">UPI सेव करें</button>
       </div>
     </div>
+
+    <!-- Screen 4: Admin Panel (Payment Details + Mode Switch + Users) -->
+    <div id="screenAdmin" class="hidden">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Admin Panel</span>
+          <span style="font-size:11px; color:var(--gold);">Payment & Settings</span>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Admin PIN (Default: 1234)</label>
+          <input type="password" id="adminPinInp" placeholder="1234" />
+        </div>
+        <button class="pill-btn" onclick="loadAdminDashboard()">Admin खोलें</button>
+      </div>
+
+      <div class="panel hidden" id="adminControlsBox">
+        <div class="panel-title">
+          <span>पेमेंट डिटेल्स व मोड</span>
+          <span style="font-size:11px; color:var(--emerald);" id="adminModeLabel">FREE MODE</span>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">App Mode</label>
+          <select id="adminFreeModeSel">
+            <option value="true">Free Mode ON (अभी फ्री)</option>
+            <option value="false">Charge Mode ON (₹2/min कटौती • ₹1/min कमाई)</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Admin UPI ID (पेमेंट लेने के लिए)</label>
+          <input type="text" id="adminUpiInp" placeholder="apna-upi@okaxis" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Payee Name / QR Label</label>
+          <input type="text" id="adminPayeeInp" placeholder="Pankhi Official" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Payment Note / Instruction</label>
+          <input type="text" id="adminNoteInp" placeholder="UPI से पेमेंट करके UTR डालें" />
+        </div>
+
+        <div class="gender-grid" style="margin-bottom:12px;">
+          <div>
+            <label class="input-label">Pack 1 Coins (₹100)</label>
+            <input type="number" id="pack100CoinsInp" value="250" />
+          </div>
+          <div>
+            <label class="input-label">Pack 2 Coins (₹500)</label>
+            <input type="number" id="pack500CoinsInp" value="750" />
+          </div>
+        </div>
+
+        <button class="cta-btn" onclick="saveAdminSettings()">सेटिंग्स व पेमेंट सेव करें</button>
+
+        <div style="margin-top:16px;">
+          <div class="panel-title" style="font-size:14px;">
+            <span>Registered Users</span>
+            <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
+          </div>
+          <div id="adminUsersList"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="dock" id="dockBar" style="display:none;">
     <button class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🛋️</span><span>6-Seat Room</span></button>
     <button class="dock-btn" id="dockPrivate" onclick="openScreen('private')"><span>📞</span><span>1-on-1 Call</span></button>
     <button class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span>Wallet</span></button>
+    <button class="dock-btn" id="dockAdmin" onclick="openScreen('admin')"><span>⚙️</span><span>Admin</span></button>
   </div>
 
   <script>
@@ -535,6 +603,16 @@
     let me = null;
     let chosenGender = 'male';
     let freeMode = true;
+    let appConfig = {
+      freeMode: true,
+      adminUpiId: '',
+      adminPayeeName: 'Pankhi',
+      paymentNote: 'Coins Recharge',
+      packs: [
+        { id: 'pack_100', rupees: 100, coins: 250 },
+        { id: 'pack_500', rupees: 500, coins: 750 }
+      ]
+    };
     let room = { title: 'Pankhi Masti & Dosti Room', host: null, seats: Array(6).fill(null), messages: [] };
     let meterTimer = null;
     let voiceActive = false;
@@ -644,6 +722,44 @@
       document.getElementById('btnFemale').classList.toggle('selected', g === 'female');
     }
 
+    function renderPacksUI() {
+      const box = document.getElementById('packsListBox');
+      if (!box) return;
+      const packs = appConfig.packs || [
+        { id: 'pack_100', rupees: 100, coins: 250 },
+        { id: 'pack_500', rupees: 500, coins: 750 }
+      ];
+      box.innerHTML = packs.map((p) => `
+        <div class="pack-item">
+          <div>
+            <div style="font-weight:900; font-size:15px;">${p.coins} Coins</div>
+            <div style="font-size:12px; color:var(--sub);">₹${p.rupees} Pack</div>
+          </div>
+          <button class="pill-btn" onclick="rechargePack('${p.id}')">₹${p.rupees} में लें</button>
+        </div>
+      `).join('');
+
+      const upiText = appConfig.adminUpiId
+        ? `UPI: ${appConfig.adminUpiId}`
+        : 'UPI Ready';
+      document.getElementById('paymentUpiPreview').textContent = upiText;
+      document.getElementById('paymentInstructionBox').textContent = appConfig.adminUpiId
+        ? `${appConfig.adminPayeeName || 'Pankhi'} • UPI: ${appConfig.adminUpiId} (${appConfig.paymentNote || ''})`
+        : 'Admin Panel से अपनी UPI ID डालकर सेव करें।';
+    }
+
+    async function fetchPublicConfig() {
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+        if (data.success) {
+          appConfig = data;
+          freeMode = Boolean(data.freeMode);
+          renderPacksUI();
+        }
+      } catch (_) {}
+    }
+
     function refreshHeader() {
       if (!me) return;
       const badge = document.getElementById('walletBadge');
@@ -678,17 +794,88 @@
       document.getElementById('hostBtn').style.display = me.gender === 'female' ? 'inline-block' : 'none';
 
       refreshHeader();
+      renderPacksUI();
       openScreen('room');
       showToast(`${me.name}, Pankhi में आपका स्वागत है!`);
     }
 
     function openScreen(name) {
-      ['room', 'private', 'wallet'].forEach((s) => {
+      ['room', 'private', 'wallet', 'admin'].forEach((s) => {
         const cap = s[0].toUpperCase() + s.slice(1);
-        document.getElementById('screen' + cap).classList.toggle('hidden', s !== name);
-        document.getElementById('dock' + cap).classList.toggle('active', s === name);
+        const scr = document.getElementById('screen' + cap);
+        const dck = document.getElementById('dock' + cap);
+        if (scr) scr.classList.toggle('hidden', s !== name);
+        if (dck) dck.classList.toggle('active', s === name);
       });
       if (name === 'private') fetchOnlineHosts();
+      if (name === 'wallet') renderPacksUI();
+    }
+
+    async function loadAdminDashboard() {
+      const pin = document.getElementById('adminPinInp').value.trim();
+      const res = await fetch('/api/admin/dashboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Admin access denied');
+
+      const cfg = data.config;
+      freeMode = Boolean(cfg.freeMode);
+      document.getElementById('adminControlsBox').classList.remove('hidden');
+      document.getElementById('adminFreeModeSel').value = String(Boolean(cfg.freeMode));
+      document.getElementById('adminUpiInp').value = cfg.adminUpiId || '';
+      document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi';
+      document.getElementById('adminNoteInp').value = cfg.paymentNote || '';
+      document.getElementById('pack100CoinsInp').value = cfg.pack100Coins || 250;
+      document.getElementById('pack500CoinsInp').value = cfg.pack500Coins || 750;
+      document.getElementById('adminModeLabel').textContent = cfg.freeMode ? 'FREE MODE' : 'CHARGE MODE';
+
+      const users = data.users || [];
+      document.getElementById('adminUserCount').textContent = `${users.length} Users`;
+      document.getElementById('adminUsersList').innerHTML = users.map((u) => `
+        <div class="user-row">
+          <div>
+            <strong>${u.name}</strong> (${u.gender}) • ${u.phone}
+            <div style="color:var(--sub); font-size:11px;">UPI: ${u.upiId || 'Not set'}</div>
+          </div>
+          <div style="text-align:right; color:var(--gold);">
+            🪙 ${u.coins || 0} | ₹${u.earnings || 0}
+          </div>
+        </div>
+      `).join('');
+
+      showToast('Admin Dashboard खुल गया');
+    }
+
+    async function saveAdminSettings() {
+      const pin = document.getElementById('adminPinInp').value.trim();
+      const body = {
+        pin,
+        freeMode: document.getElementById('adminFreeModeSel').value === 'true',
+        adminUpiId: document.getElementById('adminUpiInp').value.trim(),
+        adminPayeeName: document.getElementById('adminPayeeInp').value.trim(),
+        paymentNote: document.getElementById('adminNoteInp').value.trim(),
+        pack100Rupees: 100,
+        pack100Coins: Number(document.getElementById('pack100CoinsInp').value) || 250,
+        pack500Rupees: 500,
+        pack500Coins: Number(document.getElementById('pack500CoinsInp').value) || 750
+      };
+
+      const res = await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Save failed');
+
+      freeMode = Boolean(data.config.freeMode);
+      document.getElementById('adminModeLabel').textContent = freeMode ? 'FREE MODE' : 'CHARGE MODE';
+      await fetchPublicConfig();
+      refreshHeader();
+      showToast('पेमेंट व सेटिंग्स सेव हो गईं!');
     }
 
     async function claimHost() {
@@ -914,6 +1101,9 @@
 
     async function rechargePack(packId) {
       if (!me) return;
+      if (appConfig.adminUpiId) {
+        showToast(`UPI: ${appConfig.adminUpiId}`);
+      }
       const res = await fetch('/api/wallet/recharge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -941,7 +1131,6 @@
       }
     }
 
-    // Socket Signaling Handlers
     socket.on('webrtc:peer_joined', async ({ socketId }) => {
       const pc = createPeerConnection(socketId);
       const offer = await pc.createOffer();
@@ -994,6 +1183,22 @@
     socket.on('room:reaction', (r) => {
       if (r && r.emoji) showToast(`${r.fromName || 'User'} ने भेजा ${r.emoji}`);
     });
+
+    socket.on('config:updated', (cfg) => {
+      freeMode = Boolean(cfg.freeMode);
+      appConfig = {
+        ...appConfig,
+        ...cfg,
+        packs: [
+          { id: 'pack_100', rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 250 },
+          { id: 'pack_500', rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 750 }
+        ]
+      };
+      renderPacksUI();
+      refreshHeader();
+    });
+
+    fetchPublicConfig();
   </script>
 </body>
 </html>
