@@ -19,6 +19,7 @@ app.use(express.static(__dirname));
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
+const ADMIN_CONTACT = process.env.ADMIN_CONTACT || '';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -33,6 +34,8 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   gender: { type: String, enum: ['male', 'female'], required: true },
   language: { type: String, default: 'Hindi' },
+  deviceId: { type: String, default: '' },
+  deviceApproved: { type: Boolean, default: true },
   coins: { type: Number, default: 0 },
   earnings: { type: Number, default: 0 },
   upiId: { type: String, default: '' },
@@ -60,6 +63,7 @@ const configSchema = new mongoose.Schema({
   adminUpiId: { type: String, default: '' },
   adminPayeeName: { type: String, default: 'Pankhi' },
   paymentNote: { type: String, default: 'Coins Recharge' },
+  adminContact: { type: String, default: '' },
   pack100Rupees: { type: Number, default: 100 },
   pack100Coins: { type: Number, default: 250 },
   pack500Rupees: { type: Number, default: 500 },
@@ -75,6 +79,7 @@ async function getConfig() {
       adminUpiId: '',
       adminPayeeName: 'Pankhi',
       paymentNote: 'Coins Recharge',
+      adminContact: ADMIN_CONTACT,
       pack100Rupees: 100,
       pack100Coins: 250,
       pack500Rupees: 500,
@@ -83,7 +88,7 @@ async function getConfig() {
   }
   let cfg = await AppConfig.findOne({ key: 'main' });
   if (!cfg) {
-    cfg = await AppConfig.create({ key: 'main' });
+    cfg = await AppConfig.create({ key: 'main', adminContact: ADMIN_CONTACT });
   }
   return cfg;
 }
@@ -123,7 +128,6 @@ function rupeesToCoinsToDeduct(rupees = 2) {
   return Math.max(1, Math.round(rupees * 2.5));
 }
 
-// Mark stale users (no heartbeat in last 35s) as offline
 async function pruneStaleOnlineUsers() {
   if (mongoose.connection.readyState !== 1) return;
   const cutoff = new Date(Date.now() - 35000);
@@ -158,6 +162,7 @@ app.get('/api/config', async (req, res) => {
     adminUpiId: cfg.adminUpiId,
     adminPayeeName: cfg.adminPayeeName,
     paymentNote: cfg.paymentNote,
+    adminContact: cfg.adminContact || ADMIN_CONTACT,
     packs: [
       { id: 'pack_100', rupees: cfg.pack100Rupees, coins: cfg.pack100Coins },
       { id: 'pack_500', rupees: cfg.pack500Rupees, coins: cfg.pack500Coins }
@@ -207,6 +212,31 @@ app.post('/api/admin/delete-user', async (req, res) => {
   }
 });
 
+// Admin: Reset device lock or approve a user's device
+app.post('/api/admin/device-action', async (req, res) => {
+  try {
+    const { pin, userId, action } = req.body;
+    if (String(pin || '').trim() !== String(ADMIN_PIN)) {
+      return res.status(401).json({ error: 'गलत Admin PIN' });
+    }
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (action === 'reset') {
+      user.deviceId = '';
+      user.deviceApproved = true;
+      await user.save();
+    } else if (action === 'approve') {
+      user.deviceApproved = true;
+      await user.save();
+    }
+
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/admin/settings', async (req, res) => {
   try {
     const {
@@ -215,6 +245,7 @@ app.post('/api/admin/settings', async (req, res) => {
       adminUpiId,
       adminPayeeName,
       paymentNote,
+      adminContact,
       pack100Rupees,
       pack100Coins,
       pack500Rupees,
@@ -232,6 +263,7 @@ app.post('/api/admin/settings', async (req, res) => {
         adminUpiId: String(adminUpiId || '').trim(),
         adminPayeeName: String(adminPayeeName || 'Pankhi').trim(),
         paymentNote: String(paymentNote || 'Coins Recharge').trim(),
+        adminContact: String(adminContact || '').trim(),
         pack100Rupees: Number(pack100Rupees) || 100,
         pack100Coins: Number(pack100Coins) || 250,
         pack500Rupees: Number(pack500Rupees) || 500,
@@ -247,36 +279,64 @@ app.post('/api/admin/settings', async (req, res) => {
   }
 });
 
+// Strict One-Device-One-ID check (unless admin approved or reset)
 app.post('/api/auth/enter', async (req, res) => {
   try {
-    const { phone, name, gender, language } = req.body;
+    const { phone, name, gender, language, deviceId } = req.body;
     if (!phone || !name || !['male', 'female'].includes(gender)) {
       return res.status(400).json({ error: 'नाम, नंबर और जेंडर सही से डालें' });
     }
 
     const cfg = await getConfig();
     const cleanPhone = String(phone).trim();
+    const cleanDevice = String(deviceId || '').trim();
+
     let user = await User.findOne({ phone: cleanPhone });
 
-    if (!user) {
+    if (user) {
+      // Existing phone logging back in
+      if (cleanDevice && user.deviceId && user.deviceId !== cleanDevice && !user.deviceApproved) {
+        return res.status(403).json({
+          blockedByDevice: true,
+          error: 'यह ID किसी दूसरे डिवाइस से जुड़ी है। नई डिवाइस या बदलाव के लिए Admin से संपर्क करें।',
+          adminContact: cfg.adminContact || ADMIN_CONTACT
+        });
+      }
+      user.name = String(name).trim();
+      user.gender = gender;
+      user.language = language || user.language;
+      if (cleanDevice) user.deviceId = cleanDevice;
+      user.isOnline = true;
+      user.lastSeen = new Date();
+      await user.save();
+    } else {
+      // Trying to create a NEW ID: block if this device already owns another ID and isn't approved
+      if (cleanDevice) {
+        const existingOnDevice = await User.findOne({ deviceId: cleanDevice });
+        if (existingOnDevice && !existingOnDevice.deviceApproved) {
+          return res.status(403).json({
+            blockedByDevice: true,
+            error: 'इस मोबाइल में पहले से एक ID बनी है। दूसरी ID बनाने के लिए Admin से कांटेक्ट करें / Approval लें।',
+            existingUserId: existingOnDevice._id,
+            existingName: existingOnDevice.name,
+            adminContact: cfg.adminContact || ADMIN_CONTACT
+          });
+        }
+      }
+
       user = await User.create({
         phone: cleanPhone,
         name: String(name).trim(),
         gender,
         language: language || 'Hindi',
+        deviceId: cleanDevice,
+        deviceApproved: true,
         coins: gender === 'male' ? 25 : 0,
         earnings: 0,
         following: [],
         isOnline: true,
         lastSeen: new Date()
       });
-    } else {
-      user.name = String(name).trim();
-      user.gender = gender;
-      user.language = language || user.language;
-      user.isOnline = true;
-      user.lastSeen = new Date();
-      await user.save();
     }
 
     io.emit('presence:updated');
