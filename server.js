@@ -34,6 +34,16 @@ function hashPassword(rawPass) {
   return crypto.createHash('sha256').update(String(rawPass)).digest('hex');
 }
 
+const COIN_PACKS = [
+  { id: 'pack_50', rupees: 50, coins: 100, tag: 'Starter' },
+  { id: 'pack_100', rupees: 100, coins: 200, tag: 'Popular' },
+  { id: 'pack_200', rupees: 200, coins: 400, tag: 'Standard' },
+  { id: 'pack_250', rupees: 250, coins: 500, tag: 'Value' },
+  { id: 'pack_500', rupees: 500, coins: 1000, tag: 'Mega' },
+  { id: 'pack_600_offer', rupees: 600, coins: 1500, tag: '🔥 Offer 1500' },
+  { id: 'pack_800_offer', rupees: 800, coins: 2000, tag: '🔥 Offer 2000' }
+];
+
 // User Schema
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
@@ -46,10 +56,9 @@ const userSchema = new mongoose.Schema({
   language: { type: String, default: 'Hindi' },
   deviceId: { type: String, default: '' },
   deviceApproved: { type: Boolean, default: true },
-  femaleApproved: { type: Boolean, default: false },
+  femaleApproved: { type: Boolean, default: true },
   voiceVerified: { type: Boolean, default: false },
   voiceScore: { type: Number, default: 0 },
-  voiceAudio: { type: String, default: '' }, // Recorded female voice sample for Admin review
   coins: { type: Number, default: 50 },
   earnedCoins: { type: Number, default: 0 },
   maleMsgCounter: { type: Number, default: 0 },
@@ -65,6 +74,21 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const User = mongoose.model('User', userSchema);
+
+// Recharge / UTR Request Schema
+const rechargeRequestSchema = new mongoose.Schema({
+  userId: { type: String, required: true },
+  userName: { type: String, required: true },
+  phone: { type: String, required: true },
+  packId: { type: String, required: true },
+  rupees: { type: Number, required: true },
+  coins: { type: Number, required: true },
+  utrRef: { type: String, required: true, unique: true },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  adminNote: { type: String, default: '' }
+}, { timestamps: true });
+
+const RechargeRequest = mongoose.model('RechargeRequest', rechargeRequestSchema);
 
 // Direct Message Schema
 const dmSchema = new mongoose.Schema({
@@ -101,13 +125,7 @@ const configSchema = new mongoose.Schema({
   adminPayeeName: { type: String, default: 'Pankhi Official' },
   paymentNote: { type: String, default: 'Pankhi Coins Recharge' },
   whatsappNumber: { type: String, default: DEFAULT_WHATSAPP },
-  systemSavedCoins: { type: Number, default: 0 },
-  pack50Rupees: { type: Number, default: 50 },
-  pack50Coins: { type: Number, default: 100 },
-  pack100Rupees: { type: Number, default: 100 },
-  pack100Coins: { type: Number, default: 200 },
-  pack500Rupees: { type: Number, default: 500 },
-  pack500Coins: { type: Number, default: 1000 }
+  systemSavedCoins: { type: Number, default: 0 }
 }, { timestamps: true });
 
 const AppConfig = mongoose.model('AppConfig', configSchema);
@@ -122,7 +140,6 @@ const GIFT_CATALOG = {
 function safeUserPayload(u) {
   const obj = u.toObject ? u.toObject() : { ...u };
   delete obj.passwordHash;
-  delete obj.voiceAudio;
   return obj;
 }
 
@@ -134,13 +151,7 @@ async function getConfig() {
       adminPayeeName: 'Pankhi Official',
       paymentNote: 'Pankhi Coins Recharge',
       whatsappNumber: DEFAULT_WHATSAPP,
-      systemSavedCoins: 0,
-      pack50Rupees: 50,
-      pack50Coins: 100,
-      pack100Rupees: 100,
-      pack100Coins: 200,
-      pack500Rupees: 500,
-      pack500Coins: 1000
+      systemSavedCoins: 0
     };
   }
   let cfg = await AppConfig.findOne({ key: 'main' });
@@ -159,7 +170,6 @@ async function addSystemSavings(coins) {
   );
 }
 
-// Anti-Leak Filter: Blocks phone numbers, disguised digits, Instagram handles, links
 function detectContactOrSocialLeak(rawText) {
   const text = String(rawText || '').toLowerCase();
   const compact = text.replace(/[\s.\-_*()\/\\]+/g, '');
@@ -284,18 +294,14 @@ app.get('/api/config', async (req, res) => {
     paymentNote: cfg.paymentNote,
     whatsappNumber: cfg.whatsappNumber || DEFAULT_WHATSAPP,
     gifts: Object.values(GIFT_CATALOG),
-    packs: [
-      { id: 'pack_50', rupees: cfg.pack50Rupees || 50, coins: cfg.pack50Coins || 100 },
-      { id: 'pack_100', rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 200 },
-      { id: 'pack_500', rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 1000 }
-    ]
+    packs: COIN_PACKS
   });
 });
 
-// Signup / Login with Password, Voice Audio Sample, 1-Device-1-ID & Female Approval
+// Signup / Login with Password, Auto Female Voice Check (No Admin Approval Needed) & 50 Free Coins
 app.post('/api/auth/enter', async (req, res) => {
   try {
-    const { phone, name, password, gender, avatar, language, deviceId, voiceVerified, voiceScore, voiceAudio } = req.body;
+    const { phone, name, password, gender, avatar, language, deviceId, voiceVerified, voiceScore } = req.body;
     const cleanPhone = String(phone || '').trim();
     const cleanPass = String(password || '').trim();
 
@@ -314,7 +320,7 @@ app.post('/api/auth/enter', async (req, res) => {
       if (user.isBanned) {
         return res.status(403).json({
           blockedByDevice: true,
-          error: 'आपकी ID सस्पेंड है। सहायता के लिए एडमिन को WhatsApp मैसेज करें।',
+          error: 'आपकी ID सस्पेंड है। सहायता के लिए WhatsApp पर संपर्क करें।',
           whatsappNumber: waNum
         });
       }
@@ -354,23 +360,7 @@ app.post('/api/auth/enter', async (req, res) => {
       if (cleanDevice && user.deviceId && user.deviceId !== cleanDevice && !user.deviceApproved) {
         return res.status(403).json({
           blockedByDevice: true,
-          error: 'यह ID किसी दूसरे मोबाइल से लॉक है। डिवाइस रीसेट के लिए एडमिन को मैसेज करें।',
-          whatsappNumber: waNum
-        });
-      }
-
-      if (user.gender === 'female' && !user.femaleApproved) {
-        if (name) user.name = String(name).trim();
-        if (avatar) user.avatar = avatar;
-        if (voiceVerified) {
-          user.voiceVerified = true;
-          user.voiceScore = Number(voiceScore) || user.voiceScore;
-        }
-        if (voiceAudio) user.voiceAudio = voiceAudio;
-        await user.save();
-        return res.status(403).json({
-          pendingFemaleApproval: true,
-          error: 'आपकी Female ID अभी Admin मंज़ूरी के लिए Pending है। आपकी वॉइस Admin को भेज दी गई है—बिना Admin मंजूरी के ID एक्टिव नहीं होगी।',
+          error: 'यह ID किसी दूसरे मोबाइल से लॉक है। डिवाइस रीसेट के लिए WhatsApp पर संपर्क करें।',
           whatsappNumber: waNum
         });
       }
@@ -379,6 +369,13 @@ app.post('/api/auth/enter', async (req, res) => {
       if (avatar) user.avatar = avatar;
       if (language) user.language = language;
       if (cleanDevice) user.deviceId = cleanDevice;
+      if (user.gender === 'female') {
+        user.femaleApproved = true;
+        if (voiceVerified) {
+          user.voiceVerified = true;
+          user.voiceScore = Number(voiceScore) || user.voiceScore;
+        }
+      }
       user.isOnline = true;
       user.lastSeen = new Date();
       await user.save();
@@ -392,43 +389,16 @@ app.post('/api/auth/enter', async (req, res) => {
         if (existingOnDevice && !existingOnDevice.deviceApproved) {
           return res.status(403).json({
             blockedByDevice: true,
-            error: 'इस मोबाइल में पहले से एक ID बनी हुई है। दूसरी ID बनाने के लिए Admin को मैसेज करें।',
+            error: 'इस मोबाइल में पहले से एक ID बनी हुई है। दूसरी ID बनाने के लिए WhatsApp पर संपर्क करें।',
             whatsappNumber: waNum
           });
         }
       }
 
-      if (gender === 'female') {
-        if (!voiceVerified) {
-          return res.status(400).json({
-            voiceRequired: true,
-            error: 'लड़की की ID के लिए पहले Voice Check पूरा करें और Admin से मंजूरी लें।'
-          });
-        }
-
-        user = await User.create({
-          phone: cleanPhone,
-          name: String(name).trim(),
-          passwordHash: incomingHash,
-          gender: 'female',
-          avatar: avatar || '',
-          language: language || 'Hindi',
-          deviceId: cleanDevice,
-          deviceApproved: true,
-          femaleApproved: false,
-          voiceVerified: true,
-          voiceScore: Number(voiceScore) || 0,
-          voiceAudio: voiceAudio || '',
-          coins: 50,
-          earnedCoins: 0,
-          isOnline: false,
-          lastSeen: new Date()
-        });
-
-        return res.status(403).json({
-          pendingFemaleApproval: true,
-          error: 'आपकी Female ID और वॉइस Admin पैनल पर भेज दी गई है। बिना Admin की मंजूरी के ID एक्टिव नहीं होगी—कृपया Admin को मैसेज करके Approve करवाएं।',
-          whatsappNumber: waNum
+      if (gender === 'female' && !voiceVerified) {
+        return res.status(400).json({
+          voiceRequired: true,
+          error: 'Female ID के लिए Auto Voice Test सफल होना ज़रूरी है। टेस्ट फेल होने पर ID नहीं बनेगी।'
         });
       }
 
@@ -436,15 +406,14 @@ app.post('/api/auth/enter', async (req, res) => {
         phone: cleanPhone,
         name: String(name).trim(),
         passwordHash: incomingHash,
-        gender: 'male',
+        gender,
         avatar: avatar || '',
         language: language || 'Hindi',
         deviceId: cleanDevice,
         deviceApproved: true,
         femaleApproved: true,
-        voiceVerified: true,
-        voiceScore: 0,
-        voiceAudio: '',
+        voiceVerified: gender === 'female' ? Boolean(voiceVerified) : true,
+        voiceScore: Number(voiceScore) || 0,
         coins: 50,
         earnedCoins: 0,
         following: [],
@@ -577,17 +546,16 @@ app.post('/api/room/gift', async (req, res) => {
   }
 });
 
-// Male Deposit / Recharge
+// Male Submit UTR Recharge Request (Coins added when Admin approves)
 app.post('/api/wallet/recharge', async (req, res) => {
   try {
     const { userId, packId, utrRef } = req.body;
-    const cfg = await getConfig();
-    const packMap = {
-      pack_50: { rupees: cfg.pack50Rupees || 50, coins: cfg.pack50Coins || 100 },
-      pack_100: { rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 200 },
-      pack_500: { rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 1000 }
-    };
-    const pack = packMap[packId];
+    const cleanUtr = String(utrRef || '').trim().toUpperCase();
+    if (!cleanUtr || cleanUtr.length < 6) {
+      return res.status(400).json({ error: 'पेमेंट के बाद सही UTR / Transaction ID डालें' });
+    }
+
+    const pack = COIN_PACKS.find((p) => p.id === packId);
     if (!pack) return res.status(400).json({ error: 'अमान्य रिचार्ज पैक' });
 
     const user = await User.findById(userId);
@@ -596,16 +564,41 @@ app.post('/api/wallet/recharge', async (req, res) => {
       return res.status(400).json({ error: 'रिचार्ज केवल Male यूज़र के लिए है' });
     }
 
-    user.coins += pack.coins;
-    await user.save();
+    const dup = await RechargeRequest.findOne({ utrRef: cleanUtr });
+    if (dup) {
+      return res.status(400).json({ error: 'यह UTR नंबर पहले ही सबमिट हो चुका है' });
+    }
+
+    const reqDoc = await RechargeRequest.create({
+      userId: String(user._id),
+      userName: user.name,
+      phone: user.phone,
+      packId: pack.id,
+      rupees: pack.rupees,
+      coins: pack.coins,
+      utrRef: cleanUtr,
+      status: 'pending'
+    });
 
     res.json({
       success: true,
-      addedCoins: pack.coins,
-      rupees: pack.rupees,
-      utrRef: utrRef || 'UPI_DEPOSIT',
-      user: safeUserPayload(user)
+      request: reqDoc,
+      message: 'UTR रिक्वेस्ट भेज दी गई है। पेमेंट वेरीफाई होते ही Admin आपके Coins जोड़ देंगे।'
     });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(400).json({ error: 'यह UTR नंबर पहले ही दर्ज है' });
+    }
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Male Recharge History
+app.get('/api/wallet/recharges', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    const list = await RechargeRequest.find({ userId: String(userId) }).sort({ createdAt: -1 }).limit(20);
+    res.json({ success: true, recharges: list });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -616,8 +609,8 @@ app.post('/api/host/upi', async (req, res) => {
   try {
     const { userId, upiId } = req.body;
     const user = await User.findById(userId);
-    if (!user || user.gender !== 'female' || !user.femaleApproved) {
-      return res.status(403).json({ error: 'UPI सेटिंग केवल Approved Female Host के लिए है' });
+    if (!user || user.gender !== 'female') {
+      return res.status(403).json({ error: 'UPI सेटिंग केवल Female Host के लिए है' });
     }
     user.upiId = String(upiId || '').trim();
     await user.save();
@@ -635,9 +628,6 @@ app.post('/api/female/withdraw', async (req, res) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     if (user.gender !== 'female') {
       return res.status(403).json({ error: 'लड़कों के लिए Withdrawal उपलब्ध नहीं है' });
-    }
-    if (!user.femaleApproved) {
-      return res.status(403).json({ error: 'आपकी Female ID अभी Admin से Approved नहीं है' });
     }
     if (!user.upiId || !user.upiId.includes('@')) {
       return res.status(400).json({ error: 'पहले सही UPI ID सेव करें' });
@@ -724,7 +714,7 @@ app.post('/api/billing/host-minute', async (req, res) => {
     const { userId, roomId } = req.body;
     const cfg = await getConfig();
     const female = await User.findById(userId);
-    if (!female || female.gender !== 'female' || !female.femaleApproved) {
+    if (!female || female.gender !== 'female') {
       return res.status(400).json({ error: 'Invalid host user' });
     }
 
@@ -840,11 +830,11 @@ app.get('/api/social/people', async (req, res) => {
       isBanned: { $ne: true },
       lastSeen: { $gte: activeCutoff },
       _id: { $nin: excludeIds }
-    }).select('name gender avatar language isOnline femaleApproved');
+    }).select('name gender avatar language isOnline');
 
     const visibleFollowingIds = followingIds.filter((id) => !blockedIds.includes(id) && !blockedByIds.includes(id));
     const followedDocs = visibleFollowingIds.length
-      ? await User.find({ _id: { $in: visibleFollowingIds } }).select('name gender avatar language isOnline lastSeen femaleApproved')
+      ? await User.find({ _id: { $in: visibleFollowingIds } }).select('name gender avatar language isOnline lastSeen')
       : [];
 
     const followedPeople = followedDocs.map((p) => ({
@@ -853,7 +843,6 @@ app.get('/api/social/people', async (req, res) => {
       gender: p.gender,
       avatar: p.avatar || '',
       language: p.language,
-      femaleApproved: p.femaleApproved,
       isOnline: Boolean(p.isOnline && p.lastSeen && new Date(p.lastSeen) >= activeCutoff)
     }));
 
@@ -935,7 +924,7 @@ app.post('/api/dm/send', async (req, res) => {
           await addSystemSavings(2);
         }
         sender.maleMsgCounter = nextCount;
-      } else if (sender.gender === 'female' && sender.femaleApproved) {
+      } else if (sender.gender === 'female') {
         const pairKeyCheck = getPairKey(senderId, receiverId);
         const lastIncoming = await DirectMessage.findOne({
           pairKey: pairKeyCheck,
@@ -990,38 +979,30 @@ app.post('/api/admin/dashboard', async (req, res) => {
       return res.status(401).json({ error: 'गलत Admin PIN' });
     }
     const cfg = await getConfig();
-    const pendingFemales = await User.find({ gender: 'female', femaleApproved: false })
-      .select('name phone voiceScore voiceAudio createdAt')
-      .sort({ createdAt: -1 });
-    const users = await User.find({}).select('-passwordHash -voiceAudio').sort({ createdAt: -1 }).limit(100);
+    const recharges = await RechargeRequest.find({}).sort({ createdAt: -1 }).limit(50);
+    const users = await User.find({}).select('-passwordHash').sort({ createdAt: -1 }).limit(100);
     const withdrawals = await Withdrawal.find({}).sort({ createdAt: -1 }).limit(50);
-    res.json({ success: true, config: cfg, pendingFemales, users, withdrawals });
+    res.json({ success: true, config: cfg, recharges, users, withdrawals });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/admin/female-approval', async (req, res) => {
+app.post('/api/admin/recharge-action', async (req, res) => {
   try {
-    const { pin, userId, approved } = req.body;
+    const { pin, rechargeId, status } = req.body;
     if (String(pin || '').trim() !== String(ADMIN_PIN)) {
       return res.status(401).json({ error: 'गलत Admin PIN' });
     }
-    const u = await User.findById(userId);
-    if (!u || u.gender !== 'female') {
-      return res.status(404).json({ error: 'Female ID नहीं मिली' });
-    }
+    const rDoc = await RechargeRequest.findById(rechargeId);
+    if (!rDoc) return res.status(404).json({ error: 'Recharge request नहीं मिली' });
 
-    if (approved) {
-      u.femaleApproved = true;
-      u.voiceVerified = true;
-      u.isBanned = false;
-      await u.save();
-    } else {
-      await User.findByIdAndDelete(userId);
+    if (rDoc.status === 'pending' && status === 'approved') {
+      await User.findByIdAndUpdate(rDoc.userId, { $inc: { coins: rDoc.coins } });
     }
-
-    res.json({ success: true });
+    rDoc.status = status;
+    await rDoc.save();
+    res.json({ success: true, recharge: rDoc });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1035,10 +1016,7 @@ app.post('/api/admin/settings', async (req, res) => {
       adminUpiId,
       adminPayeeName,
       paymentNote,
-      whatsappNumber,
-      pack50Coins,
-      pack100Coins,
-      pack500Coins
+      whatsappNumber
     } = req.body;
 
     if (String(pin || '').trim() !== String(ADMIN_PIN)) {
@@ -1052,13 +1030,7 @@ app.post('/api/admin/settings', async (req, res) => {
         adminUpiId: String(adminUpiId || '').trim(),
         adminPayeeName: String(adminPayeeName || 'Pankhi Official').trim(),
         paymentNote: String(paymentNote || 'Pankhi Coins Recharge').trim(),
-        whatsappNumber: String(whatsappNumber || DEFAULT_WHATSAPP).trim(),
-        pack50Rupees: 50,
-        pack50Coins: Number(pack50Coins) || 100,
-        pack100Rupees: 100,
-        pack100Coins: Number(pack100Coins) || 200,
-        pack500Rupees: 500,
-        pack500Coins: Number(pack500Coins) || 1000
+        whatsappNumber: String(whatsappNumber || DEFAULT_WHATSAPP).trim()
       },
       { new: true, upsert: true }
     );
@@ -1084,7 +1056,6 @@ app.post('/api/admin/device-action', async (req, res) => {
       user.deviceApproved = true;
     } else if (action === 'approve') {
       user.deviceApproved = true;
-      if (user.gender === 'female') user.femaleApproved = true;
       user.isBanned = false;
     } else if (action === 'ban') {
       user.isBanned = !user.isBanned;
@@ -1200,7 +1171,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:create', async ({ userId, name, title }) => {
     const u = userId ? await User.findById(userId) : null;
-    if (!u || u.gender !== 'female' || !u.femaleApproved) return;
+    if (!u || u.gender !== 'female') return;
 
     const cleanTitle = String(title || '').trim().slice(0, 40) || `${name || 'Host'} का Room`;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
@@ -1229,7 +1200,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:become_host', async ({ roomId, hostSeatIndex, userId, name, language }) => {
     const u = userId ? await User.findById(userId) : null;
-    if (!u || u.gender !== 'female' || !u.femaleApproved) return;
+    if (!u || u.gender !== 'female') return;
 
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const idx = hostSeatIndex === 1 ? 1 : 0;
@@ -1289,9 +1260,9 @@ io.on('connection', (socket) => {
 
     const isHost = (r.hostSeats || []).some((h) => h && h.userId === actorId);
     const actorDoc = actorId ? await User.findById(actorId) : null;
-    const isAdminFemale = actorDoc && actorDoc.gender === 'female' && actorDoc.femaleApproved;
+    const isFemale = actorDoc && actorDoc.gender === 'female';
 
-    if (actorId !== targetId && !isHost && !isAdminFemale) return;
+    if (actorId !== targetId && !isHost && !isFemale) return;
 
     const nextMic = Boolean(micOn);
     r.hostSeats = r.hostSeats.map((h) =>
@@ -1314,7 +1285,7 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const hostDoc = hostUserId ? await User.findById(hostUserId) : null;
     const isHost = (r.hostSeats || []).some((h) => h && h.userId === String(hostUserId));
-    if (!isHost && !(hostDoc && hostDoc.gender === 'female' && hostDoc.femaleApproved)) return;
+    if (!isHost && !(hostDoc && hostDoc.gender === 'female')) return;
 
     const targetStr = String(targetUserId);
     r.seats = r.seats.map((s) => (s && s.userId === targetStr ? null : s));
