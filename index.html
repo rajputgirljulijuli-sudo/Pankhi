@@ -194,6 +194,8 @@
       font-size: 12px;
       font-weight: 800;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
     }
 
     .pill-btn.live-pulse {
@@ -208,6 +210,14 @@
       color: #fca5a5;
     }
 
+    .voice-verify-box {
+      padding: 13px;
+      border-radius: 16px;
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      background: rgba(34, 211, 238, 0.08);
+      margin-bottom: 12px;
+    }
+
     .lock-alert {
       margin-top: 12px;
       padding: 13px;
@@ -216,6 +226,19 @@
       background: rgba(248, 113, 113, 0.14);
       font-size: 12px;
       line-height: 1.5;
+    }
+
+    .wa-support-bar {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(52, 211, 153, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
     }
 
     .room-pills {
@@ -379,6 +402,7 @@
       background: rgba(255, 255, 255, 0.04);
       margin-bottom: 9px;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .status-dot {
@@ -450,7 +474,7 @@
     }
 
     .hidden {
-      display: none;
+      display: none !important;
     }
 
     .toast-banner {
@@ -467,6 +491,8 @@
       font-weight: 800;
       z-index: 50;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      max-width: 92vw;
+      text-align: center;
     }
   </style>
 </head>
@@ -483,13 +509,14 @@
           <div class="app-tag" id="userSubline">Dosti & Voice Club</div>
         </div>
       </div>
-      <div class="wallet-chip" id="walletBadge">ONLINE</div>
+      <div class="wallet-chip" id="walletBadge">50 FREE</div>
     </div>
 
+    <!-- Signup / Login Panel -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span>Pankhi में जुड़ें</span>
-        <span style="font-size:11px; color:var(--emerald);">1 Device • 1 ID</span>
+        <span style="font-size:11px; color:var(--gold);">🎁 50 Coins Free</span>
       </div>
       <div class="input-group">
         <label class="input-label">नाम</label>
@@ -506,6 +533,21 @@
           <button type="button" class="gender-card" id="btnFemale" onclick="pickGender('female')">लड़की (Host)</button>
         </div>
       </div>
+
+      <!-- Auto Voice Verification Box for Female Signup -->
+      <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
+        <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;">
+          🎙️ Auto Female Voice Check (अनिवार्य)
+        </div>
+        <div style="font-size:12px; color:var(--sub); margin-bottom:9px;">
+          बटन दबाकर 3 सेकंड साफ़ आवाज़ में बोलें: <strong>"नमस्ते, मैं पंखी पर बात कर रही हूँ"</strong>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 वॉइस टेस्ट शुरू करें</button>
+          <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--gold);">Pending</span>
+        </div>
+      </div>
+
       <div class="input-group">
         <label class="input-label">भाषा</label>
         <select id="inpLang">
@@ -514,14 +556,21 @@
           <option value="Hinglish">Hinglish</option>
         </select>
       </div>
-      <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें</button>
+      <button class="cta-btn" onclick="startSession()">बातचीत शुरू करें (50 Free Coins)</button>
 
       <div class="lock-alert hidden" id="deviceLockBox">
         <div id="deviceLockMsg" style="font-weight:800; color:#fca5a5; margin-bottom:8px;"></div>
         <div id="adminContactAction" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
       </div>
+
+      <!-- WhatsApp Support on Signup Page -->
+      <div class="wa-support-bar">
+        <span>कोई समस्या हो तो संपर्क करें:</span>
+        <a class="pill-btn live-pulse" id="signupWaLink" target="_blank" href="https://wa.me/919756790689?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87%2C%20%E0%A4%AE%E0%A5%81%E0%A4%9D%E0%A5%87%20Pankhi%20%E0%A4%8F%E0%A4%AA%20%E0%A4%B8%E0%A4%BE%E0%A4%87%E0%A4%A8-%E0%A4%85%E0%A4%AA%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%A4%E0%A4%BE%20%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%BF%E0%A4%8F%E0%A5%A4">💬 WhatsApp: 9756790689</a>
+      </div>
     </div>
 
+    <!-- Screen 1: Rooms (2 Host Seats + Own Room for Verified Girls + 6 Seats) -->
     <div id="screenRoom" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -538,7 +587,7 @@
 
         <div class="stage-box">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--gold); font-weight:800;">2 HOST SEATS (लड़कियों के लिए)</span>
+            <span style="font-size:11px; color:var(--gold); font-weight:800;">2 HOST SEATS (2 Coins/min)</span>
             <span style="font-size:11px; color:var(--sub);" id="hostSeatCount">0/2 Host</span>
           </div>
 
@@ -551,7 +600,7 @@
         </div>
 
         <div class="panel-title" style="font-size:14px;">
-          <span>नीचे 6 Seats (Voice Chat)</span>
+          <span>नीचे 6 Seats (4 Coins/min)</span>
           <span style="font-size:11px; color:var(--aqua);" id="seatCountText">0/6 Seated</span>
         </div>
         <div class="seats-6" id="seatsGrid"></div>
@@ -572,10 +621,11 @@
       </div>
     </div>
 
+    <!-- Screen 2: Follow, Online/Offline, Block/Unblock & Personal Chat -->
     <div id="screenPeople" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span>जिनको आप फॉलो करते हैं (Following)</span>
+          <span>Following (जिनको आप फॉलो करते हैं)</span>
           <span style="font-size:11px; color:var(--aqua);" id="followingCountBadge">0</span>
         </div>
         <div id="followingListBox"></div>
@@ -597,6 +647,9 @@
             <button class="pill-btn" onclick="closeDmChat()">✕</button>
           </div>
         </div>
+        <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">
+          सुरक्षा नियम: मोबाइल नंबर या Instagram ID शेयर करना मना है।
+        </div>
         <div id="dmCallBar" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1); display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:12px; font-weight:800;">Audio Call Connected</span>
           <button class="pill-btn" onclick="hangupPrivateCall()">End</button>
@@ -607,39 +660,75 @@
           <button class="pill-btn" onclick="sendDmMessage()">भेजें</button>
         </div>
       </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Blocked Users (ब्लॉक लिस्ट)</span>
+          <span style="font-size:11px; color:#fca5a5;" id="blockedCountBadge">0</span>
+        </div>
+        <div id="blockedListBox"></div>
+      </div>
     </div>
 
+    <!-- Screen 3: Wallet (Male: Deposit Only | Female: Earnings & Withdrawal Only) -->
     <div id="screenWallet" class="hidden">
-      <div class="panel" id="malePackPanel">
+      <!-- Male Deposit Panel -->
+      <div class="panel hidden" id="maleDepositPanel">
         <div class="panel-title">
-          <span>Coin Packs</span>
-          <span style="font-size:11px; color:var(--gold);" id="paymentUpiPreview">UPI Ready</span>
+          <span>Deposit / Coin Packs</span>
+          <span style="font-size:11px; color:var(--gold);">₹1 = 2 Coins</span>
         </div>
         <div id="packsListBox"></div>
         <div id="paymentInstructionBox" style="font-size:12px; color:var(--sub); margin-top:8px;"></div>
       </div>
 
-      <div class="panel" id="femaleEarningPanel">
+      <!-- Female Earnings & Withdrawal Panel -->
+      <div class="panel hidden" id="femaleWithdrawPanel">
         <div class="panel-title">
-          <span>Host Wallet</span>
-          <span style="font-size:11px; color:var(--emerald);">Payout Ready</span>
+          <span>Host Earnings & Withdrawal</span>
+          <span style="font-size:11px; color:var(--emerald);">2 Coins = ₹1</span>
         </div>
         <div style="font-size:14px; margin-bottom:12px;">
-          Balance: <strong id="earningAmount" style="color:var(--emerald); font-size:17px;">₹0</strong>
+          Earned Coins: <strong id="femaleEarnedCoinsText" style="color:var(--gold); font-size:17px;">0</strong>
+          (<span id="femaleEarnedRupeesText" style="color:var(--emerald); font-weight:800;">₹0</span>)
         </div>
         <div class="input-group">
           <label class="input-label">अपनी UPI ID डालें</label>
           <input type="text" id="upiField" placeholder="yourname@upi" />
         </div>
-        <button class="pill-btn" onclick="saveHostUpi()">UPI सेव करें</button>
+        <button class="pill-btn" style="margin-bottom:14px;" onclick="saveHostUpi()">UPI सेव करें</button>
+
+        <div class="input-group">
+          <label class="input-label">कितने Coins Withdraw करने हैं? (Minimum 100 Coins = ₹50)</label>
+          <input type="number" id="withdrawCoinsInp" placeholder="100" />
+        </div>
+        <button class="cta-btn" onclick="requestFemaleWithdraw()">Withdrawal Request भेजें</button>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:13px; font-weight:800; margin-bottom:8px;">Withdrawal History</div>
+          <div id="femaleWithdrawHistoryBox"></div>
+        </div>
+      </div>
+
+      <!-- In-App WhatsApp Support -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Help & WhatsApp Support</span>
+          <span style="font-size:11px; color:var(--emerald);">24x7 Support</span>
+        </div>
+        <div style="font-size:12px; color:var(--sub); margin-bottom:10px;">
+          रिचार्ज, अकाउंट या किसी भी समस्या के लिए सीधे WhatsApp पर संपर्क करें:
+        </div>
+        <a class="cta-btn" style="display:block; text-align:center; text-decoration:none;" id="insideWaLink" target="_blank" href="https://wa.me/919756790689?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87%2C%20%E0%A4%AE%E0%A5%81%E0%A4%9D%E0%A5%87%20Pankhi%20%E0%A4%8F%E0%A4%AA%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%A4%E0%A4%BE%20%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%BF%E0%A4%8F%E0%A5%A4">💬 WhatsApp Support: 9756790689</a>
       </div>
     </div>
 
+    <!-- Screen 4: Secret Admin Panel (?admin=1) -->
     <div id="screenAdmin" class="hidden">
       <div class="panel">
         <div class="panel-title">
           <span>Admin Panel</span>
-          <span style="font-size:11px; color:var(--gold);">Device & Payment Control</span>
+          <span style="font-size:11px; color:var(--gold);">Full Control</span>
         </div>
         <div class="input-group">
           <label class="input-label">Admin PIN</label>
@@ -650,25 +739,25 @@
 
       <div class="panel hidden" id="adminControlsBox">
         <div class="panel-title">
-          <span>सेटिंग्स व कांटेक्ट</span>
-          <span style="font-size:11px; color:var(--emerald);" id="adminModeLabel">FREE MODE</span>
+          <span>System Savings & Mode</span>
+          <span style="font-size:11px; color:var(--gold);" id="systemSavingsBadge">Savings: 0 Coins</span>
         </div>
 
         <div class="input-group">
-          <label class="input-label">Admin Contact नंबर / WhatsApp (ब्लॉक होने पर यूज़र को दिखेगा)</label>
-          <input type="text" id="adminContactInp" placeholder="जैसे: 9198XXXXXXXX" />
-        </div>
-
-        <div class="input-group">
-          <label class="input-label">App Mode</label>
+          <label class="input-label">App Economy Mode</label>
           <select id="adminFreeModeSel">
-            <option value="true">Free Mode ON (अभी फ्री)</option>
-            <option value="false">Charge Mode ON</option>
+            <option value="false">Charge Mode ON (4 Coins/min Seat • 2 Coins/min Host)</option>
+            <option value="true">Free Mode ON (अभी कोई कॉइन नहीं कटेगा)</option>
           </select>
         </div>
 
         <div class="input-group">
-          <label class="input-label">Admin UPI ID</label>
+          <label class="input-label">WhatsApp Support Number</label>
+          <input type="text" id="adminWaInp" value="919756790689" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Admin UPI ID (रिचार्ज पेमेंट लेने के लिए)</label>
           <input type="text" id="adminUpiInp" placeholder="apna-upi@okaxis" />
         </div>
 
@@ -679,21 +768,18 @@
 
         <div class="input-group">
           <label class="input-label">Payment Note</label>
-          <input type="text" id="adminNoteInp" placeholder="UPI से पेमेंट करें" />
-        </div>
-
-        <div class="gender-grid" style="margin-bottom:12px;">
-          <div>
-            <label class="input-label">Pack 1 Coins (₹100)</label>
-            <input type="number" id="pack100CoinsInp" value="250" />
-          </div>
-          <div>
-            <label class="input-label">Pack 2 Coins (₹500)</label>
-            <input type="number" id="pack500CoinsInp" value="750" />
-          </div>
+          <input type="text" id="adminNoteInp" placeholder="Pankhi Coins Recharge" />
         </div>
 
         <button class="cta-btn" onclick="saveAdminSettings()">सेटिंग्स सेव करें</button>
+
+        <div style="margin-top:16px;">
+          <div class="panel-title" style="font-size:14px;">
+            <span>Female Withdrawal Requests</span>
+            <span style="font-size:11px; color:var(--emerald);" id="adminWdCount">0</span>
+          </div>
+          <div id="adminWithdrawalsList"></div>
+        </div>
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
@@ -732,7 +818,10 @@
 
     let me = null;
     let chosenGender = 'male';
-    let freeMode = true;
+    let femaleVoiceVerified = false;
+    let femaleVoiceScore = 0;
+    let freeMode = false;
+
     let roomsList = [];
     let currentRoomId = 'pankhi-main-room';
     let room = {
@@ -744,27 +833,31 @@
     };
 
     let followingIds = [];
+    let blockedIds = [];
     let onlinePeople = [];
     let followedPeople = [];
+    let blockedPeople = [];
     let activeDmPartner = null;
     let dmMessages = [];
+
     let heartbeatTimer = null;
-
-    let appConfig = {
-      freeMode: true,
-      adminUpiId: '',
-      adminPayeeName: 'Pankhi',
-      paymentNote: 'Coins Recharge',
-      adminContact: '',
-      packs: [
-        { id: 'pack_100', rupees: 100, coins: 250 },
-        { id: 'pack_500', rupees: 500, coins: 750 }
-      ]
-    };
-
-    let meterTimer = null;
+    let seatBillingTimer = null;
+    let hostBillingTimer = null;
     let voiceActive = false;
     let micEnabled = true;
+
+    let appConfig = {
+      freeMode: false,
+      adminUpiId: '',
+      adminPayeeName: 'Pankhi Official',
+      paymentNote: 'Pankhi Coins Recharge',
+      whatsappNumber: '919756790689',
+      packs: [
+        { id: 'pack_50', rupees: 50, coins: 100 },
+        { id: 'pack_100', rupees: 100, coins: 200 },
+        { id: 'pack_500', rupees: 500, coins: 1000 }
+      ]
+    };
 
     let localAudioStream = null;
     let currentAudioChannel = null;
@@ -778,7 +871,7 @@
       el.textContent = text;
       el.classList.remove('hidden');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
     function setAudioBadge(label, active) {
@@ -786,6 +879,105 @@
       if (!el) return;
       el.textContent = label;
       el.style.color = active ? '#34d399' : '#cbd5e1';
+    }
+
+    // Auto Female Voice Verification (Web Audio Pitch & Live Speech Energy Check)
+    async function runAutoFemaleVoiceTest() {
+      const statusEl = document.getElementById('voiceTestStatus');
+      const btn = document.getElementById('runVoiceTestBtn');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'Mic Not Supported';
+        return showToast('इस ब्राउज़र में Mic सपोर्ट नहीं है');
+      }
+
+      try {
+        btn.disabled = true;
+        statusEl.style.color = '#22d3ee';
+        statusEl.textContent = 'सुन रहा है... 3.5 सेकंड बोलें';
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        src.connect(analyser);
+
+        const buf = new Float32Array(analyser.fftSize);
+        const pitches = [];
+        let voicedFrames = 0;
+
+        const estimatePitch = (samples, sampleRate) => {
+          let rms = 0;
+          for (let i = 0; i < samples.length; i++) rms += samples[i] * samples[i];
+          rms = Math.sqrt(rms / samples.length);
+          if (rms < 0.015) return -1;
+
+          let bestOffset = -1;
+          let bestCorr = 0;
+          const minOffset = Math.floor(sampleRate / 340);
+          const maxOffset = Math.floor(sampleRate / 75);
+
+          for (let offset = minOffset; offset <= maxOffset; offset++) {
+            let corr = 0;
+            for (let i = 0; i < samples.length - offset; i++) {
+              corr += samples[i] * samples[i + offset];
+            }
+            if (corr > bestCorr) {
+              bestCorr = corr;
+              bestOffset = offset;
+            }
+          }
+          if (bestOffset > 0 && bestCorr > 0.01) {
+            return sampleRate / bestOffset;
+          }
+          return -1;
+        };
+
+        const sampleInterval = setInterval(() => {
+          analyser.getFloatTimeDomainData(buf);
+          const p = estimatePitch(buf, ctx.sampleRate);
+          if (p > 75 && p < 340) {
+            voicedFrames++;
+            pitches.push(p);
+          }
+        }, 80);
+
+        await new Promise((r) => setTimeout(r, 3500));
+        clearInterval(sampleInterval);
+        stream.getTracks().forEach((t) => t.stop());
+        await ctx.close();
+        btn.disabled = false;
+
+        if (voicedFrames < 6 || pitches.length < 5) {
+          femaleVoiceVerified = false;
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = 'आवाज़ साफ़ नहीं आई, फिर बोलें';
+          return showToast('माइक के पास साफ़ आवाज़ में 3 सेकंड बोलें');
+        }
+
+        pitches.sort((a, b) => a - b);
+        const medianPitch = pitches[Math.floor(pitches.length / 2)];
+        femaleVoiceScore = Math.round(medianPitch);
+
+        // Female fundamental pitch typically >= 165 Hz
+        if (medianPitch >= 165) {
+          femaleVoiceVerified = true;
+          statusEl.style.color = '#34d399';
+          statusEl.textContent = `✅ Verified (${femaleVoiceScore} Hz)`;
+          showToast('Auto Voice Check सफल! अब आगे बढ़ें');
+        } else {
+          femaleVoiceVerified = false;
+          statusEl.style.color = '#f87171';
+          statusEl.textContent = `❌ Not Verified (${femaleVoiceScore} Hz)`;
+          showToast('आवाज़ Female रेंज में मैच नहीं हुई। सहायता के लिए WhatsApp करें।');
+        }
+      } catch (err) {
+        btn.disabled = false;
+        statusEl.style.color = '#f87171';
+        statusEl.textContent = 'Mic Permission Denied';
+        showToast('Mic permission Allow करें');
+      }
     }
 
     async function ensureLocalMic() {
@@ -867,14 +1059,16 @@
       chosenGender = g;
       document.getElementById('btnMale').classList.toggle('selected', g === 'male');
       document.getElementById('btnFemale').classList.toggle('selected', g === 'female');
+      document.getElementById('femaleVoiceVerifyBox').classList.toggle('hidden', g !== 'female');
     }
 
     function renderPacksUI() {
       const box = document.getElementById('packsListBox');
       if (!box) return;
       const packs = appConfig.packs || [
-        { id: 'pack_100', rupees: 100, coins: 250 },
-        { id: 'pack_500', rupees: 500, coins: 750 }
+        { id: 'pack_50', rupees: 50, coins: 100 },
+        { id: 'pack_100', rupees: 100, coins: 200 },
+        { id: 'pack_500', rupees: 500, coins: 1000 }
       ];
       box.innerHTML = packs.map((p) => `
         <div class="pack-item">
@@ -886,11 +1080,8 @@
         </div>
       `).join('');
 
-      document.getElementById('paymentUpiPreview').textContent = appConfig.adminUpiId
-        ? `UPI: ${appConfig.adminUpiId}`
-        : 'UPI Ready';
       document.getElementById('paymentInstructionBox').textContent = appConfig.adminUpiId
-        ? `${appConfig.adminPayeeName || 'Pankhi'} • UPI: ${appConfig.adminUpiId} (${appConfig.paymentNote || ''})`
+        ? `${appConfig.adminPayeeName || 'Pankhi Official'} • UPI: ${appConfig.adminUpiId} (${appConfig.paymentNote || ''})`
         : '';
     }
 
@@ -902,6 +1093,10 @@
           appConfig = data;
           freeMode = Boolean(data.freeMode);
           renderPacksUI();
+          const wa = String(data.whatsappNumber || '919756790689').replace(/\D/g, '');
+          const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent('नमस्ते, मुझे Pankhi ऐप में सहायता चाहिए।')}`;
+          document.getElementById('signupWaLink').href = waUrl;
+          document.getElementById('insideWaLink').href = waUrl;
         }
       } catch (_) {}
     }
@@ -911,11 +1106,17 @@
       heartbeatTimer = setInterval(async () => {
         if (!me?._id) return;
         try {
-          await fetch('/api/presence/ping', {
+          const res = await fetch('/api/presence/ping', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ userId: me._id })
           });
+          const data = await res.json();
+          if (data.success && me) {
+            me.coins = data.coins;
+            me.earnedCoins = data.earnedCoins;
+            refreshHeader();
+          }
         } catch (_) {}
       }, 15000);
     }
@@ -923,33 +1124,34 @@
     function refreshHeader() {
       if (!me) return;
       const badge = document.getElementById('walletBadge');
-      if (freeMode) {
-        badge.textContent = me.gender === 'male' ? `🪙 ${me.coins}` : `₹${me.earnings || 0}`;
+      if (me.gender === 'male') {
+        badge.textContent = `🪙 ${me.coins || 0} Coins`;
+        document.getElementById('maleDepositPanel').classList.remove('hidden');
+        document.getElementById('femaleWithdrawPanel').classList.add('hidden');
       } else {
-        badge.textContent = me.gender === 'male' ? `🪙 ${me.coins} Coins` : `₹${me.earnings || 0}`;
+        const ec = me.earnedCoins || 0;
+        badge.textContent = `🪙 ${ec} Earned`;
+        document.getElementById('maleDepositPanel').classList.add('hidden');
+        document.getElementById('femaleWithdrawPanel').classList.remove('hidden');
+        document.getElementById('femaleEarnedCoinsText').textContent = `${ec} Coins`;
+        document.getElementById('femaleEarnedRupeesText').textContent = `₹${(ec / 2).toFixed(2)}`;
+        if (me.upiId) document.getElementById('upiField').value = me.upiId;
       }
-      document.getElementById('earningAmount').textContent = `₹${me.earnings || 0}`;
-      if (me.upiId) document.getElementById('upiField').value = me.upiId;
       document.getElementById('userSubline').textContent = `${me.name} • Online`;
       document.getElementById('createRoomBox').classList.toggle('hidden', me.gender !== 'female');
     }
 
-    function showDeviceLockAlert(msgText, contactVal) {
+    function showDeviceLockAlert(msgText, waNum) {
       const box = document.getElementById('deviceLockBox');
       const msgEl = document.getElementById('deviceLockMsg');
       const actEl = document.getElementById('adminContactAction');
       box.classList.remove('hidden');
       msgEl.textContent = msgText;
 
-      const cleanNum = String(contactVal || appConfig.adminContact || '').replace(/[^0-9]/g, '');
-      if (cleanNum) {
-        actEl.innerHTML = `
-          <a class="pill-btn" style="text-decoration:none;" href="tel:${cleanNum}">📞 Admin को कॉल करें</a>
-          <a class="pill-btn" style="text-decoration:none;" target="_blank" href="https://wa.me/${cleanNum}?text=${encodeURIComponent('नमस्ते, Pankhi ऐप में दूसरी ID / Device Approval के लिए संपर्क किया है।')}">💬 WhatsApp करें</a>
-        `;
-      } else {
-        actEl.innerHTML = `<span style="color:var(--sub);">कृपया Admin से संपर्क करें।</span>`;
-      }
+      const cleanNum = String(waNum || appConfig.whatsappNumber || '919756790689').replace(/\D/g, '');
+      actEl.innerHTML = `
+        <a class="pill-btn live-pulse" target="_blank" href="https://wa.me/${cleanNum}?text=${encodeURIComponent('नमस्ते, Pankhi ऐप में डिवाइस रीसेट / ID अप्रूवल के लिए संपर्क किया है।')}">💬 WhatsApp सपोर्ट (9756790689)</a>
+      `;
     }
 
     async function startSession() {
@@ -957,6 +1159,10 @@
       const phone = document.getElementById('inpPhone').value.trim();
       const language = document.getElementById('inpLang').value;
       if (!name || !phone) return showToast('नाम और मोबाइल नंबर ज़रूरी है');
+
+      if (chosenGender === 'female' && !femaleVoiceVerified) {
+        return showToast('पहले Auto Female Voice Check पूरा करें');
+      }
 
       document.getElementById('deviceLockBox').classList.add('hidden');
 
@@ -968,14 +1174,16 @@
           phone,
           gender: chosenGender,
           language,
-          deviceId: myDeviceId
+          deviceId: myDeviceId,
+          voiceVerified: femaleVoiceVerified,
+          voiceScore: femaleVoiceScore
         })
       });
       const data = await res.json();
 
       if (!data.success) {
         if (data.blockedByDevice) {
-          showDeviceLockAlert(data.error, data.adminContact);
+          showDeviceLockAlert(data.error, data.whatsappNumber);
           return;
         }
         return showToast(data.error || 'Login failed');
@@ -992,8 +1200,9 @@
       refreshHeader();
       renderPacksUI();
       await fetchSocialPeople();
+      if (me.gender === 'female') await loadFemaleWithdrawals();
       openScreen(isSecretAdminUrl ? 'admin' : 'room');
-      showToast(`${me.name}, Pankhi में आपका स्वागत है!`);
+      showToast(`${me.name}, स्वागत है! 50 Coins बैलेंस तैयार है।`);
     }
 
     function openScreen(name) {
@@ -1008,7 +1217,67 @@
         if (dck) dck.classList.toggle('active', s === name);
       });
       if (name === 'people') fetchSocialPeople();
-      if (name === 'wallet') renderPacksUI();
+      if (name === 'wallet') {
+        renderPacksUI();
+        if (me?.gender === 'female') loadFemaleWithdrawals();
+      }
+    }
+
+    // Seat & Host Billing Timers
+    function stopAllBillingTimers() {
+      if (seatBillingTimer) clearInterval(seatBillingTimer);
+      if (hostBillingTimer) clearInterval(hostBillingTimer);
+      seatBillingTimer = null;
+      hostBillingTimer = null;
+    }
+
+    async function chargeMaleSeatMinute() {
+      if (!me || me.gender !== 'male') return true;
+      const res = await fetch('/api/billing/seat-minute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, roomId: currentRoomId })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        stopAllBillingTimers();
+        leaveAudioChannel();
+        showToast('Coins कम हैं (4 Coins/min चाहिए)। कृपया रिचार्ज करें।');
+        openScreen('wallet');
+        return false;
+      }
+      if (!data.freeMode) {
+        me.coins = data.coins;
+        refreshHeader();
+        showToast('-4 Coins (Seat Minute)');
+      }
+      return true;
+    }
+
+    function startMaleSeatBilling() {
+      if (seatBillingTimer) clearInterval(seatBillingTimer);
+      chargeMaleSeatMinute();
+      seatBillingTimer = setInterval(chargeMaleSeatMinute, 60000);
+    }
+
+    async function creditFemaleHostMinute() {
+      if (!me || me.gender !== 'female') return;
+      const res = await fetch('/api/billing/host-minute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, roomId: currentRoomId })
+      });
+      const data = await res.json();
+      if (data.success && !data.freeMode) {
+        me.earnedCoins = data.earnedCoins;
+        refreshHeader();
+        showToast('+2 Coins जुड़े (Host Earning)');
+      }
+    }
+
+    function startFemaleHostBilling() {
+      if (hostBillingTimer) clearInterval(hostBillingTimer);
+      hostBillingTimer = setInterval(creditFemaleHostMinute, 60000);
     }
 
     function renderRoomsPills() {
@@ -1036,17 +1305,17 @@
       const title = inp.value.trim() || `${me.name} का Room`;
       socket.emit('room:create', { userId: me._id, name: me.name, title });
       inp.value = '';
+      startFemaleHostBilling();
       showToast('आपका नया Room बन गया!');
     }
 
     function updateMicButtons() {
       const label = micEnabled ? '🎤 Mic On' : '🔇 Mic Off';
-      ['micBtn'].forEach((id) => {
-        const b = document.getElementById(id);
-        if (!b) return;
+      const b = document.getElementById('micBtn');
+      if (b) {
         b.textContent = label;
         b.classList.toggle('muted-state', !micEnabled);
-      });
+      }
     }
 
     async function toggleMic() {
@@ -1084,6 +1353,7 @@
           card.onclick = () => {
             if (h.userId === String(me?._id)) {
               socket.emit('room:leave_host', { roomId: currentRoomId, userId: me._id });
+              stopAllBillingTimers();
               if (!voiceActive) leaveAudioChannel();
             }
           };
@@ -1106,7 +1376,8 @@
               language: me.language
             });
             await joinAudioChannel('audio_' + currentRoomId);
-            showToast(`Host Seat #${hIdx + 1} पर आप Host हैं!`);
+            startFemaleHostBilling();
+            showToast(`Host Seat #${hIdx + 1} पर आप Host हैं! (+2 Coins/min)`);
           };
         }
         hostGrid.appendChild(card);
@@ -1132,6 +1403,7 @@
           cell.onclick = () => {
             if (seat.userId === String(me?._id)) {
               socket.emit('room:leave_seat', { roomId: currentRoomId, userId: me._id });
+              stopAllBillingTimers();
               if (!voiceActive) leaveAudioChannel();
             }
           };
@@ -1143,12 +1415,19 @@
           `;
           cell.onclick = async () => {
             if (!me) return;
+            if (!freeMode && me.gender === 'male' && (me.coins || 0) < 4) {
+              showToast('सीट पर बैठने के लिए कम से कम 4 Coins चाहिए');
+              return openScreen('wallet');
+            }
             socket.emit('room:take_seat', {
               roomId: currentRoomId,
               seatIndex: i,
               user: { userId: me._id, name: me.name, gender: me.gender }
             });
             await joinAudioChannel('audio_' + currentRoomId);
+            if (me.gender === 'male') {
+              startMaleSeatBilling();
+            }
             showToast(`Seat #${i + 1} ली गई • Mic Live`);
           };
         }
@@ -1185,6 +1464,27 @@
       inp.value = '';
     }
 
+    async function toggleVoiceSession() {
+      if (!me) return;
+      if (voiceActive) {
+        voiceActive = false;
+        leaveAudioChannel();
+        const btn = document.getElementById('voiceBtn');
+        btn.textContent = '🎙️ Voice Chat Start';
+        btn.classList.remove('live-pulse');
+        showToast('Voice Chat बंद');
+        return;
+      }
+      const joined = await joinAudioChannel('audio_' + currentRoomId);
+      if (!joined) return;
+      voiceActive = true;
+      const btn = document.getElementById('voiceBtn');
+      btn.textContent = '⏹️ Voice Chat Stop';
+      btn.classList.add('live-pulse');
+      showToast('Voice Chat शुरू • Mic On');
+    }
+
+    // Social: Follow, Block/Unblock, Online/Offline, Personal Chat
     async function fetchSocialPeople() {
       if (!me) return;
       try {
@@ -1192,8 +1492,10 @@
         const data = await res.json();
         if (!data.success) return;
         followingIds = (data.followingIds || []).map(String);
+        blockedIds = (data.blockedIds || []).map(String);
         onlinePeople = data.onlinePeople || [];
         followedPeople = data.followedPeople || [];
+        blockedPeople = data.blockedPeople || [];
         renderSocialLists();
       } catch (_) {}
     }
@@ -1201,10 +1503,13 @@
     function renderSocialLists() {
       const fBox = document.getElementById('followingListBox');
       const dBox = document.getElementById('onlineDiscoverBox');
+      const bBox = document.getElementById('blockedListBox');
+
       document.getElementById('followingCountBadge').textContent = `${followedPeople.length}`;
+      document.getElementById('blockedCountBadge').textContent = `${blockedPeople.length}`;
 
       if (!followedPeople.length) {
-        fBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी आपने किसी को फॉलो नहीं किया है। नीचे Online लिस्ट से फॉलो करें।</div>';
+        fBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी आपने किसी को फॉलो नहीं किया है।</div>';
       } else {
         fBox.innerHTML = followedPeople.map((p) => {
           const isOn = Boolean(p.isOnline);
@@ -1214,9 +1519,10 @@
                 <div style="font-weight:800; font-size:13px;">${p.name} <span class="status-dot ${isOn ? 'status-online' : 'status-offline'}">• ${isOn ? 'Online' : 'Offline'}</span></div>
                 <div style="font-size:11px; color:var(--sub);">${p.language || 'Hindi'}</div>
               </div>
-              <div style="display:flex; gap:6px;">
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button class="pill-btn" onclick='openDmWith(${JSON.stringify(p)})'>Chat</button>
                 <button class="pill-btn" onclick="toggleFollow('${p._id}')">Unfollow</button>
+                <button class="pill-btn muted-state" onclick="toggleBlock('${p._id}')">Block</button>
               </div>
             </div>
           `;
@@ -1234,13 +1540,28 @@
                 <div style="font-weight:800; font-size:13px;">${p.name} <span class="status-dot status-online">• Online</span></div>
                 <div style="font-size:11px; color:var(--sub);">${p.language || 'Hindi'}</div>
               </div>
-              <div style="display:flex; gap:6px;">
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 ${isFollowed ? `<button class="pill-btn" onclick='openDmWith(${JSON.stringify(p)})'>Chat</button>` : ''}
                 <button class="pill-btn ${isFollowed ? 'live-pulse' : ''}" onclick="toggleFollow('${p._id}')">${isFollowed ? 'Following' : 'Follow'}</button>
+                <button class="pill-btn muted-state" onclick="toggleBlock('${p._id}')">Block</button>
               </div>
             </div>
           `;
         }).join('');
+      }
+
+      if (!blockedPeople.length) {
+        bBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">कोई ब्लॉक यूज़र नहीं है।</div>';
+      } else {
+        bBox.innerHTML = blockedPeople.map((p) => `
+          <div class="person-card">
+            <div>
+              <div style="font-weight:800; font-size:13px;">${p.name}</div>
+              <div style="font-size:11px; color:var(--sub);">Blocked</div>
+            </div>
+            <button class="pill-btn" onclick="toggleBlock('${p._id}')">Unblock</button>
+          </div>
+        `).join('');
       }
     }
 
@@ -1256,6 +1577,23 @@
         followingIds = (data.following || []).map(String);
         await fetchSocialPeople();
         showToast(data.isFollowing ? `${data.targetName} को Follow किया` : `${data.targetName} को Unfollow किया`);
+      }
+    }
+
+    async function toggleBlock(targetUserId) {
+      if (!me) return;
+      const res = await fetch('/api/block/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, targetUserId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (activeDmPartner && String(activeDmPartner._id) === String(targetUserId)) {
+          closeDmChat();
+        }
+        await fetchSocialPeople();
+        showToast(data.isBlocked ? `${data.targetName} को Block कर दिया` : `${data.targetName} को Unblock कर दिया`);
       }
     }
 
@@ -1298,15 +1636,22 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           senderId: me._id,
-          senderName: me.name,
           receiverId: activeDmPartner._id,
           text: inp.value
         })
       });
       const data = await res.json();
-      if (data.success) {
-        inp.value = '';
+      if (!data.success) {
+        showToast(data.error || 'मैसेज नहीं भेजा जा सका');
+        if (data.lowCoins) openScreen('wallet');
+        return;
       }
+      inp.value = '';
+      me.coins = data.coins;
+      me.earnedCoins = data.earnedCoins;
+      refreshHeader();
+      if (data.coinsDeducted > 0) showToast(`-${data.coinsDeducted} Coins (4 Messages)`);
+      if (data.earnedAdded > 0) showToast(`+${data.earnedAdded} Coin (4 Replies Reward)`);
     }
 
     function getPairChannel(id1, id2) {
@@ -1315,89 +1660,27 @@
 
     async function startDmCall() {
       if (!me || !activeDmPartner) return;
+      if (!freeMode && me.gender === 'male' && (me.coins || 0) < 4) {
+        showToast('कॉल के लिए कम से कम 4 Coins चाहिए');
+        return openScreen('wallet');
+      }
       const joined = await joinAudioChannel(getPairChannel(me._id, activeDmPartner._id));
       if (!joined) return;
-
-      const firstHost = (room.hostSeats || []).find(Boolean);
-      if (!freeMode && me.gender === 'male' && firstHost?.userId) {
-        const ok = await billOneMinute(firstHost.userId, 'private');
-        if (!ok) return;
-        startVoiceMeter(firstHost.userId, 'private');
-      }
+      if (me.gender === 'male') startMaleSeatBilling();
       document.getElementById('dmCallBar').classList.remove('hidden');
       showToast(`${activeDmPartner.name} से कॉल शुरू`);
     }
 
     function hangupPrivateCall() {
-      stopVoiceMeter();
+      stopAllBillingTimers();
       leaveAudioChannel();
       document.getElementById('dmCallBar').classList.add('hidden');
       showToast('Call समाप्त');
     }
 
-    async function billOneMinute(femaleUserId, mode) {
-      if (!me || !femaleUserId) return true;
-      const res = await fetch('/api/billing/minute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ maleUserId: me._id, femaleUserId, mode })
-      });
-      const data = await res.json();
-      if (!data.success) {
-        stopVoiceMeter();
-        leaveAudioChannel();
-        showToast('Balance कम है');
-        openScreen('wallet');
-        return false;
-      }
-      if (data.freeMode) return true;
-      if (me.gender === 'male') {
-        me.coins = data.maleCoins;
-        refreshHeader();
-      }
-      return true;
-    }
-
-    function startVoiceMeter(femaleUserId, mode) {
-      stopVoiceMeter();
-      meterTimer = setInterval(() => billOneMinute(femaleUserId, mode), 60000);
-    }
-
-    function stopVoiceMeter() {
-      if (meterTimer) clearInterval(meterTimer);
-      meterTimer = null;
-      voiceActive = false;
-      const btn = document.getElementById('voiceBtn');
-      btn.textContent = '🎙️ Voice Chat Start';
-      btn.classList.remove('live-pulse');
-    }
-
-    async function toggleVoiceSession() {
-      if (!me) return;
-      if (voiceActive) {
-        stopVoiceMeter();
-        leaveAudioChannel();
-        showToast('Voice Chat बंद');
-        return;
-      }
-      const joined = await joinAudioChannel('audio_' + currentRoomId);
-      if (!joined) return;
-
-      const firstHost = (room.hostSeats || []).find(Boolean);
-      if (!freeMode && me.gender === 'male' && firstHost?.userId) {
-        const ok = await billOneMinute(firstHost.userId, 'room');
-        if (!ok) return;
-        startVoiceMeter(firstHost.userId, 'room');
-      }
-      voiceActive = true;
-      const btn = document.getElementById('voiceBtn');
-      btn.textContent = '⏹️ Voice Chat Stop';
-      btn.classList.add('live-pulse');
-      showToast('Voice Chat शुरू • Mic On');
-    }
-
+    // Wallet: Male Deposit & Female Withdrawal
     async function rechargePack(packId) {
-      if (!me) return;
+      if (!me || me.gender !== 'male') return;
       if (appConfig.adminUpiId) {
         showToast(`UPI: ${appConfig.adminUpiId}`);
       }
@@ -1407,14 +1690,14 @@
         body: JSON.stringify({ userId: me._id, packId })
       });
       const data = await res.json();
-      if (!data.success) return showToast(data.error || 'Recharge failed');
+      if (!data.success) return showToast(data.error || 'Deposit failed');
       me = data.user;
       refreshHeader();
       showToast(`+${data.addedCoins} Coins जुड़ गए!`);
     }
 
     async function saveHostUpi() {
-      if (!me) return;
+      if (!me || me.gender !== 'female') return;
       const upiId = document.getElementById('upiField').value.trim();
       const res = await fetch('/api/host/upi', {
         method: 'POST',
@@ -1428,6 +1711,46 @@
       }
     }
 
+    async function requestFemaleWithdraw() {
+      if (!me || me.gender !== 'female') return;
+      const coinsToWithdraw = Number(document.getElementById('withdrawCoinsInp').value) || 0;
+      const res = await fetch('/api/female/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: me._id, coinsToWithdraw })
+      });
+      const data = await res.json();
+      if (!data.success) return showToast(data.error || 'Withdrawal failed');
+      me = data.user;
+      refreshHeader();
+      document.getElementById('withdrawCoinsInp').value = '';
+      await loadFemaleWithdrawals();
+      showToast('Withdrawal Request भेज दी गई!');
+    }
+
+    async function loadFemaleWithdrawals() {
+      if (!me || me.gender !== 'female') return;
+      const res = await fetch('/api/female/withdrawals?userId=' + encodeURIComponent(me._id));
+      const data = await res.json();
+      const box = document.getElementById('femaleWithdrawHistoryBox');
+      if (!data.withdrawals || !data.withdrawals.length) {
+        box.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी कोई Withdrawal रिक्वेस्ट नहीं है।</div>';
+        return;
+      }
+      box.innerHTML = data.withdrawals.map((w) => `
+        <div class="user-row">
+          <div>
+            <strong>₹${w.rupeesAmount}</strong> (${w.coinsAmount} Coins) • ${w.upiId}
+            <div style="font-size:11px; color:var(--sub);">${w.adminNote || ''}</div>
+          </div>
+          <span style="font-weight:800; color:${w.status === 'paid' ? '#34d399' : w.status === 'rejected' ? '#f87171' : '#fbbf24'};">
+            ${w.status.toUpperCase()}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    // Admin Dashboard
     async function loadAdminDashboard() {
       const pin = document.getElementById('adminPinInp').value.trim();
       const res = await fetch('/api/admin/dashboard', {
@@ -1441,14 +1764,31 @@
       const cfg = data.config;
       freeMode = Boolean(cfg.freeMode);
       document.getElementById('adminControlsBox').classList.remove('hidden');
-      document.getElementById('adminContactInp').value = cfg.adminContact || '';
+      document.getElementById('systemSavingsBadge').textContent = `Savings: ${cfg.systemSavedCoins || 0} Coins`;
       document.getElementById('adminFreeModeSel').value = String(Boolean(cfg.freeMode));
+      document.getElementById('adminWaInp').value = cfg.whatsappNumber || '919756790689';
       document.getElementById('adminUpiInp').value = cfg.adminUpiId || '';
-      document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi';
+      document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi Official';
       document.getElementById('adminNoteInp').value = cfg.paymentNote || '';
-      document.getElementById('pack100CoinsInp').value = cfg.pack100Coins || 250;
-      document.getElementById('pack500CoinsInp').value = cfg.pack500Coins || 750;
-      document.getElementById('adminModeLabel').textContent = cfg.freeMode ? 'FREE MODE' : 'CHARGE MODE';
+
+      const wds = data.withdrawals || [];
+      document.getElementById('adminWdCount').textContent = `${wds.length}`;
+      document.getElementById('adminWithdrawalsList').innerHTML = !wds.length
+        ? '<div style="font-size:12px; color:var(--sub);">कोई Withdrawal रिक्वेस्ट नहीं।</div>'
+        : wds.map((w) => `
+          <div class="user-row">
+            <div>
+              <strong>${w.userName}</strong> (${w.phone}) • <strong>₹${w.rupeesAmount}</strong>
+              <div style="color:var(--aqua); font-size:11px;">UPI: ${w.upiId} • Status: ${w.status}</div>
+            </div>
+            ${w.status === 'pending' ? `
+              <div style="display:flex; gap:5px;">
+                <button class="pill-btn live-pulse" onclick="handleWithdrawal('${w._id}', 'paid')">Mark Paid</button>
+                <button class="pill-btn muted-state" onclick="handleWithdrawal('${w._id}', 'rejected')">Reject</button>
+              </div>
+            ` : `<span>${w.status.toUpperCase()}</span>`}
+          </div>
+        `).join('');
 
       const users = data.users || [];
       document.getElementById('adminUserCount').textContent = `${users.length} Users`;
@@ -1457,16 +1797,31 @@
           <div>
             <strong>${u.name}</strong> (${u.gender}) • ${u.phone}
             <div style="color:var(--sub); font-size:11px;">
-              ${u.isOnline ? 'Online' : 'Offline'} • Dev: ${u.deviceId ? 'Locked' : 'Reset'} • ${u.deviceApproved ? 'Approved' : 'Pending'}
+              ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
             </div>
           </div>
-          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
             <button class="pill-btn" onclick="deviceAction('${u._id}', 'approve')">Approve</button>
             <button class="pill-btn" onclick="deviceAction('${u._id}', 'reset')">Reset Dev</button>
+            <button class="pill-btn muted-state" onclick="deviceAction('${u._id}', 'ban')">${u.isBanned ? 'Unban' : 'Ban'}</button>
             <button class="pill-btn" onclick="deleteAdminUser('${u._id}')">Del</button>
           </div>
         </div>
       `).join('');
+    }
+
+    async function handleWithdrawal(withdrawalId, status) {
+      const pin = document.getElementById('adminPinInp').value.trim();
+      const res = await fetch('/api/admin/withdrawal-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin, withdrawalId, status })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast(status === 'paid' ? 'Paid मार्क हो गया' : 'Reject हो गया');
+        await loadAdminDashboard();
+      }
     }
 
     async function deviceAction(userId, action) {
@@ -1478,7 +1833,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast(action === 'reset' ? 'Device Reset हो गया' : 'Approve हो गया');
+        showToast('अपडेट हो गया');
         await loadAdminDashboard();
       }
     }
@@ -1492,7 +1847,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast('सभी पुराने यूज़र्स Offline हो गए');
+        showToast('सभी यूज़र्स Offline हो गए');
         await loadAdminDashboard();
       }
     }
@@ -1515,15 +1870,11 @@
       const pin = document.getElementById('adminPinInp').value.trim();
       const body = {
         pin,
-        adminContact: document.getElementById('adminContactInp').value.trim(),
         freeMode: document.getElementById('adminFreeModeSel').value === 'true',
+        whatsappNumber: document.getElementById('adminWaInp').value.trim(),
         adminUpiId: document.getElementById('adminUpiInp').value.trim(),
         adminPayeeName: document.getElementById('adminPayeeInp').value.trim(),
-        paymentNote: document.getElementById('adminNoteInp').value.trim(),
-        pack100Rupees: 100,
-        pack100Coins: Number(document.getElementById('pack100CoinsInp').value) || 250,
-        pack500Rupees: 500,
-        pack500Coins: Number(document.getElementById('pack500CoinsInp').value) || 750
+        paymentNote: document.getElementById('adminNoteInp').value.trim()
       };
 
       const res = await fetch('/api/admin/settings', {
@@ -1535,12 +1886,12 @@
       if (!data.success) return showToast(data.error || 'Save failed');
 
       freeMode = Boolean(data.config.freeMode);
-      document.getElementById('adminModeLabel').textContent = freeMode ? 'FREE MODE' : 'CHARGE MODE';
       await fetchPublicConfig();
       refreshHeader();
-      showToast('सेटिंग्स व कांटेक्ट सेव हो गए!');
+      showToast('सभी सेटिंग्स सेव हो गईं!');
     }
 
+    // Socket Listeners
     socket.on('webrtc:peer_joined', async ({ socketId }) => {
       const pc = createPeerConnection(socketId);
       const offer = await pc.createOffer();
@@ -1634,8 +1985,9 @@
         ...appConfig,
         ...cfg,
         packs: [
-          { id: 'pack_100', rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 250 },
-          { id: 'pack_500', rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 750 }
+          { id: 'pack_50', rupees: cfg.pack50Rupees || 50, coins: cfg.pack50Coins || 100 },
+          { id: 'pack_100', rupees: cfg.pack100Rupees || 100, coins: cfg.pack100Coins || 200 },
+          { id: 'pack_500', rupees: cfg.pack500Rupees || 500, coins: cfg.pack500Coins || 1000 }
         ]
       };
       renderPacksUI();
