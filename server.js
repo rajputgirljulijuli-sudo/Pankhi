@@ -19,7 +19,7 @@ app.use(express.static(__dirname));
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 
-// 2 days free mode flag -> set to false after 2 days to enable ₹2/min deduction & ₹1/min earning
+// Keep true for initial free launch; set to false later to activate ₹2/min deduction & ₹1/min earning
 const FREE_MODE_ENABLED = true;
 
 if (!MONGO_URI) {
@@ -52,7 +52,6 @@ let roomState = {
   lastReaction: null
 };
 
-// ₹2 per minute equivalent in coins (5 coins per ₹2 on ₹100 = 250 coins base)
 function rupeesToCoinsToDeduct(rupees = 2) {
   return Math.max(1, Math.round(rupees * 2.5));
 }
@@ -63,18 +62,6 @@ app.get('/api/health', (req, res) => {
     app: 'Pankhi',
     freeMode: FREE_MODE_ENABLED,
     dbConnected: mongoose.connection.readyState === 1
-  });
-});
-
-app.get('/api/config', (req, res) => {
-  res.json({
-    freeMode: FREE_MODE_ENABLED,
-    maleRatePerMinRupees: 2,
-    femaleEarnPerMinRupees: 1,
-    packs: [
-      { id: 'pack_100', rupees: 100, coins: 250, label: 'Starter Pack' },
-      { id: 'pack_500', rupees: 500, coins: 750, label: 'Power Pack' }
-    ]
   });
 });
 
@@ -183,7 +170,6 @@ app.post('/api/host/upi', async (req, res) => {
   }
 });
 
-// Billing endpoint: free during initial 2 days; charges ₹2/min & pays ₹1/min once FREE_MODE_ENABLED is false
 app.post('/api/billing/minute', async (req, res) => {
   try {
     const { maleUserId, femaleUserId, mode } = req.body;
@@ -303,6 +289,33 @@ io.on('connection', (socket) => {
     };
     roomState.messages = [...roomState.messages.slice(-39), msg];
     io.emit('room:chat', msg);
+  });
+
+  // WebRTC Audio Signaling (Room + 1-on-1 Call)
+  socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
+    socket.join(channel);
+    socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId, name });
+  });
+
+  socket.on('webrtc:leave_audio', ({ channel }) => {
+    socket.leave(channel);
+    socket.to(channel).emit('webrtc:peer_left', { socketId: socket.id });
+  });
+
+  socket.on('webrtc:offer', ({ to, offer, fromName }) => {
+    io.to(to).emit('webrtc:offer', { from: socket.id, offer, fromName });
+  });
+
+  socket.on('webrtc:answer', ({ to, answer }) => {
+    io.to(to).emit('webrtc:answer', { from: socket.id, answer });
+  });
+
+  socket.on('webrtc:ice', ({ to, candidate }) => {
+    io.to(to).emit('webrtc:ice', { from: socket.id, candidate });
+  });
+
+  socket.on('disconnect', () => {
+    socket.broadcast.emit('webrtc:peer_left', { socketId: socket.id });
   });
 });
 
