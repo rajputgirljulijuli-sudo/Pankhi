@@ -14,7 +14,7 @@ const io = new Server(server, {
 });
 
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '12mb' }));
 app.use(express.static(__dirname));
 
 const PORT = process.env.PORT || 3000;
@@ -51,6 +51,7 @@ const userSchema = new mongoose.Schema({
   failedLoginAttempts: { type: Number, default: 0 },
   loginLockUntil: { type: Number, default: 0 },
   gender: { type: String, enum: ['male', 'female'], required: true },
+  isRj: { type: Boolean, default: false },
   avatar: { type: String, default: '' },
   language: { type: String, default: 'Hindi' },
   deviceId: { type: String, default: '' },
@@ -103,11 +104,8 @@ const dmSchema = new mongoose.Schema({
   msgType: { type: String, enum: ['text', 'image', 'audio'], default: 'text' },
   text: { type: String, default: '' },
   mediaData: { type: String, default: '' },
-  mediaDeleted: { type: Boolean, default: false },
   unlockedBy: [{ type: String }],
-  viewedBy: [{ type: String }],
-  time: { type: String, required: true },
-  expiresAt: { type: Date, default: () => new Date(Date.now() + 24 * 60 * 60 * 1000) }
+  time: { type: String, required: true }
 }, { timestamps: true });
 
 const DirectMessage = mongoose.model('DirectMessage', dmSchema);
@@ -220,9 +218,10 @@ function detectContactOrSocialLeak(rawText) {
   return null;
 }
 
-function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender) {
+function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender, roomType = 'voice') {
   return {
     roomId,
+    roomType: roomType === 'rj' ? 'rj' : 'voice',
     title,
     createdBy: creatorId || null,
     createdByName: creatorName || 'Pankhi',
@@ -230,13 +229,15 @@ function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender) {
     createdAt: Date.now(),
     hostSeats: [null, null],
     seats: Array(6).fill(null),
+    seatRequests: [],
     kickedUsers: {},
     messages: []
   };
 }
 
 let roomsMap = {
-  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Pankhi', 'room')
+  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Pankhi', 'room', 'voice'),
+  'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj', 'rj')
 };
 
 function isUserSeatedInRoom(r, userId) {
@@ -251,7 +252,7 @@ function cleanupEmptyDynamicRooms() {
   const now = Date.now();
   let listChanged = false;
   Object.keys(roomsMap).forEach((rid) => {
-    if (rid === 'pankhi-main-room') return;
+    if (rid === 'pankhi-main-room' || rid === 'pankhi-rj-studio') return;
     const r = roomsMap[rid];
     const hasHost = (r.hostSeats || []).some(Boolean);
     const hasSeat = (r.seats || []).some(Boolean);
@@ -269,12 +270,14 @@ function cleanupEmptyDynamicRooms() {
 function sanitizeRoomForClient(r) {
   return {
     roomId: r.roomId,
+    roomType: r.roomType || 'voice',
     title: r.title,
     createdBy: r.createdBy,
     createdByName: r.createdByName,
     createdByGender: r.createdByGender,
     hostSeats: r.hostSeats,
     seats: r.seats,
+    seatRequests: r.seatRequests || [],
     messages: r.messages || []
   };
 }
@@ -291,6 +294,7 @@ function getRoomsList() {
 
     return {
       roomId: r.roomId,
+      roomType: r.roomType || 'voice',
       title: r.title,
       ownerName: displayOwnerName,
       ownerGender: activeHost ? 'female' : (r.createdByGender || (activeOccupant ? activeOccupant.gender : 'room')),
@@ -323,6 +327,7 @@ function removeUserFromAllRooms(uid) {
       }
       return s;
     });
+    r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
     if (roomChanged) {
       anyChanged = true;
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -340,19 +345,11 @@ function getPairKey(id1, id2) {
   return [String(id1), String(id2)].sort().join('__');
 }
 
-async function pruneExpiredMediaAndStaleUsers() {
+async function pruneStaleUsers() {
   cleanupEmptyDynamicRooms();
   if (mongoose.connection.readyState !== 1) return;
   const cutoff = new Date(Date.now() - 25000);
   try {
-    const expiredMedia = await DirectMessage.updateMany(
-      { mediaDeleted: false, expiresAt: { $lte: new Date() } },
-      { $set: { mediaData: '', mediaDeleted: true } }
-    );
-    if (expiredMedia.modifiedCount > 0) {
-      io.emit('dm:media_pruned');
-    }
-
     const staleUsers = await User.find({ isOnline: true, lastSeen: { $lt: cutoff } }).select('_id');
     if (staleUsers.length > 0) {
       const ids = staleUsers.map((u) => u._id);
@@ -363,7 +360,10 @@ async function pruneExpiredMediaAndStaleUsers() {
   } catch (_) {}
 }
 
-setInterval(pruneExpiredMediaAndStaleUsers, 12000);
+setInterval(pruneStaleUsers, 12000);
+
+// Track active private calls for accurate per-minute billing
+const activeCallsMap = new Map(); // callKey -> { callerId, calleeId, callType, startedAt, lastBilledAt }
 
 app.get('/api/health', async (req, res) => {
   const cfg = await getConfig();
@@ -523,6 +523,7 @@ app.post('/api/auth/enter', async (req, res) => {
         name: String(name).trim(),
         passwordHash: incomingHash,
         gender,
+        isRj: false,
         avatar: avatar || '',
         language: language || 'Hindi',
         deviceId: cleanDevice,
@@ -588,10 +589,10 @@ app.get('/api/profile/summary', async (req, res) => {
     if (!me) return res.status(404).json({ error: 'User not found' });
 
     const followingDocs = (me.following || []).length
-      ? await User.find({ _id: { $in: me.following } }).select('name gender avatar isOnline')
+      ? await User.find({ _id: { $in: me.following } }).select('name gender isRj avatar isOnline')
       : [];
 
-    const followerDocs = await User.find({ following: String(me._id) }).select('name gender avatar isOnline');
+    const followerDocs = await User.find({ following: String(me._id) }).select('name gender isRj avatar isOnline');
 
     res.json({
       success: true,
@@ -619,6 +620,7 @@ app.post('/api/presence/ping', async (req, res) => {
       earnedCoins: u?.earnedCoins ?? 0,
       referralBonusRupees: u?.referralBonusRupees ?? 0,
       referredCount: u?.referredCount ?? 0,
+      isRj: Boolean(u?.isRj),
       isBanned: Boolean(u?.isBanned)
     });
   } catch (_) {
@@ -682,6 +684,51 @@ app.post('/api/room/gift', async (req, res) => {
       gift,
       coins: sender.coins,
       earnedCoins: sender.earnedCoins
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Per-minute billing for Voice Call (4 coins male / 2 coins female) and Video Call (50 coins male / 10 coins female)
+app.post('/api/call/minute', async (req, res) => {
+  try {
+    const { callerId, calleeId, callType } = req.body;
+    const type = callType === 'video' ? 'video' : 'voice';
+    const cfg = await getConfig();
+
+    const caller = await User.findById(callerId);
+    const callee = calleeId ? await User.findById(calleeId) : null;
+    if (!caller) return res.status(404).json({ error: 'Caller not found' });
+
+    const maleCharge = type === 'video' ? 50 : 4;
+    const femaleReward = type === 'video' ? 10 : 2;
+
+    if (cfg.freeMode) {
+      return res.json({ success: true, freeMode: true, coins: caller.coins, earnedCoins: callee?.earnedCoins ?? 0 });
+    }
+
+    if (caller.gender === 'male') {
+      if ((caller.coins || 0) < maleCharge) {
+        return res.json({ success: false, reason: 'LOW_COINS', coins: caller.coins });
+      }
+      caller.coins -= maleCharge;
+      await caller.save();
+      await addSystemSavings(maleCharge);
+
+      if (callee && callee.gender === 'female') {
+        callee.earnedCoins = (callee.earnedCoins || 0) + femaleReward;
+        await callee.save();
+      }
+    } else if (caller.gender === 'female') {
+      caller.earnedCoins = (caller.earnedCoins || 0) + femaleReward;
+      await caller.save();
+    }
+
+    res.json({
+      success: true,
+      coins: caller.coins,
+      earnedCoins: callee?.gender === 'female' ? callee.earnedCoins : caller.earnedCoins
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -944,7 +991,7 @@ app.post('/api/block/toggle', async (req, res) => {
 
 app.get('/api/social/people', async (req, res) => {
   try {
-    await pruneExpiredMediaAndStaleUsers();
+    await pruneStaleUsers();
     const { userId } = req.query;
     const me = userId ? await User.findById(userId) : null;
     const followingIds = me ? (me.following || []).map(String) : [];
@@ -962,24 +1009,25 @@ app.get('/api/social/people', async (req, res) => {
       isBanned: { $ne: true },
       lastSeen: { $gte: activeCutoff },
       _id: { $nin: excludeIds }
-    }).select('name gender avatar language isOnline');
+    }).select('name gender isRj avatar language isOnline');
 
     const visibleFollowingIds = followingIds.filter((id) => !blockedIds.includes(id) && !blockedByIds.includes(id));
     const followedDocs = visibleFollowingIds.length
-      ? await User.find({ _id: { $in: visibleFollowingIds } }).select('name gender avatar language isOnline lastSeen')
+      ? await User.find({ _id: { $in: visibleFollowingIds } }).select('name gender isRj avatar language isOnline lastSeen')
       : [];
 
     const followedPeople = followedDocs.map((p) => ({
       _id: p._id,
       name: p.name,
       gender: p.gender,
+      isRj: Boolean(p.isRj),
       avatar: p.avatar || '',
       language: p.language,
       isOnline: Boolean(p.isOnline && p.lastSeen && new Date(p.lastSeen) >= activeCutoff)
     }));
 
     const blockedPeople = blockedIds.length
-      ? await User.find({ _id: { $in: blockedIds } }).select('name gender avatar language')
+      ? await User.find({ _id: { $in: blockedIds } }).select('name gender isRj avatar language')
       : [];
 
     res.json({
@@ -995,34 +1043,27 @@ app.get('/api/social/people', async (req, res) => {
   }
 });
 
+// Simple DM History (no auto-delete logic)
 app.get('/api/dm/history', async (req, res) => {
   try {
     const { userA, userB } = req.query;
     if (!userA || !userB) return res.json({ success: true, messages: [] });
     const pairKey = getPairKey(userA, userB);
-    const docs = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(50);
+    const docs = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
     const viewerStr = String(userA);
 
-    const sanitized = docs.map((d) => {
+    const list = docs.map((d) => {
       const obj = d.toObject();
       const isSender = String(obj.senderId) === viewerStr;
       const isUnlocked = isSender || (obj.unlockedBy || []).includes(viewerStr);
-      const isViewed = (obj.viewedBy || []).includes(viewerStr);
-
-      if (obj.mediaDeleted || !obj.mediaData) {
-        obj.mediaData = '';
-        obj.mediaDeleted = true;
-      } else if (!isUnlocked) {
+      if (obj.msgType === 'image' && !isUnlocked) {
         obj.mediaData = '';
         obj.needsUnlock = true;
-      } else if (!isSender && isViewed) {
-        obj.mediaData = '';
-        obj.mediaDeleted = true;
       }
       return obj;
     });
 
-    res.json({ success: true, messages: sanitized });
+    res.json({ success: true, messages: list });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1137,16 +1178,14 @@ app.post('/api/dm/send', async (req, res) => {
       senderGender: sender.gender,
       receiverId: String(receiver._id),
       msgType: type,
-      text: type === 'text' ? cleanText.slice(0, 300) : (type === 'image' ? '📷 Photo (100 Coins)' : '🎙️ Voice Note (10 Coins)'),
+      text: type === 'text' ? cleanText.slice(0, 300) : (type === 'image' ? '📷 Photo' : '🎙️ Voice Note'),
       mediaData: type === 'text' ? '' : String(mediaData),
-      mediaDeleted: false,
       unlockedBy: [String(sender._id)],
-      viewedBy: [],
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
 
     const outMsg = created.toObject();
-    if (type !== 'text') {
+    if (type === 'image') {
       outMsg.mediaData = '';
       outMsg.needsUnlock = true;
     }
@@ -1165,64 +1204,41 @@ app.post('/api/dm/send', async (req, res) => {
   }
 });
 
-app.post('/api/dm/media-action', async (req, res) => {
+// Unlock photo for male (100 coins) without deleting media
+app.post('/api/dm/unlock-photo', async (req, res) => {
   try {
-    const { messageId, userId, action } = req.body;
+    const { messageId, userId } = req.body;
     const msg = await DirectMessage.findById(messageId);
     const user = await User.findById(userId);
     if (!msg || !user) return res.status(404).json({ error: 'मैसेज नहीं मिला' });
 
     const uidStr = String(user._id);
     const cfg = await getConfig();
+    const isSender = String(msg.senderId) === uidStr;
+    const alreadyUnlocked = isSender || (msg.unlockedBy || []).includes(uidStr);
 
-    if (action === 'unlock') {
-      if (msg.mediaDeleted || !msg.mediaData) {
-        return res.json({ success: false, mediaDeleted: true, error: 'यह फ़ाइल डिलीट हो चुकी है' });
+    if (!alreadyUnlocked && !cfg.freeMode && user.gender === 'male' && msg.msgType === 'image') {
+      if ((user.coins || 0) < 100) {
+        return res.status(402).json({
+          lowCoins: true,
+          error: 'फ़ोटो देखने के लिए 100 Coins चाहिए।'
+        });
       }
-      const isSender = String(msg.senderId) === uidStr;
-      const alreadyUnlocked = isSender || (msg.unlockedBy || []).includes(uidStr);
-
-      if (!alreadyUnlocked && !cfg.freeMode && user.gender === 'male' && msg.msgType === 'image') {
-        if ((user.coins || 0) < 100) {
-          return res.status(402).json({
-            lowCoins: true,
-            error: 'फ़ोटो देखने के लिए 100 Coins चाहिए।'
-          });
-        }
-        user.coins -= 100;
-        await user.save();
-        await addSystemSavings(100);
-      }
-
-      if (!alreadyUnlocked) {
-        msg.unlockedBy = [...(msg.unlockedBy || []), uidStr];
-      }
-
-      const payloadData = msg.mediaData;
-      msg.mediaData = '';
-      msg.mediaDeleted = true;
-      if (!(msg.viewedBy || []).includes(uidStr)) {
-        msg.viewedBy = [...(msg.viewedBy || []), uidStr];
-      }
-      await msg.save();
-
-      return res.json({
-        success: true,
-        msgType: msg.msgType,
-        mediaData: payloadData,
-        coins: user.coins,
-        autoDeletedAfterView: true
-      });
+      user.coins -= 100;
+      await user.save();
+      await addSystemSavings(100);
     }
 
-    if (action === 'consume') {
-      msg.mediaData = '';
-      msg.mediaDeleted = true;
+    if (!alreadyUnlocked) {
+      msg.unlockedBy = [...(msg.unlockedBy || []), uidStr];
       await msg.save();
-      return res.json({ success: true, mediaDeleted: true });
     }
 
-    res.status(400).json({ error: 'Invalid action' });
+    res.json({
+      success: true,
+      mediaData: msg.mediaData,
+      coins: user.coins
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1326,6 +1342,8 @@ app.post('/api/admin/device-action', async (req, res) => {
       user.isBanned = false;
     } else if (action === 'ban') {
       user.isBanned = !user.isBanned;
+    } else if (action === 'toggle_rj') {
+      user.isRj = !user.isRj;
     }
     await user.save();
     res.json({ success: true, user: safeUserPayload(user) });
@@ -1385,7 +1403,7 @@ app.post('/api/admin/delete-user', async (req, res) => {
   }
 });
 
-// ================= SOCKET.IO ROOMS =================
+// ================= SOCKET.IO ROOMS, RJ ROOM & CALL RINGING =================
 
 io.on('connection', (socket) => {
   socket.data.userId = null;
@@ -1396,10 +1414,66 @@ io.on('connection', (socket) => {
   socket.on('user:online', async ({ userId }) => {
     if (!userId) return;
     socket.data.userId = String(userId);
+    socket.join('user_' + String(userId));
     try {
       await User.findByIdAndUpdate(userId, { isOnline: true, lastSeen: new Date() });
       io.emit('presence:updated');
     } catch (_) {}
+  });
+
+  // Private Call Ringing / Accept / Decline / Hangup
+  socket.on('call:invite', async ({ callerId, calleeId, callType }) => {
+    if (!callerId || !calleeId) return;
+    try {
+      const caller = await User.findById(callerId);
+      if (!caller) return;
+      const type = callType === 'video' ? 'video' : 'voice';
+      const callKey = getPairKey(callerId, calleeId);
+      activeCallsMap.set(callKey, {
+        callerId: String(callerId),
+        calleeId: String(calleeId),
+        callType: type,
+        startedAt: Date.now()
+      });
+
+      io.to('user_' + String(calleeId)).emit('call:incoming', {
+        callKey,
+        callerId: String(callerId),
+        callerName: caller.name,
+        callerGender: caller.gender,
+        callerAvatar: caller.avatar || '',
+        calleeId: String(calleeId),
+        callType: type
+      });
+    } catch (_) {}
+  });
+
+  socket.on('call:accept', ({ callKey, callerId, calleeId, callType }) => {
+    io.to('user_' + String(callerId)).emit('call:accepted', {
+      callKey,
+      callerId: String(callerId),
+      calleeId: String(calleeId),
+      callType: callType === 'video' ? 'video' : 'voice'
+    });
+    io.to('user_' + String(calleeId)).emit('call:accepted', {
+      callKey,
+      callerId: String(callerId),
+      calleeId: String(calleeId),
+      callType: callType === 'video' ? 'video' : 'voice'
+    });
+  });
+
+  socket.on('call:decline', ({ callKey, callerId, calleeId }) => {
+    if (callKey) activeCallsMap.delete(callKey);
+    io.to('user_' + String(callerId)).emit('call:declined', { callKey, byUserId: String(calleeId) });
+    io.to('user_' + String(calleeId)).emit('call:declined', { callKey, byUserId: String(calleeId) });
+  });
+
+  socket.on('call:end', ({ callKey, peerUserId }) => {
+    if (callKey) activeCallsMap.delete(callKey);
+    if (peerUserId) {
+      io.to('user_' + String(peerUserId)).emit('call:ended', { callKey });
+    }
   });
 
   socket.on('room:join', ({ roomId }) => {
@@ -1421,6 +1495,7 @@ io.on('connection', (socket) => {
     if (uidStr && r) {
       r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uidStr ? null : h));
       r.seats = r.seats.map((s) => (s && String(s.userId) === uidStr ? null : s));
+      r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     }
     if (r) {
@@ -1440,19 +1515,34 @@ io.on('connection', (socket) => {
     io.emit('rooms:list', getRoomsList());
   });
 
-  socket.on('room:create', async ({ userId, name, title }) => {
+  socket.on('room:create', async ({ userId, name, title, roomType }) => {
     let u = null;
     try {
       if (userId) u = await User.findById(userId);
     } catch (_) {}
 
+    const type = roomType === 'rj' ? 'rj' : 'voice';
+    if (type === 'rj' && !(u && u.isRj)) {
+      socket.emit('room:error', { error: 'RJ Room केवल Approved RJ ही बना सकते हैं।' });
+      return;
+    }
+
     const creatorName = (u && u.name) || name || 'User';
     const creatorGender = (u && u.gender) || 'male';
     const cleanTitle = String(title || '').trim().slice(0, 40) || `${creatorName} का रूम`;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const newRoom = makeRoomObject(newId, cleanTitle, userId || null, creatorName, creatorGender);
+    const newRoom = makeRoomObject(newId, cleanTitle, userId || null, creatorName, creatorGender, type);
 
-    if (creatorGender === 'female') {
+    if (type === 'rj' && u && u.isRj) {
+      newRoom.hostSeats[0] = {
+        userId: String(userId),
+        name: creatorName,
+        avatar: u.avatar || '',
+        language: u.language || 'Hindi',
+        micOn: true,
+        joinedAt: Date.now()
+      };
+    } else if (type === 'voice' && creatorGender === 'female') {
       newRoom.hostSeats[0] = {
         userId: String(userId || socket.id),
         name: creatorName,
@@ -1461,7 +1551,7 @@ io.on('connection', (socket) => {
         micOn: true,
         joinedAt: Date.now()
       };
-    } else if (userId) {
+    } else if (type === 'voice' && userId) {
       newRoom.seats[0] = {
         userId: String(userId),
         name: creatorName,
@@ -1487,6 +1577,7 @@ io.on('connection', (socket) => {
     io.to(newId).emit('room:state', sanitizeRoomForClient(newRoom));
   });
 
+  // Host seat rule: in RJ room ONLY isRj user can host; in voice room female host can host
   socket.on('room:become_host', async ({ roomId, hostSeatIndex, userId, name, language }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (!r || !userId) return;
@@ -1496,7 +1587,14 @@ io.on('connection', (socket) => {
       u = await User.findById(userId);
     } catch (_) {}
 
-    if (u && u.gender !== 'female') return;
+    if (r.roomType === 'rj') {
+      if (!(u && u.isRj)) {
+        socket.emit('room:error', { error: 'RJ Room में होस्ट केवल RJ ही बन सकता है।' });
+        return;
+      }
+    } else {
+      if (u && u.gender !== 'female') return;
+    }
 
     const uidStr = String(userId);
     const hostName = (u && u.name) || name || 'Host';
@@ -1534,11 +1632,71 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
+  // In RJ Room, audience sends seat request; RJ approves and places them on a seat
+  socket.on('rj:request_seat', async ({ roomId, userId }) => {
+    const r = roomsMap[roomId];
+    if (!r || r.roomType !== 'rj' || !userId) return;
+    try {
+      const u = await User.findById(userId);
+      if (!u) return;
+      const uidStr = String(u._id);
+      r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
+      r.seatRequests.push({
+        userId: uidStr,
+        name: u.name,
+        gender: u.gender,
+        avatar: u.avatar || '',
+        requestedAt: Date.now()
+      });
+      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    } catch (_) {}
+  });
+
+  socket.on('rj:assign_seat', async ({ roomId, rjUserId, targetUserId, seatIndex }) => {
+    const r = roomsMap[roomId];
+    if (!r || r.roomType !== 'rj') return;
+    try {
+      const rjDoc = rjUserId ? await User.findById(rjUserId) : null;
+      const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(rjUserId));
+      if (!isHost || !(rjDoc && rjDoc.isRj)) return;
+
+      const targetDoc = await User.findById(targetUserId);
+      if (!targetDoc) return;
+
+      const targetStr = String(targetDoc._id);
+      let slot = Number(seatIndex);
+      if (Number.isNaN(slot) || slot < 0 || slot > 5) {
+        slot = r.seats.findIndex((s) => !s);
+      }
+      if (slot < 0 || slot > 5) return;
+
+      r.seats = r.seats.map((s) => (s && String(s.userId) === targetStr ? null : s));
+      r.seats[slot] = {
+        userId: targetStr,
+        name: targetDoc.name,
+        avatar: targetDoc.avatar || '',
+        gender: targetDoc.gender,
+        micOn: true,
+        joinedAt: Date.now()
+      };
+      r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== targetStr);
+
+      io.emit('rooms:list', getRoomsList());
+      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    } catch (_) {}
+  });
+
   socket.on('room:take_seat', ({ roomId, seatIndex, user }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (!r || seatIndex < 0 || seatIndex > 5 || !user || !user.userId) return;
-    const uidStr = String(user.userId);
 
+    // In RJ Room, users cannot grab seats directly without RJ assigning them
+    if (r.roomType === 'rj') {
+      socket.emit('room:error', { error: 'RJ Room में सीट के लिए Request भेजें, RJ सीट देंगे।' });
+      return;
+    }
+
+    const uidStr = String(user.userId);
     const kickUntil = r.kickedUsers?.[uidStr] || 0;
     if (Date.now() < kickUntil) {
       socket.emit('room:kicked_notice', { roomId: r.roomId, message: 'Host ने आपको इस सीट से हटाया है' });
@@ -1576,13 +1734,13 @@ io.on('connection', (socket) => {
     const actorId = String(actorUserId || '');
 
     const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === actorId);
-    let isFemale = false;
+    let canControl = false;
     try {
       const actorDoc = actorId ? await User.findById(actorId) : null;
-      isFemale = Boolean(actorDoc && actorDoc.gender === 'female');
+      canControl = Boolean(actorDoc && (actorDoc.gender === 'female' || actorDoc.isRj));
     } catch (_) {}
 
-    if (actorId !== targetId && !isHost && !isFemale) return;
+    if (actorId !== targetId && !isHost && !canControl) return;
 
     const nextMic = Boolean(micOn);
     r.hostSeats = r.hostSeats.map((h) =>
@@ -1604,13 +1762,13 @@ io.on('connection', (socket) => {
   socket.on('room:kick_member', async ({ roomId, hostUserId, targetUserId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
-    let isFemale = false;
+    let canKick = false;
     try {
       const hostDoc = hostUserId ? await User.findById(hostUserId) : null;
-      isFemale = Boolean(hostDoc && hostDoc.gender === 'female');
+      canKick = Boolean(hostDoc && (hostDoc.gender === 'female' || hostDoc.isRj));
     } catch (_) {}
 
-    if (!isHost && !isFemale) return;
+    if (!isHost && !canKick) return;
 
     const targetStr = String(targetUserId);
     r.seats = r.seats.map((s) => (s && String(s.userId) === targetStr ? null : s));
@@ -1630,7 +1788,6 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:reaction', { roomId: r.roomId, emoji, fromName, at: Date.now() });
   });
 
-  // Only seated users can chat inside the room, with anti-spam cooldown & duplicate check
   socket.on('room:chat', async ({ roomId, senderId, senderName, gender, text }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const clean = String(text || '').trim();
@@ -1668,7 +1825,6 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:chat', msg);
   });
 
-  // Strict room-audio signaling: only seated room users or private call channels allowed
   socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
     if (!channel) return;
     if (channel.startsWith('audio_')) {
