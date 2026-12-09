@@ -2102,11 +2102,23 @@
 
     function closeSinglePeer(peerSocketId) {
       if (peerConnections[peerSocketId]) {
-        try { peerConnections[peerSocketId].close(); } catch (_) {}
+        try {
+          peerConnections[peerSocketId].ontrack = null;
+          peerConnections[peerSocketId].onicecandidate = null;
+          peerConnections[peerSocketId].oniceconnectionstatechange = null;
+          peerConnections[peerSocketId].close();
+        } catch (_) {}
         delete peerConnections[peerSocketId];
       }
       const el = document.getElementById('media_' + peerSocketId);
-      if (el) el.remove();
+      if (el) {
+        el.srcObject = null;
+        el.remove();
+      }
+    }
+
+    function clearAllPeerConnections() {
+      Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
     }
 
     function createPeerConnection(peerSocketId, isVideoCall = false) {
@@ -2187,7 +2199,7 @@
       if (currentAudioChannel && currentAudioChannel !== channel) {
         socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
       }
-      Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
+      clearAllPeerConnections();
 
       currentAudioChannel = channel;
       socket.emit('webrtc:join_audio', {
@@ -2205,7 +2217,7 @@
         socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
         currentAudioChannel = null;
       }
-      Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
+      clearAllPeerConnections();
       releaseAllLocalMedia();
       setAudioBadge('Mic Off', false);
     }
@@ -2333,6 +2345,7 @@
       if (!incomingCallData || !me) return;
       const callObj = { ...incomingCallData };
       hideIncomingRingModal();
+      clearAllPeerConnections();
 
       activeCallSession = {
         callKey: callObj.callKey,
@@ -2407,6 +2420,7 @@
         return openScreen('wallet');
       }
 
+      clearAllPeerConnections();
       const callKey = getPairChannel(me._id, activeDmPartner._id);
       activeCallSession = {
         callKey,
@@ -2461,6 +2475,7 @@
         });
         activeCallSession = null;
       }
+      clearAllPeerConnections();
       leaveAudioChannel();
       closeFullCallOverlay();
     }
@@ -4039,6 +4054,8 @@
       if (!isCaller && !isCallee) return;
 
       stopRingingTimers();
+      clearAllPeerConnections();
+
       const peerId = isCaller ? data.calleeId : data.callerId;
       const peerName = activeCallSession?.peerName || 'User';
       const peerAvatar = activeCallSession?.peerAvatar || '';
@@ -4069,6 +4086,7 @@
         callBillingTimer = null;
       }
       activeCallSession = null;
+      clearAllPeerConnections();
       leaveAudioChannel();
       closeFullCallOverlay();
     });
@@ -4080,6 +4098,7 @@
         callBillingTimer = null;
       }
       activeCallSession = null;
+      clearAllPeerConnections();
       leaveAudioChannel();
       closeFullCallOverlay();
     });
