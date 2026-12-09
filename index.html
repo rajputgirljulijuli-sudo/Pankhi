@@ -3,24 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#090d1e" />
-  <title>Pankhi — Live Voice Club & Calls</title>
+  <meta name="theme-color" content="#071318" />
+  <title>Pankhi — Live Audio Club</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
-      --bg-dark: #060813;
-      --bg-mid: #10162f;
-      --glass: rgba(255, 255, 255, 0.055);
-      --glass-strong: rgba(255, 255, 255, 0.1);
-      --line: rgba(255, 255, 255, 0.13);
-      --rose: #ff3377;
-      --violet: #7c5cff;
-      --aqua: #22d3ee;
-      --gold: #fbbf24;
-      --emerald: #10b981;
+      --bg-base: #061015;
+      --bg-elev: #0c1d24;
+      --surface: rgba(13, 31, 38, 0.78);
+      --surface-hi: rgba(20, 48, 58, 0.88);
+      --border: rgba(45, 212, 191, 0.18);
+      --primary: #0d9488;
+      --primary-hi: #14b8a6;
+      --accent: #f59e0b;
+      --success: #22c55e;
       --danger: #ef4444;
-      --ink: #f8fafc;
-      --sub: #94a3b8;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
     }
 
     * {
@@ -42,12 +41,11 @@
     body {
       min-height: 100vh;
       background:
-        radial-gradient(circle at 12% 8%, rgba(255, 51, 119, 0.2), transparent 36%),
-        radial-gradient(circle at 88% 16%, rgba(124, 92, 255, 0.22), transparent 40%),
-        radial-gradient(circle at 50% 92%, rgba(34, 211, 238, 0.12), transparent 46%),
-        linear-gradient(175deg, var(--bg-mid), var(--bg-dark) 72%);
+        radial-gradient(circle at 12% 8%, rgba(20, 184, 166, 0.2), transparent 38%),
+        radial-gradient(circle at 88% 15%, rgba(245, 158, 11, 0.14), transparent 40%),
+        linear-gradient(180deg, var(--bg-elev), var(--bg-base) 72%);
       color: var(--ink);
-      padding-bottom: 94px;
+      padding-bottom: 92px;
     }
 
     .wrap {
@@ -62,11 +60,10 @@
       justify-content: space-between;
       padding: 12px 14px;
       border-radius: 20px;
-      background: var(--glass);
-      border: 1px solid var(--line);
-      backdrop-filter: blur(16px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
       margin-bottom: 14px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
       gap: 8px;
     }
 
@@ -80,14 +77,14 @@
     .dp-circle {
       width: 42px;
       height: 42px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--rose), var(--violet));
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary), #0284c7);
       display: grid;
       place-items: center;
       font-size: 17px;
       font-weight: 900;
       overflow: hidden;
-      border: 2px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       flex-shrink: 0;
     }
 
@@ -100,12 +97,12 @@
     .app-name {
       font-size: 17px;
       font-weight: 900;
-      letter-spacing: 0.3px;
+      color: #5eead4;
     }
 
     .app-tag {
       font-size: 11px;
-      color: var(--sub);
+      color: var(--muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -120,27 +117,26 @@
 
     .wallet-chip {
       padding: 7px 11px;
-      border-radius: 999px;
+      border-radius: 12px;
       font-size: 11px;
       font-weight: 800;
-      color: var(--emerald);
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.38);
       white-space: nowrap;
     }
 
     .panel {
-      background: var(--glass);
-      border: 1px solid var(--line);
-      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
       padding: 16px;
       margin-bottom: 14px;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(14px);
     }
 
     .panel-title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       margin-bottom: 12px;
       display: flex;
@@ -159,9 +155,9 @@
 
     .hub-card {
       padding: 14px 10px;
-      border-radius: 18px;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.04);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
       color: var(--ink);
       cursor: pointer;
       display: flex;
@@ -172,13 +168,12 @@
     }
 
     .hub-card.active-mode {
-      border-color: var(--rose);
-      background: linear-gradient(145deg, rgba(255, 51, 119, 0.22), rgba(124, 92, 255, 0.2));
+      border-color: var(--primary-hi);
+      background: rgba(20, 184, 166, 0.18);
     }
 
     .hub-card.coming-soon {
-      border-color: rgba(251, 191, 36, 0.35);
-      opacity: 0.92;
+      opacity: 0.85;
     }
 
     .soon-tag {
@@ -186,8 +181,8 @@
       font-weight: 900;
       padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(251, 191, 36, 0.18);
-      color: var(--gold);
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--accent);
     }
 
     .live-rooms-list {
@@ -200,8 +195,8 @@
     .live-room-card {
       padding: 12px 13px;
       border-radius: 16px;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -210,16 +205,16 @@
     }
 
     .live-room-card.current-room {
-      border-color: var(--aqua);
-      background: rgba(34, 211, 238, 0.13);
+      border-color: var(--primary-hi);
+      background: rgba(20, 184, 166, 0.14);
     }
 
     .empty-room-notice {
       padding: 14px;
       border-radius: 16px;
-      border: 1px dashed rgba(251, 191, 36, 0.5);
-      background: rgba(251, 191, 36, 0.08);
-      color: var(--gold);
+      border: 1px dashed rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.08);
+      color: #fcd34d;
       font-size: 12px;
       font-weight: 800;
       line-height: 1.5;
@@ -233,7 +228,7 @@
     .input-label {
       display: block;
       font-size: 12px;
-      color: var(--sub);
+      color: var(--muted);
       margin-bottom: 6px;
       font-weight: 600;
     }
@@ -242,9 +237,9 @@
       width: 100%;
       padding: 12px 14px;
       border-radius: 14px;
-      border: 1px solid var(--line);
-      background: rgba(7, 9, 20, 0.78);
-      color: var(--text);
+      border: 1px solid var(--border);
+      background: rgba(6, 16, 21, 0.85);
+      color: var(--ink);
       font-size: 14px;
       outline: none;
     }
@@ -263,8 +258,8 @@
 
     .gender-card {
       padding: 12px;
-      border-radius: 15px;
-      border: 1px solid var(--line);
+      border-radius: 14px;
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.03);
       color: var(--ink);
       font-weight: 800;
@@ -273,16 +268,16 @@
     }
 
     .gender-card.selected {
-      border-color: var(--rose);
-      background: linear-gradient(135deg, rgba(255, 51, 119, 0.25), rgba(124, 92, 255, 0.25));
+      border-color: var(--primary-hi);
+      background: rgba(20, 184, 166, 0.22);
     }
 
     .cta-btn {
       width: 100%;
       padding: 13px;
       border: none;
-      border-radius: 15px;
-      background: linear-gradient(135deg, var(--rose), var(--violet));
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary), #0284c7);
       color: #fff;
       font-size: 15px;
       font-weight: 900;
@@ -292,8 +287,8 @@
     .pill-btn {
       padding: 7px 11px;
       border-radius: 11px;
-      border: 1px solid var(--line);
-      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      background: var(--surface-hi);
       color: var(--ink);
       font-size: 11px;
       font-weight: 800;
@@ -304,22 +299,22 @@
     }
 
     .pill-btn.live-pulse {
-      border-color: var(--emerald);
-      background: rgba(16, 185, 129, 0.16);
-      color: var(--emerald);
+      border-color: var(--success);
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
     }
 
     .pill-btn.muted-state {
-      border-color: #f87171;
-      background: rgba(248, 113, 113, 0.16);
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.16);
       color: #fca5a5;
     }
 
     .voice-verify-box {
       padding: 13px;
       border-radius: 16px;
-      border: 1px solid rgba(34, 211, 238, 0.42);
-      background: rgba(34, 211, 238, 0.08);
+      border: 1px solid var(--border);
+      background: rgba(20, 184, 166, 0.08);
       margin-bottom: 12px;
     }
 
@@ -327,8 +322,8 @@
       margin-top: 12px;
       padding: 13px;
       border-radius: 16px;
-      border: 1px solid rgba(248, 113, 113, 0.65);
-      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.6);
+      background: rgba(239, 68, 68, 0.14);
       font-size: 12px;
       line-height: 1.5;
     }
@@ -337,8 +332,8 @@
       margin-top: 12px;
       padding: 10px 12px;
       border-radius: 14px;
-      border: 1px solid rgba(16, 185, 129, 0.38);
-      background: rgba(16, 185, 129, 0.09);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -349,9 +344,9 @@
 
     .stage-box {
       padding: 14px;
-      border-radius: 20px;
-      background: linear-gradient(160deg, rgba(255, 51, 119, 0.14), rgba(124, 92, 255, 0.1));
-      border: 1px solid rgba(255, 51, 119, 0.34);
+      border-radius: 18px;
+      background: rgba(20, 184, 166, 0.09);
+      border: 1px solid var(--border);
       margin-bottom: 14px;
     }
 
@@ -365,7 +360,7 @@
     .host-seat-card {
       padding: 12px 8px;
       border-radius: 16px;
-      border: 1px dashed rgba(251, 191, 36, 0.45);
+      border: 1px dashed rgba(245, 158, 11, 0.45);
       background: rgba(255, 255, 255, 0.03);
       text-align: center;
       cursor: pointer;
@@ -378,15 +373,15 @@
     }
 
     .host-seat-card.filled {
-      border: 1px solid rgba(251, 191, 36, 0.8);
-      background: linear-gradient(145deg, rgba(255, 51, 119, 0.2), rgba(251, 191, 36, 0.12));
+      border: 1px solid var(--accent);
+      background: rgba(245, 158, 11, 0.14);
     }
 
     .mini-avatar {
       width: 42px;
       height: 42px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--rose), var(--gold));
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
       display: grid;
       place-items: center;
       font-size: 16px;
@@ -412,7 +407,7 @@
       min-height: 112px;
       padding: 8px 6px;
       border-radius: 16px;
-      border: 1px dashed rgba(255, 255, 255, 0.22);
+      border: 1px dashed rgba(255, 255, 255, 0.2);
       background: rgba(255, 255, 255, 0.03);
       display: flex;
       flex-direction: column;
@@ -424,8 +419,8 @@
     }
 
     .seat-slot.occupied {
-      border: 1px solid rgba(34, 211, 238, 0.5);
-      background: linear-gradient(145deg, rgba(34, 211, 238, 0.14), rgba(124, 92, 255, 0.12));
+      border: 1px solid var(--primary-hi);
+      background: rgba(20, 184, 166, 0.14);
     }
 
     .seat-title {
@@ -439,14 +434,14 @@
 
     .seat-sub {
       font-size: 10px;
-      color: var(--sub);
+      color: var(--muted);
     }
 
     .timer-badge {
       font-size: 10px;
       font-weight: 800;
-      color: var(--aqua);
-      background: rgba(34, 211, 238, 0.12);
+      color: #5eead4;
+      background: rgba(20, 184, 166, 0.16);
       padding: 1px 6px;
       border-radius: 999px;
     }
@@ -461,8 +456,8 @@
     .gift-btn {
       padding: 8px 4px;
       border-radius: 13px;
-      border: 1px solid rgba(251, 191, 36, 0.35);
-      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.08);
       color: var(--ink);
       cursor: pointer;
       display: flex;
@@ -483,7 +478,7 @@
       flex: 1;
       padding: 7px;
       border-radius: 11px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
       font-size: 16px;
       cursor: pointer;
@@ -526,13 +521,13 @@
     }
 
     .msg-row.mine .chat-bubble {
-      background: linear-gradient(135deg, rgba(255, 51, 119, 0.3), rgba(124, 92, 255, 0.3));
-      border-color: rgba(255, 51, 119, 0.45);
+      background: rgba(13, 148, 136, 0.34);
+      border-color: var(--primary-hi);
     }
 
     .msg-meta {
       font-size: 10px;
-      color: var(--sub);
+      color: var(--muted);
       margin-top: 2px;
       padding: 0 4px;
     }
@@ -546,9 +541,9 @@
     .seat-lock-banner {
       padding: 10px 12px;
       border-radius: 13px;
-      background: rgba(251, 191, 36, 0.11);
-      border: 1px dashed rgba(251, 191, 36, 0.45);
-      color: var(--gold);
+      background: rgba(245, 158, 11, 0.11);
+      border: 1px dashed rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
       font-size: 12px;
       font-weight: 800;
       text-align: center;
@@ -564,17 +559,17 @@
     .filter-chip {
       padding: 6px 13px;
       border-radius: 999px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
-      color: var(--sub);
+      color: var(--muted);
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
     }
 
     .filter-chip.active {
-      background: var(--rose);
-      border-color: var(--rose);
+      background: var(--primary);
+      border-color: var(--primary-hi);
       color: #fff;
     }
 
@@ -598,7 +593,7 @@
       justify-content: space-between;
       padding: 11px 12px;
       border-radius: 15px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
       margin-bottom: 9px;
       gap: 8px;
@@ -611,7 +606,7 @@
     }
 
     .status-online {
-      color: var(--emerald);
+      color: #86efac;
     }
 
     .status-offline {
@@ -623,9 +618,9 @@
       font-weight: 900;
       padding: 2px 8px;
       border-radius: 999px;
-      color: var(--aqua);
-      background: rgba(34, 211, 238, 0.14);
-      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: #5eead4;
+      background: rgba(20, 184, 166, 0.16);
+      border: 1px solid rgba(20, 184, 166, 0.4);
     }
 
     .pack-item {
@@ -634,22 +629,22 @@
       justify-content: space-between;
       padding: 12px;
       border-radius: 15px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
       margin-bottom: 8px;
       gap: 8px;
     }
 
     .pack-item.selected-pack {
-      border-color: var(--gold);
-      background: rgba(251, 191, 36, 0.14);
+      border-color: var(--accent);
+      background: rgba(245, 158, 11, 0.14);
     }
 
     .upi-copy-box {
       padding: 11px 12px;
       border-radius: 14px;
-      border: 1px solid rgba(34, 211, 238, 0.4);
-      background: rgba(34, 211, 238, 0.08);
+      border: 1px solid var(--border);
+      background: rgba(20, 184, 166, 0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -681,7 +676,7 @@
     .lang-opt {
       padding: 10px 12px;
       border-radius: 14px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
       color: var(--ink);
       font-size: 13px;
@@ -691,15 +686,15 @@
     }
 
     .lang-opt.active-lang {
-      border-color: var(--aqua);
-      background: rgba(34, 211, 238, 0.16);
-      color: var(--aqua);
+      border-color: var(--primary-hi);
+      background: rgba(20, 184, 166, 0.18);
+      color: #5eead4;
     }
 
     .ring-modal {
       position: fixed;
       inset: 0;
-      background: rgba(6, 3, 15, 0.85);
+      background: rgba(4, 11, 15, 0.86);
       backdrop-filter: blur(10px);
       z-index: 60;
       display: flex;
@@ -711,22 +706,18 @@
     .ring-card {
       width: 100%;
       max-width: 360px;
-      background: linear-gradient(160deg, #1b1138, #090614);
-      border: 1px solid rgba(255, 51, 119, 0.5);
-      border-radius: 24px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 22px;
       padding: 22px 18px;
       text-align: center;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
     }
 
     .full-call-overlay {
       position: fixed;
       inset: 0;
       z-index: 80;
-      background:
-        radial-gradient(circle at 20% 15%, rgba(255, 51, 119, 0.3), transparent 45%),
-        radial-gradient(circle at 85% 80%, rgba(34, 211, 238, 0.22), transparent 50%),
-        linear-gradient(175deg, #150d2e, #06040e 75%);
+      background: linear-gradient(180deg, #0b222b, #040b0e 78%);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -735,47 +726,12 @@
       text-align: center;
     }
 
-    .full-call-video-stage {
-      position: relative;
-      width: 100%;
-      max-width: 440px;
-      flex: 1;
-      margin: 14px 0;
-      border-radius: 24px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: #05030b;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #remoteVideoPlayer {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    #localVideoPreview {
-      position: absolute;
-      right: 12px;
-      bottom: 12px;
-      width: 104px;
-      height: 144px;
-      border-radius: 16px;
-      object-fit: cover;
-      border: 2px solid var(--aqua);
-      background: #0f0820;
-      z-index: 4;
-    }
-
     .call-pulse-ring {
       width: 104px;
       height: 104px;
-      border-radius: 50%;
+      border-radius: 32px;
       padding: 5px;
-      background: linear-gradient(135deg, var(--rose), var(--aqua));
-      box-shadow: 0 0 0 12px rgba(255, 51, 119, 0.14);
+      background: linear-gradient(135deg, var(--primary-hi), var(--accent));
       margin: 0 auto 16px;
     }
 
@@ -783,7 +739,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 20px;
       width: 100%;
       max-width: 360px;
     }
@@ -791,9 +747,9 @@
     .call-circle-btn {
       width: 58px;
       height: 58px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
       color: #fff;
       font-size: 22px;
       display: grid;
@@ -805,12 +761,11 @@
       width: 66px;
       height: 66px;
       border: none;
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      box-shadow: 0 10px 26px rgba(239, 68, 68, 0.45);
+      background: var(--danger);
     }
 
     .call-circle-btn.muted {
-      background: rgba(248, 113, 113, 0.28);
+      background: rgba(239, 68, 68, 0.28);
       border-color: #f87171;
     }
 
@@ -819,9 +774,9 @@
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgba(8, 10, 22, 0.95);
-      border-top: 1px solid var(--line);
-      backdrop-filter: blur(16px);
+      background: rgba(6, 16, 21, 0.96);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(14px);
       display: flex;
       justify-content: space-around;
       padding: 9px 6px;
@@ -831,7 +786,7 @@
     .dock-btn {
       background: none;
       border: none;
-      color: var(--sub);
+      color: var(--muted);
       font-size: 10px;
       font-weight: 800;
       display: flex;
@@ -842,7 +797,7 @@
     }
 
     .dock-btn.active {
-      color: var(--rose);
+      color: #5eead4;
     }
 
     .hidden {
@@ -854,15 +809,14 @@
       top: 14px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(16, 21, 43, 0.96);
-      border: 1px solid var(--aqua);
+      background: var(--bg-elev);
+      border: 1px solid var(--primary-hi);
       color: var(--ink);
       padding: 9px 16px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
       z-index: 95;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
       max-width: 92vw;
       text-align: center;
     }
@@ -870,16 +824,14 @@
 </head>
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
-  <div id="remoteMediaContainer" style="display:none;">
-    <audio id="callRemoteAudio" autoplay playsinline></audio>
-  </div>
+  <div id="liveAudioPlaybackPool" style="display:none;"></div>
 
   <!-- Browser Room Link Gate -->
   <div id="browserApkGatePanel" class="wrap hidden">
     <div class="panel" style="text-align:center; margin-top:24px;">
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
       <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Pankhi APK Required</div>
-      <div style="font-size:13px; color:var(--sub); line-height:1.5; margin-bottom:16px;">
+      <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
         Room links open inside the Pankhi Android app. Download Pankhi-Latest.apk below to continue.
       </div>
       <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px;" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
@@ -887,34 +839,22 @@
     </div>
   </div>
 
-  <!-- Full-Page Outgoing / Active Voice & Video Call Screen -->
+  <!-- Full-Page Outgoing / Active Voice Call Screen -->
   <div id="fullCallOverlay" class="full-call-overlay hidden">
     <div style="width:100%; max-width:420px;">
-      <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--aqua); margin-bottom:8px;">
-        📞 VOICE CALL
+      <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:8px;">
+        📞 LIVE AUDIO CALL
       </div>
       <div id="fullCallPeerName" style="font-size:24px; font-weight:900; margin-bottom:4px;">User</div>
-      <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:var(--gold);">Ringing...</div>
-      <div id="callDiagStatus" style="font-size:11px; color:var(--aqua); margin-top:4px;">RTC: idle</div>
+      <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:#fcd34d;">Ringing...</div>
+      <div id="callDiagStatus" style="font-size:11px; color:#5eead4; margin-top:4px;">Audio Stream: Ready</div>
     </div>
 
     <div id="fullVoiceAvatarStage" style="margin:auto 0;">
       <div class="call-pulse-ring">
-        <div class="mini-avatar" id="fullCallAvatarBox" style="width:100%; height:100%; font-size:36px;">P</div>
+        <div class="mini-avatar" id="fullCallAvatarBox" style="width:100%; height:100%; border-radius:28px; font-size:36px;">P</div>
       </div>
-      <div id="fullCallTimerText" style="font-size:15px; font-weight:800; color:var(--sub);">Connecting...</div>
-    </div>
-
-    <div id="fullVideoStage" class="full-call-video-stage hidden">
-      <video id="remoteVideoPlayer" autoplay playsinline></video>
-      <div id="videoWaitingOverlay" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(7,9,20,0.84); padding:16px;">
-        <div class="call-pulse-ring" style="width:84px; height:84px;">
-          <div class="mini-avatar" id="fullVideoWaitAvatar" style="width:100%; height:100%; font-size:28px;">P</div>
-        </div>
-        <div id="fullVideoWaitStatus" style="font-size:15px; font-weight:900; color:var(--gold);">Ringing...</div>
-        <div style="font-size:12px; color:var(--sub); margin-top:4px;">Connecting video...</div>
-      </div>
-      <video id="localVideoPreview" autoplay muted playsinline></video>
+      <div id="fullCallTimerText" style="font-size:15px; font-weight:800; color:var(--muted);">Connecting...</div>
     </div>
 
     <div class="call-controls-bar">
@@ -926,30 +866,30 @@
   <!-- Incoming Call Ringing Full-Screen Modal -->
   <div id="incomingCallModal" class="full-call-overlay hidden" style="z-index:85;">
     <div style="margin-top:24px;">
-      <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--aqua); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
+      <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:10px;" id="ringCallKindText">INCOMING AUDIO CALL</div>
       <div style="font-size:24px; font-weight:900; margin-bottom:6px;" id="ringCallerName">Caller</div>
-      <div style="font-size:14px; font-weight:800; color:var(--gold);" id="ringSubText">Ringing...</div>
+      <div style="font-size:14px; font-weight:800; color:#fcd34d;" id="ringSubText">Ringing...</div>
     </div>
 
     <div style="margin:auto 0;">
       <div class="call-pulse-ring">
-        <div class="mini-avatar" style="width:100%; height:100%; font-size:36px;" id="ringCallerAvatar">P</div>
+        <div class="mini-avatar" style="width:100%; height:100%; border-radius:28px; font-size:36px;" id="ringCallerAvatar">P</div>
       </div>
-      <div style="font-size:12px; color:var(--sub);" id="ringTapHint">Tap Accept to connect</div>
+      <div style="font-size:12px; color:var(--muted);" id="ringTapHint">Tap Accept to connect</div>
     </div>
 
     <div style="display:flex; gap:28px; justify-content:center; margin-bottom:16px;">
       <button type="button" class="call-circle-btn end-call" onclick="declineIncomingCall()">✕</button>
-      <button type="button" class="call-circle-btn" style="width:66px; height:66px; border:none; background:linear-gradient(135deg, #10b981, #059669); box-shadow:0 10px 26px rgba(16,185,129,0.45);" onclick="acceptIncomingCall()">📞</button>
+      <button type="button" class="call-circle-btn" style="width:66px; height:66px; border:none; background:var(--success);" onclick="acceptIncomingCall()">📞</button>
     </div>
   </div>
 
   <!-- Post-Signup Language Picker Modal -->
   <div id="postSignupLangModal" class="ring-modal hidden">
     <div class="ring-card" style="max-width:410px;">
-      <div style="font-size:12px; font-weight:900; color:var(--aqua); margin-bottom:6px;">🌐 LANGUAGE / भाषा</div>
+      <div style="font-size:12px; font-weight:900; color:#5eead4; margin-bottom:6px;">🌐 LANGUAGE / भाषा</div>
       <div style="font-size:17px; font-weight:900; margin-bottom:4px;" id="langModalTitle">Choose Your App Language</div>
-      <div style="font-size:12px; color:var(--sub); margin-bottom:14px;" id="langModalSub">Default is English. Pick your preferred language:</div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:14px;" id="langModalSub">Default is English. Pick your preferred language:</div>
       <div class="lang-grid" id="postSignupLangGrid"></div>
       <button type="button" class="cta-btn" id="btnLangContinue" onclick="confirmPostSignupLanguage()">Continue</button>
     </div>
@@ -961,7 +901,7 @@
         <div class="dp-circle" id="headerDpBox">P</div>
         <div>
           <div class="app-name">Pankhi</div>
-          <div class="app-tag" id="userSubline">Dosti & Voice Club</div>
+          <div class="app-tag" id="userSubline">Live Audio Club</div>
         </div>
       </div>
       <div class="header-right">
@@ -974,7 +914,7 @@
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span id="authTitleText">Join or Login to Pankhi</span>
-        <span style="font-size:11px; color:var(--gold);" id="freeCoinsPill">🎁 50 Coins Free</span>
+        <span style="font-size:11px; color:#fcd34d;" id="freeCoinsPill">🎁 50 Coins Free</span>
       </div>
       <div class="input-group">
         <label class="input-label" id="lblName">Name (for new account)</label>
@@ -1008,15 +948,15 @@
       </div>
 
       <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
-        <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;" id="voiceTestTitle">
+        <div style="font-size:13px; font-weight:800; color:#5eead4; margin-bottom:5px;" id="voiceTestTitle">
           🎙️ Auto Female Voice Check
         </div>
-        <div style="font-size:12px; color:var(--sub); margin-bottom:9px;" id="voiceTestDesc">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:9px;" id="voiceTestDesc">
           Speak for 3 seconds—pass to continue.
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 Start Voice Test</button>
-          <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--gold);">Pending</span>
+          <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:#fcd34d;">Pending</span>
         </div>
       </div>
 
@@ -1038,20 +978,20 @@
       <div class="panel">
         <div class="panel-title">
           <span id="dashTitle">Pankhi Dashboard</span>
-          <span style="font-size:11px; color:var(--sub);" id="audioStateText">Mic Off</span>
+          <span style="font-size:11px; color:var(--muted);" id="audioStateText">Mic Off</span>
         </div>
 
         <div class="hub-grid">
           <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
             <span style="font-size:20px;">🎙️</span>
             <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Chat</span>
-            <span style="font-size:10px; color:var(--emerald);" id="modeVoiceSub">Available Rooms</span>
+            <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Available Rooms</span>
           </button>
 
           <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
             <span style="font-size:20px;">🎧</span>
             <span style="font-size:12px; font-weight:900;" id="modeRjTitle">RJ Room</span>
-            <span style="font-size:10px; color:var(--aqua);" id="modeRjSub">RJ & Requests</span>
+            <span style="font-size:10px; color:#5eead4;" id="modeRjSub">RJ & Requests</span>
           </button>
 
           <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
@@ -1067,15 +1007,15 @@
           </button>
         </div>
 
-        <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(251,191,36,0.55); background:rgba(251,191,36,0.12); margin-bottom:12px;">
-          <div id="comingSoonTitle" style="font-weight:900; color:var(--gold); font-size:14px;">Coming Soon</div>
-          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
+        <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(245,158,11,0.5); background:rgba(245,158,11,0.12); margin-bottom:12px;">
+          <div id="comingSoonTitle" style="font-weight:900; color:#fcd34d; font-size:14px;">Coming Soon</div>
+          <div id="comingSoonDesc" style="color:var(--muted); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
         </div>
 
         <div id="voiceRoomsSection" class="hidden">
           <div class="panel-title" style="font-size:14px; margin-bottom:8px;">
             <span id="roomsListHeading">Available Rooms</span>
-            <span style="font-size:11px; color:var(--aqua);" id="activeRoomsCount">0 Rooms</span>
+            <span style="font-size:11px; color:#5eead4;" id="activeRoomsCount">0 Rooms</span>
           </div>
 
           <div class="live-rooms-list" id="liveRoomsList"></div>
@@ -1099,8 +1039,8 @@
 
         <div class="stage-box">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--gold); font-weight:800;" id="hostStageLabel">HOST SEATS</span>
-            <span style="font-size:11px; color:var(--sub);" id="hostSeatCount">0/2 Host</span>
+            <span style="font-size:11px; color:#fcd34d; font-weight:800;" id="hostStageLabel">HOST SEATS</span>
+            <span style="font-size:11px; color:var(--muted);" id="hostSeatCount">0/2 Host</span>
           </div>
 
           <div class="host-2-grid" id="hostSeatsGrid"></div>
@@ -1110,9 +1050,9 @@
           </div>
         </div>
 
-        <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid rgba(34,211,238,0.35); background:rgba(34,211,238,0.06);">
+        <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid var(--border); background:rgba(20,184,166,0.06);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; font-weight:900; color:var(--aqua);" id="rjReqHeading">🎧 RJ Seat Requests</span>
+            <span style="font-size:12px; font-weight:900; color:#5eead4;" id="rjReqHeading">🎧 RJ Seat Requests</span>
             <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Request Seat</button>
           </div>
           <div id="rjRequestsListBox"></div>
@@ -1120,11 +1060,11 @@
 
         <div class="panel-title" style="font-size:14px;">
           <span id="seatsLabel">Seats</span>
-          <span style="font-size:11px; color:var(--aqua);" id="seatCountText">0/6 Seated</span>
+          <span style="font-size:11px; color:#5eead4;" id="seatCountText">0/6 Seated</span>
         </div>
         <div class="seats-6" id="seatsGrid"></div>
 
-        <div style="font-size:11px; font-weight:800; color:var(--gold); margin-bottom:6px;" id="giftTitleLabel">
+        <div style="font-size:11px; font-weight:800; color:#fcd34d; margin-bottom:6px;" id="giftTitleLabel">
           🎁 Send Gift
         </div>
         <div class="gifts-grid">
@@ -1159,10 +1099,10 @@
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
           <span style="font-size:18px; font-weight:900;" id="chatsHeading">Online & Chats</span>
-          <span style="font-size:11px; color:var(--emerald); font-weight:800;" id="onlineBadgeText">● Online</span>
+          <span style="font-size:11px; color:#86efac; font-weight:800;" id="onlineBadgeText">● Online</span>
         </div>
 
-        <div style="font-size:11px; color:var(--sub); margin-bottom:10px;" id="chatHintBanner">
+        <div style="font-size:11px; color:var(--muted); margin-bottom:10px;" id="chatHintBanner">
           Tap any online user to view profile & chat. 4 messages each way = Friends!
         </div>
 
@@ -1184,19 +1124,18 @@
             <div>
               <div id="dmPartnerTitle" style="font-size:14px; font-weight:900;">User</div>
               <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
-                <span id="dmPartnerSubMeta" style="font-size:10px; color:var(--sub);">Online</span>
+                <span id="dmPartnerSubMeta" style="font-size:10px; color:var(--muted);">Online</span>
                 <span id="dmFriendBadge" class="friend-badge hidden">🤝 Friend</span>
               </div>
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="pill-btn live-pulse" id="dmVoiceCallBtn" onclick="initiatePrivateCall('voice')">📞 Call</button>
-            <button type="button" class="pill-btn" id="dmVideoCallBtn" style="border-color:var(--aqua); color:var(--aqua);" onclick="initiatePrivateCall('video')">📹 Video</button>
             <button type="button" class="pill-btn muted-state" id="dmBlockQuickBtn" onclick="blockCurrentDmPartner()">Block</button>
           </div>
         </div>
 
-        <div style="font-size:11px; color:var(--sub); margin-bottom:8px;" id="dmRateNote">
+        <div style="font-size:11px; color:var(--muted); margin-bottom:8px;" id="dmRateNote">
           Photo: 100c • Voice Note: 10c
         </div>
 
@@ -1224,12 +1163,12 @@
       <div class="panel">
         <div class="panel-title">
           <span id="refHeading">Refer & Download</span>
-          <span style="font-size:11px; color:var(--gold);" id="referralRewardLabel">50 Coins</span>
+          <span style="font-size:11px; color:#fcd34d;" id="referralRewardLabel">50 Coins</span>
         </div>
-        <div style="font-size:12px; color:var(--sub); margin-bottom:6px;" id="referralRuleText">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:6px;" id="referralRuleText">
           Share the app link below to invite friends.
         </div>
-        <div style="font-size:12px; font-weight:800; color:var(--aqua); margin-bottom:8px;">
+        <div style="font-size:12px; font-weight:800; color:#5eead4; margin-bottom:8px;">
           <span id="refCountLabel">Total Referrals</span>: <span id="referredCountDisplay">0</span>
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
@@ -1241,12 +1180,12 @@
       <div class="panel hidden" id="maleDepositPanel">
         <div class="panel-title">
           <span id="depositHeading">Buy Coins (Deposit)</span>
-          <span style="font-size:11px; color:var(--gold);">From ₹50</span>
+          <span style="font-size:11px; color:#fcd34d;">From ₹50</span>
         </div>
 
         <div class="upi-copy-box">
           <div>
-            <div style="font-size:10px; color:var(--aqua); font-weight:800;" id="adminUpiLabel">ADMIN UPI ID</div>
+            <div style="font-size:10px; color:#5eead4; font-weight:800;" id="adminUpiLabel">ADMIN UPI ID</div>
             <div id="displayAdminUpiText" style="font-size:13px; font-weight:900; color:#fff;">Not set</div>
           </div>
           <button type="button" class="pill-btn live-pulse" id="btnCopyUpi" onclick="copyAdminUpi()">📋 Copy UPI</button>
@@ -1269,11 +1208,11 @@
       <div class="panel hidden" id="femaleWithdrawPanel">
         <div class="panel-title">
           <span id="hostEarnHeading">Host Earnings & Withdrawal</span>
-          <span style="font-size:11px; color:var(--emerald);">2 Coins = ₹1</span>
+          <span style="font-size:11px; color:#86efac;">2 Coins = ₹1</span>
         </div>
         <div style="font-size:14px; margin-bottom:12px;">
-          <span id="earnedCoinsLbl">Earned Coins</span>: <strong id="femaleEarnedCoinsText" style="color:var(--gold); font-size:17px;">0</strong>
-          (<span id="femaleEarnedRupeesText" style="color:var(--emerald); font-weight:800;">₹0</span>)
+          <span id="earnedCoinsLbl">Earned Coins</span>: <strong id="femaleEarnedCoinsText" style="color:#fcd34d; font-size:17px;">0</strong>
+          (<span id="femaleEarnedRupeesText" style="color:#86efac; font-weight:800;">₹0</span>)
         </div>
         <div class="input-group">
           <label class="input-label" id="yourUpiLbl">Your UPI ID</label>
@@ -1296,7 +1235,7 @@
       <div class="panel">
         <div class="panel-title">
           <span id="waSupportTitle">WhatsApp Support</span>
-          <span style="font-size:11px; color:var(--emerald);">24x7</span>
+          <span style="font-size:11px; color:#86efac;">24x7</span>
         </div>
         <a class="cta-btn" style="display:block; text-align:center; text-decoration:none;" id="insideWaLink" target="_blank" href="https://wa.me/919756790689?text=Hello%2C%20I%20need%20help%20on%20Pankhi%20app.">💬 WhatsApp: 9756790689</a>
       </div>
@@ -1307,13 +1246,13 @@
       <div class="panel">
         <div class="panel-title">
           <span id="profileHeading">My Profile</span>
-          <span style="font-size:11px; color:var(--aqua);" id="profileRoleBadge">User</span>
+          <span style="font-size:11px; color:#5eead4;" id="profileRoleBadge">User</span>
         </div>
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
           <div class="dp-circle" style="width:58px;height:58px;font-size:22px;" id="profilePageDp">P</div>
           <div>
             <div style="font-size:16px; font-weight:900;" id="profilePageName">User</div>
-            <div style="font-size:12px; color:var(--sub);" id="profilePagePhone"></div>
+            <div style="font-size:12px; color:var(--muted);" id="profilePagePhone"></div>
           </div>
         </div>
         <div class="dp-actions" style="margin-bottom:12px;">
@@ -1324,15 +1263,15 @@
         <input type="file" id="profileDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, true)" />
 
         <div style="display:flex; gap:14px; font-size:13px; font-weight:800;">
-          <span><span id="lblFriendsCount">Friends</span>: <strong style="color:var(--aqua);" id="profileFriendsCount">0</strong></span>
-          <span><span id="lblFollowersCount">Followers</span>: <strong style="color:var(--emerald);" id="profileFollowersCount">0</strong></span>
+          <span><span id="lblFriendsCount">Friends</span>: <strong style="color:#5eead4;" id="profileFriendsCount">0</strong></span>
+          <span><span id="lblFollowersCount">Followers</span>: <strong style="color:#86efac;" id="profileFollowersCount">0</strong></span>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-title">
           <span id="langChangeHeading">App Language</span>
-          <span style="font-size:11px; color:var(--aqua);" id="currentLangBadge">English</span>
+          <span style="font-size:11px; color:#5eead4;" id="currentLangBadge">English</span>
         </div>
         <div class="lang-grid" id="profileLangGrid"></div>
       </div>
@@ -1348,7 +1287,7 @@
       <div class="panel">
         <div class="panel-title">
           <span>Admin Panel</span>
-          <span style="font-size:11px; color:var(--gold);">Full Control</span>
+          <span style="font-size:11px; color:#fcd34d;">Full Control</span>
         </div>
         <div class="input-group">
           <label class="input-label">Admin PIN</label>
@@ -1360,7 +1299,7 @@
       <div class="panel hidden" id="adminControlsBox">
         <div class="panel-title">
           <span>System Savings & Mode</span>
-          <span style="font-size:11px; color:var(--gold);" id="systemSavingsBadge">Savings: 0 Coins</span>
+          <span style="font-size:11px; color:#fcd34d;" id="systemSavingsBadge">Savings: 0 Coins</span>
         </div>
 
         <div class="input-group">
@@ -1396,7 +1335,7 @@
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
             <span>UTR Deposit Requests</span>
-            <span style="font-size:11px; color:var(--gold);" id="adminRechargeCount">0</span>
+            <span style="font-size:11px; color:#fcd34d;" id="adminRechargeCount">0</span>
           </div>
           <div id="adminRechargesList"></div>
         </div>
@@ -1404,7 +1343,7 @@
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
             <span>Female Withdrawal Requests</span>
-            <span style="font-size:11px; color:var(--emerald);" id="adminWdCount">0</span>
+            <span style="font-size:11px; color:#86efac;" id="adminWdCount">0</span>
           </div>
           <div id="adminWithdrawalsList"></div>
         </div>
@@ -1414,7 +1353,7 @@
             <span>Users, RJ Role & Device Locks</span>
             <div style="display:flex; gap:6px; align-items:center;">
               <button type="button" class="pill-btn" onclick="resetAllOffline()">All Offline</button>
-              <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
+              <span style="font-size:11px; color:#5eead4;" id="adminUserCount">0</span>
             </div>
           </div>
           <div id="adminUsersList"></div>
@@ -1828,7 +1767,14 @@
     let hostBillingTimer = null;
     let roomClockTimer = null;
     let micEnabled = true;
-    let joiningAudioChannel = null;
+
+    // Live Chunked Audio Streaming State (No WebRTC / No TURN)
+    let liveMicStream = null;
+    let liveChunkRecorder = null;
+    let liveChunkTimer = null;
+    let activeLiveChannel = null;
+    const audioPlayQueue = [];
+    let isPlayingAudioChunk = false;
 
     let appConfig = {
       freeMode: false,
@@ -1837,39 +1783,6 @@
       paymentNote: 'Pankhi Coins Recharge',
       whatsappNumber: '919756790689',
       packs: FALLBACK_PACKS
-    };
-
-    let localMediaStream = null;
-    let currentAudioChannel = null;
-    const peerConnections = {};
-    const iceQueue = {};
-
-    const rtcConfig = {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        {
-          urls: 'turn:global.relay.metered.ca:80',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        },
-        {
-          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        }
-      ],
-      iceCandidatePoolSize: 4
     };
 
     function setDiag(msg) {
@@ -1904,7 +1817,7 @@
       const el = document.getElementById('audioStateText');
       if (!el) return;
       el.textContent = label;
-      el.style.color = active ? '#10b981' : '#94a3b8';
+      el.style.color = active ? '#86efac' : '#94a3b8';
     }
 
     function renderAvatarHtml(avatarStr, fallbackLetter) {
@@ -2030,276 +1943,151 @@
       reader.readAsDataURL(file);
     }
 
-    function unlockRemoteAudioElements() {
-      if (window.PankhiAndroid && typeof window.PankhiAndroid.forceSpeakerAudio === 'function') {
-        try { window.PankhiAndroid.forceSpeakerAudio(); } catch (_) {}
-      }
-      document.querySelectorAll('#remoteMediaContainer audio, #remoteMediaContainer video').forEach((el) => {
-        el.muted = false;
-        el.volume = 1.0;
-        if (el.srcObject) {
-          el.play().then(() => setDiag('Audio: PLAYING ✅')).catch(() => {});
-        }
-      });
+    // ================= LIVE CHUNKED AUDIO ENGINE (VOICE NOTE STYLE) =================
+
+    function flushAudioQueue() {
+      if (isPlayingAudioChunk || audioPlayQueue.length === 0) return;
+      const nextDataUrl = audioPlayQueue.shift();
+      if (!nextDataUrl) return;
+
+      isPlayingAudioChunk = true;
+      const aud = new Audio(nextDataUrl);
+      aud.volume = 1.0;
+      aud.muted = false;
+
+      const done = () => {
+        isPlayingAudioChunk = false;
+        flushAudioQueue();
+      };
+
+      aud.onended = done;
+      aud.onerror = done;
+      aud.play().then(() => {
+        setDiag('Audio: PLAYING ✅');
+      }).catch(done);
     }
 
-    document.addEventListener('pointerdown', unlockRemoteAudioElements, { passive: true });
+    function enqueueIncomingAudioChunk(dataUrl) {
+      if (!dataUrl || typeof dataUrl !== 'string') return;
+      if (audioPlayQueue.length > 10) audioPlayQueue.shift();
+      audioPlayQueue.push(dataUrl);
+      flushAudioQueue();
+    }
+
+    function stopLiveAudioSender() {
+      if (liveChunkTimer) {
+        clearInterval(liveChunkTimer);
+        liveChunkTimer = null;
+      }
+      try {
+        if (liveChunkRecorder && liveChunkRecorder.state !== 'inactive') {
+          liveChunkRecorder.stop();
+        }
+      } catch (_) {}
+      liveChunkRecorder = null;
+
+      if (liveMicStream) {
+        try {
+          liveMicStream.getTracks().forEach((tr) => tr.stop());
+        } catch (_) {}
+        liveMicStream = null;
+      }
+    }
+
+    async function startLiveAudioSender(channel) {
+      stopLiveAudioSender();
+      if (!channel || !me || typeof MediaRecorder === 'undefined') return false;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+
+      try {
+        liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+
+        const recordSlice = () => {
+          if (!activeLiveChannel || !liveMicStream || !micEnabled) return;
+          if (liveChunkRecorder && liveChunkRecorder.state !== 'inactive') return;
+
+          const parts = [];
+          let rec;
+          try {
+            rec = new MediaRecorder(liveMicStream);
+          } catch (_) {
+            return;
+          }
+          liveChunkRecorder = rec;
+
+          rec.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) parts.push(ev.data);
+          };
+
+          rec.onstop = () => {
+            if (!activeLiveChannel || !micEnabled || parts.length === 0) return;
+            const blob = new Blob(parts, { type: rec.mimeType || 'audio/webm' });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              const b64 = String(reader.result || '');
+              if (b64 && activeLiveChannel && micEnabled) {
+                socket.emit('media:chunk', {
+                  channel: activeLiveChannel,
+                  senderId: String(me._id),
+                  audioData: b64
+                });
+              }
+            };
+            reader.readAsDataURL(blob);
+          };
+
+          try {
+            rec.start();
+            setTimeout(() => {
+              if (rec && rec.state === 'recording') {
+                try { rec.stop(); } catch (_) {}
+              }
+            }, 340);
+          } catch (_) {}
+        };
+
+        recordSlice();
+        liveChunkTimer = setInterval(recordSlice, 380);
+        setDiag('Audio: LIVE ✅');
+        return true;
+      } catch (_) {
+        showToast('Please allow mic permission');
+        return false;
+      }
+    }
+
+    async function joinAudioChannel(channel) {
+      if (!channel) return false;
+      if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) return false;
+
+      if (activeLiveChannel && activeLiveChannel !== channel) {
+        socket.emit('webrtc:leave_audio', { channel: activeLiveChannel });
+      }
+      activeLiveChannel = channel;
+      socket.emit('webrtc:join_audio', { channel, userId: me?._id, name: me?.name || 'User' });
+      const ok = await startLiveAudioSender(channel);
+      setAudioBadge(ok ? (micEnabled ? 'Mic Live' : 'Mic Muted') : 'Mic Off', ok);
+      return ok;
+    }
+
+    function leaveAudioChannel() {
+      if (activeLiveChannel) {
+        socket.emit('webrtc:leave_audio', { channel: activeLiveChannel });
+        activeLiveChannel = null;
+      }
+      stopLiveAudioSender();
+      audioPlayQueue.length = 0;
+      setAudioBadge('Mic Off', false);
+      setDiag('Audio Stream: Ready');
+    }
 
     window.addEventListener('pagehide', () => {
-      releaseAllLocalMedia();
+      stopLiveAudioSender();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
       }
     });
-
-    document.addEventListener('visibilitychange', () => {
-      if (!me) return;
-      if (currentAudioChannel && localMediaStream) {
-        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-        unlockRemoteAudioElements();
-      }
-    });
-
-    function releaseAllLocalMedia() {
-      if (localMediaStream) {
-        try {
-          localMediaStream.getTracks().forEach((tr) => tr.stop());
-        } catch (_) {}
-        localMediaStream = null;
-      }
-      const localVid = document.getElementById('localVideoPreview');
-      if (localVid) localVid.srcObject = null;
-      const remoteVid = document.getElementById('remoteVideoPlayer');
-      if (remoteVid) remoteVid.srcObject = null;
-      const callAud = document.getElementById('callRemoteAudio');
-      if (callAud) callAud.srcObject = null;
-    }
-
-    async function ensureLocalMedia(withVideo = false) {
-      const canUseMedia = Boolean(activeCallSession) || amISeatedInCurrentRoom();
-      if (!canUseMedia) {
-        releaseAllLocalMedia();
-        return null;
-      }
-
-      if (localMediaStream) {
-        const hasVideo = localMediaStream.getVideoTracks().length > 0;
-        const liveAudio = localMediaStream.getAudioTracks().some((t) => t.readyState === 'live');
-        if (liveAudio && (!withVideo || hasVideo)) {
-          localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-          if (withVideo) {
-            const localVid = document.getElementById('localVideoPreview');
-            if (localVid) localVid.srcObject = localMediaStream;
-          }
-          return localMediaStream;
-        }
-        releaseAllLocalMedia();
-      }
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('Media not supported');
-        return null;
-      }
-
-      try {
-        localMediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          },
-          video: withVideo ? { facingMode: 'user' } : false
-        });
-        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-        if (withVideo) {
-          const localVid = document.getElementById('localVideoPreview');
-          if (localVid) localVid.srcObject = localMediaStream;
-        }
-        return localMediaStream;
-      } catch (e) {
-        showToast('Please allow mic permission');
-        setDiag('Mic err: ' + (e?.message || 'denied'));
-        return null;
-      }
-    }
-
-    function closeSinglePeer(peerSocketId) {
-      delete iceQueue[peerSocketId];
-      if (peerConnections[peerSocketId]) {
-        try {
-          peerConnections[peerSocketId].ontrack = null;
-          peerConnections[peerSocketId].onicecandidate = null;
-          peerConnections[peerSocketId].oniceconnectionstatechange = null;
-          peerConnections[peerSocketId].onconnectionstatechange = null;
-          peerConnections[peerSocketId].close();
-        } catch (_) {}
-        delete peerConnections[peerSocketId];
-      }
-      const el = document.getElementById('media_' + peerSocketId);
-      if (el) {
-        el.srcObject = null;
-        el.remove();
-      }
-    }
-
-    function clearAllPeerConnections() {
-      Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
-    }
-
-    async function flushIceQueue(peerSocketId, pc) {
-      const list = iceQueue[peerSocketId] || [];
-      iceQueue[peerSocketId] = [];
-      for (const c of list) {
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(c));
-        } catch (_) {}
-      }
-    }
-
-    function attachRemoteAudio(peerSocketId, stream) {
-      if (activeCallSession) {
-        const callAud = document.getElementById('callRemoteAudio');
-        if (callAud) {
-          callAud.srcObject = stream;
-          callAud.muted = false;
-          callAud.volume = 1.0;
-          callAud.play()
-            .then(() => setDiag('Audio: PLAYING ✅'))
-            .catch(() => setDiag('Tap screen to play audio'));
-        }
-      }
-
-      let mediaEl = document.getElementById('media_' + peerSocketId);
-      if (!mediaEl) {
-        mediaEl = document.createElement('audio');
-        mediaEl.id = 'media_' + peerSocketId;
-        mediaEl.autoplay = true;
-        mediaEl.playsInline = true;
-        mediaEl.setAttribute('playsinline', '');
-        mediaEl.controls = false;
-        document.getElementById('remoteMediaContainer').appendChild(mediaEl);
-      }
-      mediaEl.srcObject = stream;
-      mediaEl.muted = false;
-      mediaEl.volume = 1.0;
-      mediaEl.play()
-        .then(() => { if (!activeCallSession) setDiag('Room Audio: PLAYING ✅'); })
-        .catch(() => {});
-    }
-
-    function createPeerConnection(peerSocketId, isVideoCall = false) {
-      closeSinglePeer(peerSocketId);
-      iceQueue[peerSocketId] = [];
-
-      const pc = new RTCPeerConnection(rtcConfig);
-      peerConnections[peerSocketId] = pc;
-      setDiag('RTC: connecting');
-
-      if (localMediaStream) {
-        localMediaStream.getTracks().forEach((track) => {
-          track.enabled = track.kind === 'audio' ? micEnabled : true;
-          pc.addTrack(track, localMediaStream);
-        });
-      }
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          socket.emit('webrtc:ice', { to: peerSocketId, candidate: event.candidate });
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        setDiag(`PC: ${pc.connectionState} | ICE: ${pc.iceConnectionState}`);
-      };
-
-      pc.oniceconnectionstatechange = async () => {
-        const st = pc.iceConnectionState;
-        setDiag(`PC: ${pc.connectionState} | ICE: ${st}`);
-        if (st === 'failed' || st === 'disconnected') {
-          try {
-            if (typeof pc.restartIce === 'function') {
-              pc.restartIce();
-            }
-            const offer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true });
-            await pc.setLocalDescription(offer);
-            socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
-          } catch (_) {}
-        }
-      };
-
-      pc.ontrack = (event) => {
-        if (currentAudioChannel && currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
-          return;
-        }
-        const remoteStream = (event.streams && event.streams[0]) ? event.streams[0] : new MediaStream([event.track]);
-        if (isVideoCall && event.track.kind === 'video') {
-          const vid = document.getElementById('remoteVideoPlayer');
-          const waitBox = document.getElementById('videoWaitingOverlay');
-          if (waitBox) waitBox.classList.add('hidden');
-          if (vid) {
-            vid.srcObject = remoteStream;
-            vid.muted = false;
-            vid.volume = 1.0;
-            vid.play().then(() => setDiag('Video: playing')).catch(() => {});
-          }
-          return;
-        }
-        attachRemoteAudio(peerSocketId, remoteStream);
-      };
-
-      return pc;
-    }
-
-    async function joinAudioChannel(channel, isVideoCall = false) {
-      if (!channel) return false;
-      if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
-        return false;
-      }
-      if (joiningAudioChannel === channel) {
-        return true;
-      }
-      if (currentAudioChannel === channel && localMediaStream && localMediaStream.getAudioTracks().some((t) => t.readyState === 'live')) {
-        unlockRemoteAudioElements();
-        return true;
-      }
-
-      joiningAudioChannel = channel;
-      try {
-        const stream = await ensureLocalMedia(isVideoCall);
-        if (!stream) return false;
-
-        if (currentAudioChannel && currentAudioChannel !== channel) {
-          socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
-        }
-        clearAllPeerConnections();
-
-        currentAudioChannel = channel;
-        socket.emit('webrtc:join_audio', {
-          channel,
-          userId: me?._id,
-          name: me?.name || 'User'
-        });
-        unlockRemoteAudioElements();
-        setAudioBadge(isVideoCall ? 'Video Live' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
-        return true;
-      } finally {
-        if (joiningAudioChannel === channel) {
-          joiningAudioChannel = null;
-        }
-      }
-    }
-
-    function leaveAudioChannel() {
-      joiningAudioChannel = null;
-      if (currentAudioChannel) {
-        socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
-        currentAudioChannel = null;
-      }
-      clearAllPeerConnections();
-      releaseAllLocalMedia();
-      setAudioBadge('Mic Off', false);
-      setDiag('RTC: idle');
-    }
 
     function playRingTonePulse() {
       try {
@@ -2350,19 +2138,12 @@
       callConnectedAt = 0;
     }
 
-    function openFullCallOverlay({ peerName, peerAvatar, callType, statusText, isConnected }) {
-      const isVid = callType === 'video';
+    function openFullCallOverlay({ peerName, peerAvatar, statusText, isConnected }) {
       document.getElementById('fullCallOverlay').classList.remove('hidden');
-      document.getElementById('fullCallModeBadge').textContent = isVid ? '📹 VIDEO CALL' : '📞 VOICE CALL';
+      document.getElementById('fullCallModeBadge').textContent = '📞 LIVE AUDIO CALL';
       document.getElementById('fullCallPeerName').textContent = peerName || 'User';
       document.getElementById('fullCallStatusLabel').textContent = statusText || 'Ringing...';
       document.getElementById('fullCallAvatarBox').innerHTML = renderAvatarHtml(peerAvatar, peerName);
-      document.getElementById('fullVideoWaitAvatar').innerHTML = renderAvatarHtml(peerAvatar, peerName);
-      document.getElementById('fullVideoWaitStatus').textContent = statusText || 'Ringing...';
-
-      document.getElementById('fullVoiceAvatarStage').classList.toggle('hidden', isVid);
-      document.getElementById('fullVideoStage').classList.toggle('hidden', !isVid);
-      document.getElementById('videoWaitingOverlay').classList.toggle('hidden', Boolean(isConnected && isVid));
 
       micEnabled = true;
       const micBtn = document.getElementById('fullCallMicBtn');
@@ -2390,16 +2171,14 @@
         micBtn.textContent = micEnabled ? '🎤' : '🔇';
         micBtn.classList.toggle('muted', !micEnabled);
       }
-      if (localMediaStream) {
-        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      if (liveMicStream) {
+        liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
       }
-      unlockRemoteAudioElements();
     }
 
     function showIncomingRingModal(data) {
       incomingCallData = data;
-      document.getElementById('ringCallKindText').textContent =
-        data.callType === 'video' ? '📹 VIDEO CALL' : '📞 VOICE CALL';
+      document.getElementById('ringCallKindText').textContent = '📞 INCOMING AUDIO CALL';
       document.getElementById('ringCallerAvatar').innerHTML = renderAvatarHtml(data.callerAvatar, data.callerName);
       document.getElementById('ringCallerName').textContent = data.callerName || 'User';
       document.getElementById('ringSubText').textContent = 'Ringing...';
@@ -2425,32 +2204,29 @@
       if (!incomingCallData || !me) return;
       const callObj = { ...incomingCallData };
       hideIncomingRingModal();
-      clearAllPeerConnections();
-      unlockRemoteAudioElements();
 
       activeCallSession = {
         callKey: callObj.callKey,
         peerUserId: callObj.callerId,
         peerName: callObj.callerName,
         peerAvatar: callObj.callerAvatar || '',
-        callType: callObj.callType
+        callType: 'voice'
       };
 
       openFullCallOverlay({
         peerName: callObj.callerName,
         peerAvatar: callObj.callerAvatar || '',
-        callType: callObj.callType,
         statusText: 'Connecting...',
         isConnected: false
       });
 
-      const okMic = await joinAudioChannel(callObj.callKey, callObj.callType === 'video');
+      const okMic = await joinAudioChannel(callObj.callKey);
       if (okMic) {
         socket.emit('call:accept', {
           callKey: callObj.callKey,
           callerId: callObj.callerId,
           calleeId: me._id,
-          callType: callObj.callType
+          callType: 'voice'
         });
       }
     }
@@ -2496,15 +2272,13 @@
 
     async function initiatePrivateCall(callType) {
       if (!me || !activeDmPartner) return;
-      const type = callType === 'video' ? 'video' : 'voice';
-      const neededCoins = type === 'video' ? 50 : 4;
+      const type = 'voice';
+      const neededCoins = 4;
 
       if (!freeMode && me.gender === 'male' && (me.coins || 0) < neededCoins) {
         return openScreen('wallet');
       }
 
-      clearAllPeerConnections();
-      unlockRemoteAudioElements();
       const callKey = getPairChannel(me._id, activeDmPartner._id);
       activeCallSession = {
         callKey,
@@ -2517,12 +2291,9 @@
       openFullCallOverlay({
         peerName: activeDmPartner.name,
         peerAvatar: activeDmPartner.avatar || '',
-        callType: type,
         statusText: 'Ringing...',
         isConnected: false
       });
-
-      await ensureLocalMedia(type === 'video');
 
       stopRingingTimers();
       playRingTonePulse();
@@ -2557,7 +2328,6 @@
         });
         activeCallSession = null;
       }
-      clearAllPeerConnections();
       leaveAudioChannel();
       closeFullCallOverlay();
     }
@@ -2572,7 +2342,7 @@
 
       try {
         btn.disabled = true;
-        statusEl.style.color = '#22d3ee';
+        statusEl.style.color = '#5eead4';
         statusEl.textContent = '3s...';
 
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -2629,7 +2399,7 @@
 
         if (voicedFrames < 5 || pitches.length < 4) {
           femaleVoiceVerified = false;
-          statusEl.style.color = '#f87171';
+          statusEl.style.color = '#fca5a5';
           statusEl.textContent = 'Failed';
           return;
         }
@@ -2640,16 +2410,16 @@
 
         if (medianPitch >= 165) {
           femaleVoiceVerified = true;
-          statusEl.style.color = '#10b981';
+          statusEl.style.color = '#86efac';
           statusEl.textContent = `OK (${femaleVoiceScore} Hz)`;
         } else {
           femaleVoiceVerified = false;
-          statusEl.style.color = '#f87171';
+          statusEl.style.color = '#fca5a5';
           statusEl.textContent = `Failed (${femaleVoiceScore} Hz)`;
         }
       } catch (_) {
         btn.disabled = false;
-        statusEl.style.color = '#f87171';
+        statusEl.style.color = '#fca5a5';
         statusEl.textContent = 'Mic Denied';
       }
     }
@@ -2710,8 +2480,8 @@
         return `
           <div class="pack-item ${isSel ? 'selected-pack' : ''}" onclick="selectPack('${p.id}')" style="cursor:pointer;">
             <div>
-              <div style="font-weight:900; font-size:14px;">${p.coins} Coins <span style="font-size:10px; color:var(--gold);">${p.tag || ''}</span></div>
-              <div style="font-size:11px; color:var(--sub);">₹${p.rupees}</div>
+              <div style="font-weight:900; font-size:14px;">${p.coins} Coins <span style="font-size:10px; color:#fcd34d;">${p.tag || ''}</span></div>
+              <div style="font-size:11px; color:var(--muted);">₹${p.rupees}</div>
             </div>
             <button type="button" class="pill-btn ${isSel ? 'live-pulse' : ''}">₹${p.rupees}</button>
           </div>
@@ -2751,6 +2521,7 @@
             if (data.appVersion) await checkAndApplyAutoUpdate(data.appVersion);
             me.coins = data.coins;
             me.earnedCoins = data.earnedCoins;
+            me.referralBonusRupees = data.referralBonusRupees;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
             refreshHeader();
@@ -2949,7 +2720,7 @@
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById('loginPanel').classList.remove('hidden');
-      document.getElementById('userSubline').textContent = 'Dosti & Voice Club';
+      document.getElementById('userSubline').textContent = 'Live Audio Club';
       document.getElementById('walletBadge').textContent = '50 FREE';
       if (oldId) {
         fetch('/api/auth/logout', {
@@ -2998,7 +2769,7 @@
         document.getElementById('profileFriendsCount').textContent = `${frnds.length}`;
 
         document.getElementById('profileFriendsList').innerHTML = !frnds.length
-          ? '<div style="font-size:12px; color:var(--sub);">—</div>'
+          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
           : frnds.map((p) => `
             <div class="person-card" onclick='openDmWith(${JSON.stringify(p)})' style="cursor:pointer;">
               <div style="display:flex; align-items:center; gap:9px;">
@@ -3097,8 +2868,8 @@
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
               <div style="font-weight:900; font-size:13px;">${r.roomType === 'rj' ? '🎧' : '🎙️'} ${r.title || ownerBadge}</div>
-              <div style="font-size:11px; color:var(--sub); margin-top:2px;">
-                <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
+              <div style="font-size:11px; color:var(--muted); margin-top:2px;">
+                <strong style="color:#fcd34d;">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
               </div>
             </div>
             <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'Inside' : 'Join'}</span>
@@ -3183,9 +2954,8 @@
       if (!me || !amISeatedInCurrentRoom()) return;
       micEnabled = !micEnabled;
       updateMicButtonUI();
-      if (!localMediaStream) await ensureLocalMedia(false);
-      if (localMediaStream) {
-        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      if (liveMicStream) {
+        liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
       }
       socket.emit('room:toggle_mic', {
         roomId: currentRoomId,
@@ -3275,7 +3045,7 @@
         language: me.language
       });
 
-      await joinAudioChannel('audio_' + currentRoomId, false);
+      await joinAudioChannel('audio_' + currentRoomId);
       if (me.gender === 'female') {
         startFemaleHostBilling();
       }
@@ -3323,7 +3093,7 @@
         user: { userId: me._id, name: me.name, avatar: me.avatar || '', gender: me.gender }
       });
 
-      await joinAudioChannel('audio_' + currentRoomId, false);
+      await joinAudioChannel('audio_' + currentRoomId);
       if (me.gender === 'male') {
         startMaleSeatBilling();
       }
@@ -3347,18 +3117,18 @@
       if (isRjRoom) {
         const reqs = room.seatRequests || [];
         document.getElementById('rjRequestsListBox').innerHTML = !reqs.length
-          ? '<div style="font-size:11px; color:var(--sub);">—</div>'
+          ? '<div style="font-size:11px; color:var(--muted);">—</div>'
           : reqs.map((rq) => `
             <div class="user-row">
               <span><strong>${rq.name}</strong></span>
               ${isHostMe && me?.isRj
                 ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">Seat</button>`
-                : `<span style="font-size:11px; color:var(--gold);">•</span>`}
+                : `<span style="font-size:11px; color:#fcd34d;">•</span>`}
             </div>
           `).join('');
       }
 
-      if (!isSeatedMe && !activeCallSession && !joiningAudioChannel && (currentAudioChannel || localMediaStream)) {
+      if (!isSeatedMe && !activeCallSession && (activeLiveChannel || liveMicStream)) {
         leaveAudioChannel();
       }
 
@@ -3546,7 +3316,7 @@
       }
 
       if (!list.length) {
-        box.innerHTML = '<div style="font-size:12px; color:var(--sub); padding:10px 0;">—</div>';
+        box.innerHTML = '<div style="font-size:12px; color:var(--muted); padding:10px 0;">—</div>';
       } else {
         box.innerHTML = list.map((p) => `
           <div class="inbox-row" onclick='openDmWith(${JSON.stringify(p)})'>
@@ -3556,8 +3326,8 @@
                 <div style="font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${p.name}
                 </div>
-                <div style="font-size:11px; color:var(--sub);">
-                  ${p.language || 'Hindi'} ${p.isFriend ? '• <span style="color:var(--aqua); font-weight:800;">Friend</span>' : ''}
+                <div style="font-size:11px; color:var(--muted);">
+                  ${p.language || 'Hindi'} ${p.isFriend ? '• <span style="color:#5eead4; font-weight:800;">Friend</span>' : ''}
                 </div>
               </div>
             </div>
@@ -3570,7 +3340,7 @@
       }
 
       if (!blockedPeople.length) {
-        bBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">—</div>';
+        bBox.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
       } else {
         bBox.innerHTML = blockedPeople.map((p) => `
           <div class="person-card">
@@ -3886,7 +3656,7 @@
         const box = document.getElementById('maleRechargeHistoryBox');
         if (!box) return;
         if (!data.recharges || !data.recharges.length) {
-          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">—</div>';
+          box.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
           return;
         }
         box.innerHTML = data.recharges.map((r) => `
@@ -3894,7 +3664,7 @@
             <div>
               <strong>₹${r.rupees}</strong> (${r.coins}) • <strong>${r.utrRef}</strong>
             </div>
-            <span style="font-weight:800; color:${r.status === 'approved' ? '#10b981' : r.status === 'rejected' ? '#ef4444' : '#fbbf24'};">
+            <span style="font-weight:800; color:${r.status === 'approved' ? '#86efac' : r.status === 'rejected' ? '#fca5a5' : '#fcd34d'};">
               ${r.status.toUpperCase()}
             </span>
           </div>
@@ -3946,7 +3716,7 @@
         const box = document.getElementById('femaleWithdrawHistoryBox');
         if (!box) return;
         if (!data.withdrawals || !data.withdrawals.length) {
-          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">—</div>';
+          box.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
           return;
         }
         box.innerHTML = data.withdrawals.map((w) => `
@@ -3954,7 +3724,7 @@
             <div>
               <strong>₹${w.rupeesAmount}</strong> (${w.coinsAmount}) • ${w.upiId}
             </div>
-            <span style="font-weight:800; color:${w.status === 'paid' ? '#10b981' : w.status === 'rejected' ? '#ef4444' : '#fbbf24'};">
+            <span style="font-weight:800; color:${w.status === 'paid' ? '#86efac' : w.status === 'rejected' ? '#fca5a5' : '#fcd34d'};">
               ${w.status.toUpperCase()}
             </span>
           </div>
@@ -3986,12 +3756,12 @@
         const recs = data.recharges || [];
         document.getElementById('adminRechargeCount').textContent = `${recs.length}`;
         document.getElementById('adminRechargesList').innerHTML = !recs.length
-          ? '<div style="font-size:12px; color:var(--sub);">—</div>'
+          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
           : recs.map((r) => `
             <div class="user-row">
               <div>
                 <strong>${r.userName}</strong> (${r.phone}) • <strong>₹${r.rupees} (${r.coins} Coins)</strong>
-                <div style="color:var(--aqua); font-size:11px;">UTR: <strong>${r.utrRef}</strong> • ${r.status}</div>
+                <div style="color:#5eead4; font-size:11px;">UTR: <strong>${r.utrRef}</strong> • ${r.status}</div>
               </div>
               ${r.status === 'pending' ? `
                 <div style="display:flex; gap:5px;">
@@ -4005,12 +3775,12 @@
         const wds = data.withdrawals || [];
         document.getElementById('adminWdCount').textContent = `${wds.length}`;
         document.getElementById('adminWithdrawalsList').innerHTML = !wds.length
-          ? '<div style="font-size:12px; color:var(--sub);">—</div>'
+          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
           : wds.map((w) => `
             <div class="user-row">
               <div>
                 <strong>${w.userName}</strong> (${w.phone}) • <strong>₹${w.rupeesAmount}</strong>
-                <div style="color:var(--aqua); font-size:11px;">UPI: ${w.upiId} • ${w.status}</div>
+                <div style="color:#5eead4; font-size:11px;">UPI: ${w.upiId} • ${w.status}</div>
               </div>
               ${w.status === 'pending' ? `
                 <div style="display:flex; gap:5px;">
@@ -4027,7 +3797,7 @@
           <div class="user-row">
             <div>
               <strong>${u.name}</strong> (${u.gender}${u.isRj ? ' • RJ' : ''}) • ${u.phone}
-              <div style="color:var(--sub); font-size:11px;">
+              <div style="color:var(--muted); font-size:11px;">
                 ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
               </div>
             </div>
@@ -4123,6 +3893,8 @@
       showToast('Saved');
     }
 
+    // ================= SOCKET EVENTS =================
+
     socket.on('call:incoming', (data) => {
       if (!me || String(data.calleeId) !== String(me._id)) return;
       showIncomingRingModal(data);
@@ -4144,18 +3916,17 @@
         peerUserId: String(peerId),
         peerName,
         peerAvatar,
-        callType: data.callType
+        callType: 'voice'
       };
 
       openFullCallOverlay({
         peerName,
         peerAvatar,
-        callType: data.callType,
         statusText: '00:00',
         isConnected: true
       });
 
-      await joinAudioChannel(data.callKey, data.callType === 'video');
+      await joinAudioChannel(data.callKey);
     });
 
     socket.on('call:declined', () => {
@@ -4165,7 +3936,6 @@
         callBillingTimer = null;
       }
       activeCallSession = null;
-      clearAllPeerConnections();
       leaveAudioChannel();
       closeFullCallOverlay();
     });
@@ -4177,7 +3947,6 @@
         callBillingTimer = null;
       }
       activeCallSession = null;
-      clearAllPeerConnections();
       leaveAudioChannel();
       closeFullCallOverlay();
     });
@@ -4188,72 +3957,19 @@
         if (activeRoomOpened && currentRoomId) {
           socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
         }
-        if (currentAudioChannel && (activeCallSession || amISeatedInCurrentRoom())) {
-          socket.emit('webrtc:join_audio', { channel: currentAudioChannel, userId: me._id, name: me.name });
+        if (activeLiveChannel && (activeCallSession || amISeatedInCurrentRoom())) {
+          socket.emit('webrtc:join_audio', { channel: activeLiveChannel, userId: me._id, name: me.name });
+          startLiveAudioSender(activeLiveChannel);
         }
       }
     });
 
-    socket.on('webrtc:existing_peers', async ({ peers }) => {
-      if (!currentAudioChannel || !Array.isArray(peers)) return;
-      if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
-      if (!localMediaStream) await ensureLocalMedia(isVid);
-      for (const peerSocketId of peers) {
-        const pc = createPeerConnection(peerSocketId, isVid);
-        const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: isVid });
-        await pc.setLocalDescription(offer);
-        socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
-      }
-    });
-
-    socket.on('webrtc:peer_joined', async ({ socketId }) => {
-      if (!currentAudioChannel || !socketId || socketId === socket.id) return;
-      if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
-      if (!localMediaStream) await ensureLocalMedia(isVid);
-      const pc = createPeerConnection(socketId, isVid);
-      const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: isVid });
-      await pc.setLocalDescription(offer);
-      socket.emit('webrtc:offer', { to: socketId, offer, fromName: me?.name || 'User' });
-    });
-
-    socket.on('webrtc:offer', async ({ from, offer }) => {
-      if (!currentAudioChannel || !from || !offer) return;
-      if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
-      if (!localMediaStream) await ensureLocalMedia(isVid);
-      const pc = createPeerConnection(from, isVid);
-      await pc.setRemoteDescription(new RTCSessionDescription(offer));
-      await flushIceQueue(from, pc);
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      socket.emit('webrtc:answer', { to: from, answer });
-    });
-
-    socket.on('webrtc:answer', async ({ from, answer }) => {
-      const pc = peerConnections[from];
-      if (pc && answer) {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
-        await flushIceQueue(from, pc);
-      }
-    });
-
-    socket.on('webrtc:ice', async ({ from, candidate }) => {
-      if (!from || !candidate) return;
-      const pc = peerConnections[from];
-      if (pc && pc.remoteDescription && pc.remoteDescription.type) {
-        try {
-          await pc.addIceCandidate(new RTCIceCandidate(candidate));
-        } catch (_) {}
-      } else {
-        if (!iceQueue[from]) iceQueue[from] = [];
-        iceQueue[from].push(candidate);
-      }
-    });
-
-    socket.on('webrtc:peer_left', ({ socketId }) => {
-      closeSinglePeer(socketId);
+    socket.on('media:chunk', ({ channel, senderId, audioData }) => {
+      if (!me || !audioData) return;
+      if (String(senderId) === String(me._id)) return;
+      if (!activeLiveChannel || channel !== activeLiveChannel) return;
+      if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
+      enqueueIncomingAudioChunk(audioData);
     });
 
     socket.on('rooms:list', (list) => {
@@ -4269,7 +3985,7 @@
       renderLiveRoomsList();
       drawRoom();
       if (amISeatedInCurrentRoom()) {
-        joinAudioChannel('audio_' + currentRoomId, false);
+        joinAudioChannel('audio_' + currentRoomId);
         if (me?.gender === 'female') startFemaleHostBilling();
         else if (!freeMode) startMaleSeatBilling();
       }
@@ -4280,8 +3996,8 @@
       if (state.roomId === currentRoomId) {
         room = state;
         drawRoom();
-        if (amISeatedInCurrentRoom() && currentAudioChannel !== 'audio_' + currentRoomId) {
-          joinAudioChannel('audio_' + currentRoomId, false);
+        if (amISeatedInCurrentRoom() && activeLiveChannel !== 'audio_' + currentRoomId) {
+          joinAudioChannel('audio_' + currentRoomId);
         }
       }
     });
@@ -4294,8 +4010,8 @@
       if (roomId !== currentRoomId || !me) return;
       if (String(targetUserId) === String(me._id)) {
         micEnabled = Boolean(micOn);
-        if (localMediaStream) {
-          localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        if (liveMicStream) {
+          liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
         }
         updateMicButtonUI();
       }
