@@ -341,6 +341,14 @@ function isUserSeatedInRoom(r, userId) {
   return inHost || inSeat;
 }
 
+function findRoomWhereUserIsSeated(userId) {
+  if (!userId) return null;
+  for (const r of Object.values(roomsMap)) {
+    if (isUserSeatedInRoom(r, userId)) return r;
+  }
+  return null;
+}
+
 function getMaleMembersInRoom(r) {
   if (!r) return [];
   return (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId);
@@ -351,8 +359,6 @@ function getFemaleHostsInRoom(r) {
   return (r.hostSeats || []).filter((h) => h && h.userId);
 }
 
-// A room is active/available only when it has at least one host seated;
-// if a host leaves and no host remains, remove stray male seats so males never sit alone in a hostless room
 function enforceHostPresenceInRoom(r) {
   if (!r) return false;
   const hasHost = (r.hostSeats || []).some(Boolean);
@@ -523,9 +529,6 @@ async function pruneStaleUsers() {
 
 setInterval(pruneStaleUsers, 12000);
 
-// Server-side 60s room economy tick:
-// Only runs when there is at least 1 female host AND at least 1 male member in the room.
-// Deducts 4 coins/min from each male member; gives 1 coin/min per host if 1 male member, or 2 coins/min per host if >1 male members.
 setInterval(async () => {
   if (mongoose.connection.readyState !== 1) return;
   try {
@@ -1493,7 +1496,6 @@ app.post('/api/dm/send', async (req, res) => {
 
     io.emit('dm:message', outMsg);
 
-    // Bot female profile auto-replies 2-4 times per user, then stops
     if (botReceiver && type === 'text') {
       const convKey = `${botReceiver._id}__${sender._id}`;
       const usedCount = botReplyCountMap.get(convKey) || 0;
@@ -1873,7 +1875,6 @@ io.on('connection', (socket) => {
     io.emit('rooms:list', getRoomsList());
   });
 
-  // Only female users (or approved RJs) can create rooms; male users cannot create rooms
   socket.on('room:create', async ({ userId, name, title, roomType }) => {
     let u = null;
     try {
@@ -1974,6 +1975,7 @@ io.on('connection', (socket) => {
       r.title = `${hostName} का रूम`;
     }
 
+    socket.data.joinedRoom = r.roomId;
     socket.join(r.roomId);
     cleanupEmptyDynamicRooms(r.roomId);
     io.emit('rooms:list', getRoomsList());
@@ -2066,13 +2068,11 @@ io.on('connection', (socket) => {
     } catch (_) {}
 
     const effectiveGender = (uDoc && uDoc.gender) || user.gender || 'male';
-    // Strict rule: females can only sit on Host Seats, never on Member Seats
     if (effectiveGender === 'female') {
       socket.emit('room:error', { error: 'लड़कियाँ केवल Host Seat पर बैठ सकती हैं।' });
       return;
     }
 
-    // Male cannot sit in a room that has no active female/RJ host
     if (getFemaleHostsInRoom(r).length === 0) {
       socket.emit('room:error', { error: 'सभी रूम फुल हैं या अभी कोई रूम उपलब्ध नहीं है। नए रूम या किसी यूज़र के एग्ज़िट होने का इंतज़ार करें।' });
       return;
@@ -2104,6 +2104,7 @@ io.on('connection', (socket) => {
       joinedAt: Date.now()
     };
 
+    socket.data.joinedRoom = r.roomId;
     socket.join(r.roomId);
     cleanupEmptyDynamicRooms(r.roomId);
     io.emit('rooms:list', getRoomsList());
@@ -2218,13 +2219,19 @@ io.on('connection', (socket) => {
 
   socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
     if (!channel) return;
+    const uidStr = String(userId || socket.data.userId || '');
+    if (uidStr) socket.data.userId = uidStr;
+
     if (channel.startsWith('audio_')) {
       const rid = channel.replace(/^audio_/, '');
-      const r = roomsMap[rid];
-      if (!r || !isUserSeatedInRoom(r, userId)) {
+      const r = roomsMap[rid] || findRoomWhereUserIsSeated(uidStr);
+      if (!r || (uidStr && !isUserSeatedInRoom(r, uidStr))) {
         return;
       }
+      socket.data.joinedRoom = r.roomId;
+      socket.join(r.roomId);
     }
+
     if (socket.data.audioChannel && socket.data.audioChannel !== channel) {
       socket.leave(socket.data.audioChannel);
       socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
@@ -2240,7 +2247,7 @@ io.on('connection', (socket) => {
       });
     }
     socket.emit('webrtc:existing_peers', { peers: existingPeers });
-    socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId, name });
+    socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId: uidStr, name });
   });
 
   socket.on('webrtc:leave_audio', ({ channel }) => {
