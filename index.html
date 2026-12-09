@@ -694,6 +694,102 @@
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
     }
 
+    /* Full-Page Voice & Video Call Overlay */
+    .full-call-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 46, 136, 0.32), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(34, 211, 238, 0.25), transparent 50%),
+        linear-gradient(175deg, #1b0b38, #070410 75%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 36px 20px 42px;
+      text-align: center;
+    }
+
+    .full-call-video-stage {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      flex: 1;
+      margin: 14px 0;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #05030b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #remoteVideoPlayer {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #localVideoPreview {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 104px;
+      height: 144px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 2px solid var(--aqua);
+      background: #0f0820;
+      z-index: 4;
+    }
+
+    .call-pulse-ring {
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      padding: 5px;
+      background: linear-gradient(135deg, var(--rose), var(--aqua));
+      box-shadow: 0 0 0 12px rgba(255, 46, 136, 0.15);
+      margin: 0 auto 16px;
+    }
+
+    .call-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      width: 100%;
+      max-width: 360px;
+    }
+
+    .call-circle-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 22px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .call-circle-btn.end-call {
+      width: 66px;
+      height: 66px;
+      border: none;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 10px 26px rgba(239, 68, 68, 0.45);
+    }
+
+    .call-circle-btn.muted {
+      background: rgba(248, 113, 113, 0.28);
+      border-color: #f87171;
+    }
+
     .dock {
       position: fixed;
       left: 0;
@@ -741,7 +837,7 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
-      z-index: 70;
+      z-index: 95;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
       max-width: 92vw;
       text-align: center;
@@ -752,7 +848,7 @@
   <div id="toastBanner" class="toast-banner hidden"></div>
   <div id="remoteMediaContainer" style="display:none;"></div>
 
-  <!-- Browser Room Link Gate (Blocks room/chat/call on regular mobile browser; requires APK) -->
+  <!-- Browser Room Link Gate -->
   <div id="browserApkGatePanel" class="wrap hidden">
     <div class="panel" style="text-align:center; margin-top:24px;">
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
@@ -765,17 +861,61 @@
     </div>
   </div>
 
-  <!-- Incoming Call Ringing Modal -->
-  <div id="incomingCallModal" class="ring-modal hidden">
-    <div class="ring-card">
-      <div style="font-size:11px; font-weight:900; color:var(--aqua); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
-      <div class="mini-avatar" style="width:68px; height:68px; font-size:26px; margin:0 auto 12px;" id="ringCallerAvatar">P</div>
-      <div style="font-size:18px; font-weight:900; margin-bottom:4px;" id="ringCallerName">Caller</div>
-      <div style="font-size:12px; color:var(--sub); margin-bottom:18px;" id="ringSubText">Ringing... Accept or Decline</div>
-      <div style="display:flex; gap:12px; justify-content:center;">
-        <button type="button" class="pill-btn live-pulse" style="padding:11px 20px; font-size:13px;" onclick="acceptIncomingCall()">📞 Accept</button>
-        <button type="button" class="pill-btn muted-state" style="padding:11px 20px; font-size:13px;" onclick="declineIncomingCall()">✕ Decline</button>
+  <!-- Full-Page Outgoing / Active Voice & Video Call Screen -->
+  <div id="fullCallOverlay" class="full-call-overlay hidden">
+    <div style="width:100%; max-width:420px;">
+      <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--aqua); margin-bottom:8px;">
+        📞 VOICE CALL
       </div>
+      <div id="fullCallPeerName" style="font-size:24px; font-weight:900; margin-bottom:4px;">User</div>
+      <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:var(--gold);">Ringing...</div>
+    </div>
+
+    <!-- Voice Call Avatar Stage -->
+    <div id="fullVoiceAvatarStage" style="margin:auto 0;">
+      <div class="call-pulse-ring">
+        <div class="mini-avatar" id="fullCallAvatarBox" style="width:100%; height:100%; font-size:36px;">P</div>
+      </div>
+      <div id="fullCallTimerText" style="font-size:15px; font-weight:800; color:var(--sub);">Connecting...</div>
+    </div>
+
+    <!-- Video Call Stage -->
+    <div id="fullVideoStage" class="full-call-video-stage hidden">
+      <video id="remoteVideoPlayer" autoplay playsinline></video>
+      <div id="videoWaitingOverlay" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(9,5,20,0.84); padding:16px;">
+        <div class="call-pulse-ring" style="width:84px; height:84px;">
+          <div class="mini-avatar" id="fullVideoWaitAvatar" style="width:100%; height:100%; font-size:28px;">P</div>
+        </div>
+        <div id="fullVideoWaitStatus" style="font-size:15px; font-weight:900; color:var(--gold);">Ringing...</div>
+        <div style="font-size:12px; color:var(--sub); margin-top:4px;">Connecting video...</div>
+      </div>
+      <video id="localVideoPreview" autoplay muted playsinline></video>
+    </div>
+
+    <div class="call-controls-bar">
+      <button type="button" class="call-circle-btn" id="fullCallMicBtn" onclick="toggleCallMic()">🎤</button>
+      <button type="button" class="call-circle-btn end-call" onclick="hangupPrivateCall()">📵</button>
+    </div>
+  </div>
+
+  <!-- Incoming Call Ringing Full-Screen Modal -->
+  <div id="incomingCallModal" class="full-call-overlay hidden" style="z-index:85;">
+    <div style="margin-top:24px;">
+      <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--aqua); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
+      <div style="font-size:24px; font-weight:900; margin-bottom:6px;" id="ringCallerName">Caller</div>
+      <div style="font-size:14px; font-weight:800; color:var(--gold);" id="ringSubText">Ringing...</div>
+    </div>
+
+    <div style="margin:auto 0;">
+      <div class="call-pulse-ring">
+        <div class="mini-avatar" style="width:100%; height:100%; font-size:36px;" id="ringCallerAvatar">P</div>
+      </div>
+      <div style="font-size:12px; color:var(--sub);">Tap Accept to connect</div>
+    </div>
+
+    <div style="display:flex; gap:28px; justify-content:center; margin-bottom:16px;">
+      <button type="button" class="call-circle-btn end-call" onclick="declineIncomingCall()">✕</button>
+      <button type="button" class="call-circle-btn" style="width:66px; height:66px; border:none; background:linear-gradient(135deg, #10b981, #059669); box-shadow:0 10px 26px rgba(16,185,129,0.45);" onclick="acceptIncomingCall()">📞</button>
     </div>
   </div>
 
@@ -873,7 +1013,7 @@
       <div class="panel">
         <div class="panel-title">
           <span id="dashTitle">Pankhi Dashboard</span>
-          <span style="font-size:11px; color:var(--emerald);" id="audioStateText">Audio Locked</span>
+          <span style="font-size:11px; color:var(--sub);" id="audioStateText">Mic Off</span>
         </div>
 
         <div class="hub-grid">
@@ -1027,12 +1167,6 @@
         <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">
           Photo: 100c • Voice Note: 10c (Free for Female)
         </div>
-        <div id="dmCallBar" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1); display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span id="dmCallStatusText" style="font-size:12px; font-weight:800;">Call Ringing...</span>
-          <button type="button" class="pill-btn muted-state" onclick="hangupPrivateCall()">End</button>
-        </div>
-
-        <video id="remoteVideoPlayer" autoplay playsinline class="hidden" style="width:100%; max-height:190px; border-radius:14px; background:#05030b; margin-bottom:10px; object-fit:cover;"></video>
 
         <div class="chat-stream" id="dmStream"></div>
         <div class="chat-form">
@@ -1280,7 +1414,6 @@
     const incomingRoomParam = urlParams.get('room') || '';
     const incomingRefParam = urlParams.get('ref') || '';
 
-    // Detect if opened inside Android WebView / APK wrapper vs normal mobile browser
     const uaStr = String(navigator.userAgent || '');
     const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
     const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
@@ -1587,6 +1720,8 @@
     let ringToneTimer = null;
     let ringTimeoutTimer = null;
     let callBillingTimer = null;
+    let callDurationTimer = null;
+    let callConnectedAt = 0;
 
     let dmRecorder = null;
     let dmAudioChunks = [];
@@ -1756,6 +1891,7 @@
     }
 
     window.addEventListener('pagehide', () => {
+      releaseAllLocalMedia();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
       }
@@ -1771,15 +1907,39 @@
       }
     });
 
+    // Release hardware microphone & camera completely when not seated or not in call
+    function releaseAllLocalMedia() {
+      if (localMediaStream) {
+        try {
+          localMediaStream.getTracks().forEach((tr) => tr.stop());
+        } catch (_) {}
+        localMediaStream = null;
+      }
+      const localVid = document.getElementById('localVideoPreview');
+      if (localVid) localVid.srcObject = null;
+      const remoteVid = document.getElementById('remoteVideoPlayer');
+      if (remoteVid) remoteVid.srcObject = null;
+    }
+
+    // Request mic/camera access ONLY when seated in room OR on active call
     async function ensureLocalMedia(withVideo = false) {
+      const canUseMedia = Boolean(activeCallSession) || amISeatedInCurrentRoom();
+      if (!canUseMedia) {
+        releaseAllLocalMedia();
+        return null;
+      }
+
       if (localMediaStream) {
         const hasVideo = localMediaStream.getVideoTracks().length > 0;
         if (!withVideo || hasVideo) {
           localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+          if (withVideo) {
+            const localVid = document.getElementById('localVideoPreview');
+            if (localVid) localVid.srcObject = localMediaStream;
+          }
           return localMediaStream;
         }
-        localMediaStream.getTracks().forEach((tr) => tr.stop());
-        localMediaStream = null;
+        releaseAllLocalMedia();
       }
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1797,6 +1957,10 @@
           video: withVideo ? { facingMode: 'user' } : false
         });
         localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        if (withVideo) {
+          const localVid = document.getElementById('localVideoPreview');
+          if (localVid) localVid.srcObject = localMediaStream;
+        }
         return localMediaStream;
       } catch (_) {
         showToast('Please allow mic/camera permission');
@@ -1834,8 +1998,9 @@
         }
         if (isVideoCall && event.track.kind === 'video') {
           const vid = document.getElementById('remoteVideoPlayer');
+          const waitBox = document.getElementById('videoWaitingOverlay');
+          if (waitBox) waitBox.classList.add('hidden');
           if (vid) {
-            vid.classList.remove('hidden');
             vid.srcObject = event.streams[0];
             vid.play().catch(() => {});
           }
@@ -1874,7 +2039,7 @@
         userId: me?._id,
         name: me?.name || 'User'
       });
-      setAudioBadge(isVideoCall ? 'Video Call Active' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
+      setAudioBadge(isVideoCall ? 'Video Call Live' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
       return true;
     }
 
@@ -1884,12 +2049,8 @@
         currentAudioChannel = null;
       }
       Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
-      const vid = document.getElementById('remoteVideoPlayer');
-      if (vid) {
-        vid.srcObject = null;
-        vid.classList.add('hidden');
-      }
-      setAudioBadge('Audio Locked', false);
+      releaseAllLocalMedia();
+      setAudioBadge('Mic Off', false);
     }
 
     function playRingTonePulse() {
@@ -1919,12 +2080,80 @@
       ringTimeoutTimer = null;
     }
 
+    function startFullCallTimer() {
+      if (callDurationTimer) clearInterval(callDurationTimer);
+      callConnectedAt = Date.now();
+      const timerEl = document.getElementById('fullCallTimerText');
+      if (timerEl) timerEl.textContent = '00:00';
+      callDurationTimer = setInterval(() => {
+        if (!callConnectedAt) return;
+        const sec = Math.max(0, Math.floor((Date.now() - callConnectedAt) / 1000));
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        if (timerEl) timerEl.textContent = `${mm}:${ss}`;
+        const statusEl = document.getElementById('fullCallStatusLabel');
+        if (statusEl) statusEl.textContent = `Connected • ${mm}:${ss}`;
+      }, 1000);
+    }
+
+    function stopFullCallTimer() {
+      if (callDurationTimer) clearInterval(callDurationTimer);
+      callDurationTimer = null;
+      callConnectedAt = 0;
+    }
+
+    function openFullCallOverlay({ peerName, peerAvatar, callType, statusText, isConnected }) {
+      const isVid = callType === 'video';
+      document.getElementById('fullCallOverlay').classList.remove('hidden');
+      document.getElementById('fullCallModeBadge').textContent = isVid ? '📹 VIDEO CALL' : '📞 VOICE CALL';
+      document.getElementById('fullCallPeerName').textContent = peerName || 'User';
+      document.getElementById('fullCallStatusLabel').textContent = statusText || 'Ringing...';
+      document.getElementById('fullCallAvatarBox').innerHTML = renderAvatarHtml(peerAvatar, peerName);
+      document.getElementById('fullVideoWaitAvatar').innerHTML = renderAvatarHtml(peerAvatar, peerName);
+      document.getElementById('fullVideoWaitStatus').textContent = statusText || 'Ringing...';
+
+      document.getElementById('fullVoiceAvatarStage').classList.toggle('hidden', isVid);
+      document.getElementById('fullVideoStage').classList.toggle('hidden', !isVid);
+      document.getElementById('videoWaitingOverlay').classList.toggle('hidden', Boolean(isConnected && isVid));
+
+      micEnabled = true;
+      const micBtn = document.getElementById('fullCallMicBtn');
+      if (micBtn) {
+        micBtn.textContent = '🎤';
+        micBtn.classList.remove('muted');
+      }
+      if (isConnected) {
+        startFullCallTimer();
+      } else {
+        stopFullCallTimer();
+        document.getElementById('fullCallTimerText').textContent = statusText || 'Ringing...';
+      }
+    }
+
+    function closeFullCallOverlay() {
+      stopFullCallTimer();
+      document.getElementById('fullCallOverlay').classList.add('hidden');
+    }
+
+    function toggleCallMic() {
+      micEnabled = !micEnabled;
+      const micBtn = document.getElementById('fullCallMicBtn');
+      if (micBtn) {
+        micBtn.textContent = micEnabled ? '🎤' : '🔇';
+        micBtn.classList.toggle('muted', !micEnabled);
+      }
+      if (localMediaStream) {
+        localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      }
+    }
+
     function showIncomingRingModal(data) {
       incomingCallData = data;
       document.getElementById('ringCallKindText').textContent =
         data.callType === 'video' ? '📹 INCOMING VIDEO CALL' : '📞 INCOMING VOICE CALL';
       document.getElementById('ringCallerAvatar').innerHTML = renderAvatarHtml(data.callerAvatar, data.callerName);
       document.getElementById('ringCallerName').textContent = data.callerName || 'User';
+      document.getElementById('ringSubText').textContent = 'Ringing...';
       document.getElementById('incomingCallModal').classList.remove('hidden');
 
       stopRingingTimers();
@@ -1951,17 +2180,18 @@
       activeCallSession = {
         callKey: callObj.callKey,
         peerUserId: callObj.callerId,
+        peerName: callObj.callerName,
+        peerAvatar: callObj.callerAvatar || '',
         callType: callObj.callType
       };
 
-      openScreen('people');
-      document.getElementById('chatInboxView').classList.add('hidden');
-      document.getElementById('personalChatPanel').classList.remove('hidden');
-      document.getElementById('dmPartnerTitle').textContent = callObj.callerName || 'Call';
-      const bar = document.getElementById('dmCallBar');
-      bar.classList.remove('hidden');
-      document.getElementById('dmCallStatusText').textContent =
-        `${callObj.callType === 'video' ? 'Video' : 'Voice'} Call Connected (${callObj.callerName})`;
+      openFullCallOverlay({
+        peerName: callObj.callerName,
+        peerAvatar: callObj.callerAvatar || '',
+        callType: callObj.callType,
+        statusText: 'Connecting...',
+        isConnected: false
+      });
 
       await joinAudioChannel(callObj.callKey, callObj.callType === 'video');
       socket.emit('call:accept', {
@@ -2027,13 +2257,26 @@
       activeCallSession = {
         callKey,
         peerUserId: String(activeDmPartner._id),
+        peerName: activeDmPartner.name,
+        peerAvatar: activeDmPartner.avatar || '',
         callType: type
       };
 
-      const bar = document.getElementById('dmCallBar');
-      bar.classList.remove('hidden');
-      document.getElementById('dmCallStatusText').textContent =
-        `Ringing ${activeDmPartner.name} (${type === 'video' ? 'Video' : 'Voice'})...`;
+      openFullCallOverlay({
+        peerName: activeDmPartner.name,
+        peerAvatar: activeDmPartner.avatar || '',
+        callType: type,
+        statusText: 'Ringing...',
+        isConnected: false
+      });
+
+      if (type === 'video') {
+        await ensureLocalMedia(true);
+      }
+
+      stopRingingTimers();
+      playRingTonePulse();
+      ringToneTimer = setInterval(playRingTonePulse, 1800);
 
       socket.emit('call:invite', {
         callerId: me._id,
@@ -2049,11 +2292,10 @@
         if (!activeCallSession) return;
         billCallMinuteTick(me._id, activeDmPartner._id, type);
       }, 60000);
-
-      showToast('Ringing...');
     }
 
     function hangupPrivateCall() {
+      stopRingingTimers();
       if (callBillingTimer) {
         clearInterval(callBillingTimer);
         callBillingTimer = null;
@@ -2065,9 +2307,8 @@
         });
         activeCallSession = null;
       }
-      stopAllBillingTimers();
       leaveAudioChannel();
-      document.getElementById('dmCallBar').classList.add('hidden');
+      closeFullCallOverlay();
       showToast('Call ended');
     }
 
@@ -2554,7 +2795,7 @@
     }
 
     async function chargeMaleSeatMinute() {
-      if (!me || me.gender !== 'male' || !currentRoomId) return true;
+      if (!me || me.gender !== 'male' || !currentRoomId || !amISeatedInCurrentRoom()) return true;
       try {
         const res = await fetch('/api/billing/seat-minute', {
           method: 'POST',
@@ -2562,14 +2803,14 @@
           body: JSON.stringify({ userId: me._id, roomId: currentRoomId })
         });
         const data = await res.json();
-        if (!data.success) {
+        if (!data.success && data.reason === 'LOW_COINS') {
           stopAllBillingTimers();
           leaveAudioChannel();
           showToast('Low coins. Please recharge.');
           openScreen('wallet');
           return false;
         }
-        if (!data.freeMode) {
+        if (data.success && !data.freeMode) {
           me.coins = data.coins;
           refreshHeader();
         }
@@ -2586,7 +2827,7 @@
     }
 
     async function creditFemaleHostMinute() {
-      if (!me || me.gender !== 'female' || !currentRoomId) return;
+      if (!me || me.gender !== 'female' || !currentRoomId || !amIHostInCurrentRoom()) return;
       try {
         const res = await fetch('/api/billing/host-minute', {
           method: 'POST',
@@ -2640,6 +2881,7 @@
       }).join('');
     }
 
+    // Opening a room does NOT turn on mic yet; mic starts only when user takes a seat
     function selectRoom(roomId) {
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
@@ -2888,7 +3130,7 @@
           `).join('');
       }
 
-      if (!isSeatedMe && currentAudioChannel && currentAudioChannel.startsWith('audio_')) {
+      if (!isSeatedMe && !activeCallSession && (currentAudioChannel || localMediaStream)) {
         leaveAudioChannel();
       }
 
@@ -3726,20 +3968,28 @@
       const isCallee = String(data.calleeId) === String(me._id);
       if (!isCaller && !isCallee) return;
 
+      stopRingingTimers();
       const peerId = isCaller ? data.calleeId : data.callerId;
+      const peerName = activeCallSession?.peerName || 'User';
+      const peerAvatar = activeCallSession?.peerAvatar || '';
+
       activeCallSession = {
         callKey: data.callKey,
         peerUserId: String(peerId),
+        peerName,
+        peerAvatar,
         callType: data.callType
       };
 
-      const bar = document.getElementById('dmCallBar');
-      bar.classList.remove('hidden');
-      document.getElementById('dmCallStatusText').textContent =
-        `${data.callType === 'video' ? 'Video' : 'Voice'} Call Connected`;
+      openFullCallOverlay({
+        peerName,
+        peerAvatar,
+        callType: data.callType,
+        statusText: 'Connected • 00:00',
+        isConnected: true
+      });
 
       await joinAudioChannel(data.callKey, data.callType === 'video');
-      showToast('Call connected!');
     });
 
     socket.on('call:declined', () => {
@@ -3749,7 +3999,8 @@
         callBillingTimer = null;
       }
       activeCallSession = null;
-      document.getElementById('dmCallBar').classList.add('hidden');
+      leaveAudioChannel();
+      closeFullCallOverlay();
       showToast('Call declined');
     });
 
@@ -3761,7 +4012,7 @@
       }
       activeCallSession = null;
       leaveAudioChannel();
-      document.getElementById('dmCallBar').classList.add('hidden');
+      closeFullCallOverlay();
       showToast('Call ended');
     });
 
@@ -3771,7 +4022,7 @@
         if (activeRoomOpened && currentRoomId) {
           socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
         }
-        if (currentAudioChannel && (!currentAudioChannel.startsWith('audio_') || amISeatedInCurrentRoom())) {
+        if (currentAudioChannel && (activeCallSession || amISeatedInCurrentRoom())) {
           socket.emit('webrtc:join_audio', { channel: currentAudioChannel, userId: me._id, name: me.name });
         }
       }
@@ -3862,12 +4113,17 @@
       }
     });
 
-    socket.on('room:kicked_member', ({ roomId, targetUserId }) => {
+    socket.on('room:kicked_member', ({ roomId, targetUserId, reason }) => {
       if (roomId !== currentRoomId || !me) return;
       if (String(targetUserId) === String(me._id)) {
         stopAllBillingTimers();
         leaveAudioChannel();
-        showToast('Host removed you from seat');
+        if (reason === 'LOW_COINS') {
+          showToast('Low coins. Please recharge.');
+          openScreen('wallet');
+        } else {
+          showToast('Host removed you from seat');
+        }
       }
     });
 
