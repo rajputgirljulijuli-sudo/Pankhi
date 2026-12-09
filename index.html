@@ -1075,7 +1075,6 @@
 
           <div class="live-rooms-list" id="liveRoomsList"></div>
 
-          <!-- Only female hosts (or approved RJs) can create rooms; hidden for male users -->
           <div id="createRoomBox" class="hidden" style="margin-top:8px; display:flex; gap:8px;">
             <input type="text" id="newRoomTitleInp" placeholder="New room name..." />
             <button type="button" class="pill-btn live-pulse" id="btnCreateRoom" onclick="createOwnRoom()">+ Room</button>
@@ -1150,7 +1149,7 @@
       </div>
     </div>
 
-    <!-- Screen 2: Online Users Profile & Direct Chat (No Follow Required; 4-4 msgs = Friend) -->
+    <!-- Screen 2: Online Users Profile & Direct Chat -->
     <div id="screenPeople" class="hidden">
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
@@ -1837,11 +1836,14 @@
     let localMediaStream = null;
     let currentAudioChannel = null;
     const peerConnections = {};
+
+    // Configure TURN server credentials here for cross-city / mobile carrier NAT relay
     const rtcConfig = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' }
-      ]
+      ],
+      iceCandidatePoolSize: 4
     };
 
     function resetRoomClientState(nextRoomId = '') {
@@ -1997,6 +1999,16 @@
       reader.readAsDataURL(file);
     }
 
+    function unlockRemoteAudioElements() {
+      document.querySelectorAll('#remoteMediaContainer audio, #remoteMediaContainer video').forEach((el) => {
+        el.muted = false;
+        el.volume = 1.0;
+        el.play().catch(() => {});
+      });
+    }
+
+    document.addEventListener('pointerdown', unlockRemoteAudioElements, { passive: true });
+
     window.addEventListener('pagehide', () => {
       releaseAllLocalMedia();
       if (me?._id && navigator.sendBeacon) {
@@ -2008,9 +2020,7 @@
       if (!me) return;
       if (currentAudioChannel && localMediaStream) {
         localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-        document.querySelectorAll('#remoteMediaContainer audio, #remoteMediaContainer video').forEach((el) => {
-          el.play().catch(() => {});
-        });
+        unlockRemoteAudioElements();
       }
     });
 
@@ -2097,6 +2107,20 @@
         }
       };
 
+      pc.oniceconnectionstatechange = async () => {
+        const st = pc.iceConnectionState;
+        if (st === 'failed' || st === 'disconnected') {
+          try {
+            if (typeof pc.restartIce === 'function') {
+              pc.restartIce();
+            }
+            const offer = await pc.createOffer({ iceRestart: true });
+            await pc.setLocalDescription(offer);
+            socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
+          } catch (_) {}
+        }
+      };
+
       pc.ontrack = (event) => {
         if (currentAudioChannel && currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
           return;
@@ -2117,9 +2141,12 @@
           mediaEl.id = 'media_' + peerSocketId;
           mediaEl.autoplay = true;
           mediaEl.playsInline = true;
+          mediaEl.controls = false;
           document.getElementById('remoteMediaContainer').appendChild(mediaEl);
         }
         mediaEl.srcObject = event.streams[0];
+        mediaEl.muted = false;
+        mediaEl.volume = 1.0;
         mediaEl.play().catch(() => {});
       };
 
@@ -2144,6 +2171,7 @@
         userId: me?._id,
         name: me?.name || 'User'
       });
+      unlockRemoteAudioElements();
       setAudioBadge(isVideoCall ? 'Video Live' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
       return true;
     }
@@ -3136,12 +3164,10 @@
     async function seatSelfOnMemberOptimistic(i) {
       if (!me) return;
 
-      // Strict rule: Females can sit ONLY on Host Seats, never on Member Seats
       if (me.gender === 'female') {
         return showToast(t('femaleOnlySeatToast'));
       }
 
-      // Male cannot sit alone or without an active female host in room
       const hasHost = (room.hostSeats || []).some(Boolean);
       if (!hasHost) {
         return showToast(t('maleNoRoomToast'));
@@ -3382,7 +3408,6 @@
       } catch (_) {}
     }
 
-    // No follow needed: clicking any online user opens their profile & chat directly
     function renderChatInbox() {
       const box = document.getElementById('chatInboxListBox');
       const bBox = document.getElementById('blockedListBox');
