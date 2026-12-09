@@ -1,16 +1,17 @@
 {
-  "name": "pankhi",
+  "name": "pankhi-live-audio-club",
   "version": "1.0.0",
-  "description": "Pankhi live voice rooms, private audio calls, and coin wallet",
+  "description": "Pankhi Live Audio Club server with Socket.io, MongoDB, and Agora RTC Token support",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
+    "agora-token": "^2.0.5",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "mongoose": "^8.5.0",
-    "socket.io": "^4.7.5"
+    "express": "^4.21.1",
+    "mongoose": "^8.8.4",
+    "socket.io": "^4.8.1"
   }
 }
