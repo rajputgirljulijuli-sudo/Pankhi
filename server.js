@@ -54,6 +54,7 @@ const userSchema = new mongoose.Schema({
   isRj: { type: Boolean, default: false },
   avatar: { type: String, default: '' },
   language: { type: String, default: 'Hindi' },
+  preferredLanguage: { type: String, default: 'en' },
   deviceId: { type: String, default: '' },
   deviceApproved: { type: Boolean, default: true },
   femaleApproved: { type: Boolean, default: true },
@@ -362,8 +363,7 @@ async function pruneStaleUsers() {
 
 setInterval(pruneStaleUsers, 12000);
 
-// Track active private calls for accurate per-minute billing
-const activeCallsMap = new Map(); // callKey -> { callerId, calleeId, callType, startedAt, lastBilledAt }
+const activeCallsMap = new Map();
 
 app.get('/api/health', async (req, res) => {
   const cfg = await getConfig();
@@ -398,6 +398,7 @@ app.post('/api/auth/enter', async (req, res) => {
       gender,
       avatar,
       language,
+      preferredLanguage,
       deviceId,
       voiceVerified,
       voiceScore,
@@ -470,6 +471,7 @@ app.post('/api/auth/enter', async (req, res) => {
       if (name && String(name).trim()) user.name = String(name).trim();
       if (avatar) user.avatar = avatar;
       if (language) user.language = language;
+      if (preferredLanguage) user.preferredLanguage = String(preferredLanguage).trim();
       if (cleanDevice) user.deviceId = cleanDevice;
       if (user.gender === 'female') {
         user.femaleApproved = true;
@@ -526,6 +528,7 @@ app.post('/api/auth/enter', async (req, res) => {
         isRj: false,
         avatar: avatar || '',
         language: language || 'Hindi',
+        preferredLanguage: String(preferredLanguage || 'en').trim(),
         deviceId: cleanDevice,
         deviceApproved: true,
         femaleApproved: true,
@@ -551,6 +554,24 @@ app.post('/api/auth/enter', async (req, res) => {
       freeMode: cfg.freeMode,
       whatsappNumber: waNum
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/profile/language', async (req, res) => {
+  try {
+    const { userId, preferredLanguage } = req.body;
+    if (!userId || !preferredLanguage) {
+      return res.status(400).json({ error: 'भाषा चुनें' });
+    }
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { preferredLanguage: String(preferredLanguage).trim() },
+      { new: true }
+    );
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ success: true, user: safeUserPayload(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -620,6 +641,7 @@ app.post('/api/presence/ping', async (req, res) => {
       earnedCoins: u?.earnedCoins ?? 0,
       referralBonusRupees: u?.referralBonusRupees ?? 0,
       referredCount: u?.referredCount ?? 0,
+      preferredLanguage: u?.preferredLanguage || 'en',
       isRj: Boolean(u?.isRj),
       isBanned: Boolean(u?.isBanned)
     });
@@ -690,7 +712,6 @@ app.post('/api/room/gift', async (req, res) => {
   }
 });
 
-// Per-minute billing for Voice Call (4 coins male / 2 coins female) and Video Call (50 coins male / 10 coins female)
 app.post('/api/call/minute', async (req, res) => {
   try {
     const { callerId, calleeId, callType } = req.body;
@@ -1043,7 +1064,6 @@ app.get('/api/social/people', async (req, res) => {
   }
 });
 
-// Simple DM History (no auto-delete logic)
 app.get('/api/dm/history', async (req, res) => {
   try {
     const { userA, userB } = req.query;
@@ -1204,7 +1224,6 @@ app.post('/api/dm/send', async (req, res) => {
   }
 });
 
-// Unlock photo for male (100 coins) without deleting media
 app.post('/api/dm/unlock-photo', async (req, res) => {
   try {
     const { messageId, userId } = req.body;
@@ -1421,12 +1440,18 @@ io.on('connection', (socket) => {
     } catch (_) {}
   });
 
-  // Private Call Ringing / Accept / Decline / Hangup
   socket.on('call:invite', async ({ callerId, calleeId, callType }) => {
     if (!callerId || !calleeId) return;
     try {
       const caller = await User.findById(callerId);
-      if (!caller) return;
+      const callee = await User.findById(calleeId);
+      if (!caller || !callee) return;
+      if (
+        (caller.blockedUsers || []).includes(String(calleeId)) ||
+        (callee.blockedUsers || []).includes(String(callerId))
+      ) {
+        return;
+      }
       const type = callType === 'video' ? 'video' : 'voice';
       const callKey = getPairKey(callerId, calleeId);
       activeCallsMap.set(callKey, {
@@ -1577,7 +1602,6 @@ io.on('connection', (socket) => {
     io.to(newId).emit('room:state', sanitizeRoomForClient(newRoom));
   });
 
-  // Host seat rule: in RJ room ONLY isRj user can host; in voice room female host can host
   socket.on('room:become_host', async ({ roomId, hostSeatIndex, userId, name, language }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (!r || !userId) return;
@@ -1632,7 +1656,6 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
-  // In RJ Room, audience sends seat request; RJ approves and places them on a seat
   socket.on('rj:request_seat', async ({ roomId, userId }) => {
     const r = roomsMap[roomId];
     if (!r || r.roomType !== 'rj' || !userId) return;
@@ -1690,7 +1713,6 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (!r || seatIndex < 0 || seatIndex > 5 || !user || !user.userId) return;
 
-    // In RJ Room, users cannot grab seats directly without RJ assigning them
     if (r.roomType === 'rj') {
       socket.emit('room:error', { error: 'RJ Room में सीट के लिए Request भेजें, RJ सीट देंगे।' });
       return;
