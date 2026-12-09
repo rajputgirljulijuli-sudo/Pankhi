@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -30,11 +30,11 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    button, .gender-card, .hub-card, .live-room-card, .gift-btn, .emoji-btn, .dock-btn, .inbox-row {
+    button, .gender-card, .hub-card, .live-room-card, .gift-btn, .emoji-btn, .dock-btn, .inbox-row, .lang-opt {
       touch-action: manipulation;
     }
 
-    button:active, .gender-card:active, .hub-card:active, .live-room-card:active, .inbox-row:active {
+    button:active, .gender-card:active, .hub-card:active, .live-room-card:active, .inbox-row:active, .lang-opt:active {
       transform: scale(0.98);
     }
 
@@ -646,6 +646,31 @@
       flex-wrap: wrap;
     }
 
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .lang-opt {
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .lang-opt.active-lang {
+      border-color: var(--aqua);
+      background: rgba(34, 211, 238, 0.16);
+      color: var(--aqua);
+    }
+
     .ring-modal {
       position: fixed;
       inset: 0;
@@ -733,11 +758,22 @@
       <div style="font-size:11px; font-weight:900; color:var(--aqua); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
       <div class="mini-avatar" style="width:68px; height:68px; font-size:26px; margin:0 auto 12px;" id="ringCallerAvatar">P</div>
       <div style="font-size:18px; font-weight:900; margin-bottom:4px;" id="ringCallerName">Caller</div>
-      <div style="font-size:12px; color:var(--sub); margin-bottom:18px;">घंटी बज रही है... कॉल उठाएं या काटें</div>
+      <div style="font-size:12px; color:var(--sub); margin-bottom:18px;" id="ringSubText">Ringing... Accept or Decline</div>
       <div style="display:flex; gap:12px; justify-content:center;">
         <button type="button" class="pill-btn live-pulse" style="padding:11px 20px; font-size:13px;" onclick="acceptIncomingCall()">📞 Accept</button>
         <button type="button" class="pill-btn muted-state" style="padding:11px 20px; font-size:13px;" onclick="declineIncomingCall()">✕ Decline</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Post-Signup Language Picker Modal -->
+  <div id="postSignupLangModal" class="ring-modal hidden">
+    <div class="ring-card" style="max-width:410px;">
+      <div style="font-size:12px; font-weight:900; color:var(--aqua); margin-bottom:6px;">🌐 LANGUAGE / भाषा चुनें</div>
+      <div style="font-size:17px; font-weight:900; margin-bottom:4px;" id="langModalTitle">Choose Your App Language</div>
+      <div style="font-size:12px; color:var(--sub); margin-bottom:14px;" id="langModalSub">Default is English. Pick your preferred language:</div>
+      <div class="lang-grid" id="postSignupLangGrid"></div>
+      <button type="button" class="cta-btn" onclick="confirmPostSignupLanguage()">Continue / आगे बढ़ें</button>
     </div>
   </div>
 
@@ -756,65 +792,57 @@
       </div>
     </div>
 
-    <!-- Signup / Password Login Panel -->
+    <!-- Signup / Password Login Panel (Default English) -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
-        <span>Pankhi में जुड़ें / लॉगिन करें</span>
+        <span id="authTitleText">Join or Login to Pankhi</span>
         <span style="font-size:11px; color:var(--gold);">🎁 50 Coins Free</span>
       </div>
       <div class="input-group">
-        <label class="input-label">नाम (नए अकाउंट के लिए)</label>
-        <input type="text" id="inpName" placeholder="अपना नाम लिखें" />
+        <label class="input-label" id="lblName">Name (for new account)</label>
+        <input type="text" id="inpName" placeholder="Enter your name" />
       </div>
       <div class="input-group">
-        <label class="input-label">मोबाइल नंबर</label>
-        <input type="tel" id="inpPhone" placeholder="10 अंकों का नंबर" />
+        <label class="input-label" id="lblPhone">Mobile Number</label>
+        <input type="tel" id="inpPhone" placeholder="10-digit mobile number" />
       </div>
       <div class="input-group">
-        <label class="input-label">पासवर्ड (दोबारा लॉगिन के लिए)</label>
-        <input type="password" id="inpPassword" placeholder="कम से कम 4 अक्षर का पासवर्ड" />
+        <label class="input-label" id="lblPassword">Password (for login)</label>
+        <input type="password" id="inpPassword" placeholder="At least 4 characters" />
       </div>
 
       <div class="input-group">
-        <label class="input-label">DP / प्रोफ़ाइल फ़ोटो (कैमरा या फ़ाइल से चुनें)</label>
+        <label class="input-label" id="lblDp">Profile Photo / DP (Camera or File)</label>
         <div class="dp-actions">
-          <button type="button" class="pill-btn" onclick="triggerImagePicker('signupDpCamera')">📷 कैमरे से खींचें</button>
-          <button type="button" class="pill-btn" onclick="triggerImagePicker('signupDpFile')">📁 फ़ाइल से चुनें</button>
+          <button type="button" class="pill-btn" id="btnDpCam" onclick="triggerImagePicker('signupDpCamera')">📷 Camera</button>
+          <button type="button" class="pill-btn" id="btnDpFile" onclick="triggerImagePicker('signupDpFile')">📁 File</button>
         </div>
         <input type="file" id="signupDpCamera" accept="image/*" capture="user" class="hidden" onchange="handleDpPicked(event, false)" />
         <input type="file" id="signupDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, false)" />
       </div>
 
       <div class="input-group">
-        <label class="input-label">आप कौन हैं? (नए अकाउंट के लिए)</label>
+        <label class="input-label" id="lblGender">Who are you? (for new account)</label>
         <div class="gender-grid">
-          <button type="button" class="gender-card selected" id="btnMale" onclick="pickGender('male')">लड़का</button>
-          <button type="button" class="gender-card" id="btnFemale" onclick="pickGender('female')">लड़की (Host)</button>
+          <button type="button" class="gender-card selected" id="btnMale" onclick="pickGender('male')">Male</button>
+          <button type="button" class="gender-card" id="btnFemale" onclick="pickGender('female')">Female (Host)</button>
         </div>
       </div>
 
       <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
         <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;">
-          🎙️ Auto Female Voice Check (तुरंत ऑटो-वेरिफ़ाई)
+          🎙️ Auto Female Voice Check
         </div>
         <div style="font-size:12px; color:var(--sub); margin-bottom:9px;">
-          3 सेकंड बोलें—सक्सेस होने पर तुरंत आगे बढ़ें, फ़ेल होने पर ID नहीं बनेगी।
+          Speak for 3 seconds—pass to continue.
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 वॉइस टेस्ट शुरू करें</button>
+          <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 Start Voice Test</button>
           <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--gold);">Pending</span>
         </div>
       </div>
 
-      <div class="input-group">
-        <label class="input-label">भाषा</label>
-        <select id="inpLang">
-          <option value="Hindi">Hindi</option>
-          <option value="Bhojpuri">Bhojpuri</option>
-          <option value="Hinglish">Hinglish</option>
-        </select>
-      </div>
-      <button type="button" class="cta-btn" onclick="startSession()">लॉगिन / साइन-अप करें</button>
+      <button type="button" class="cta-btn" id="btnAuthSubmit" onclick="startSession()">Login / Sign Up</button>
 
       <div class="lock-alert hidden" id="deviceLockBox">
         <div id="deviceLockMsg" style="font-weight:800; color:#fca5a5; margin-bottom:8px;"></div>
@@ -822,79 +850,78 @@
       </div>
 
       <div class="wa-support-bar">
-        <span>पासवर्ड भूल गए या सहायता चाहिए?</span>
-        <a class="pill-btn live-pulse" id="signupWaLink" target="_blank" href="https://wa.me/919756790689?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87%2C%20%E0%A4%AE%E0%A5%81%E0%A4%9D%E0%A5%87%20Pankhi%20%E0%A4%8F%E0%A4%AA%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%A4%E0%A4%BE%20%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%BF%E0%A4%8F%E0%A5%A4">💬 WhatsApp: 9756790689</a>
+        <span id="waHelpLabel">Forgot password or need help?</span>
+        <a class="pill-btn live-pulse" id="signupWaLink" target="_blank" href="https://wa.me/919756790689?text=Hello%2C%20I%20need%20help%20on%20Pankhi%20app.">💬 WhatsApp: 9756790689</a>
       </div>
     </div>
 
-    <!-- Screen 1: Home Dashboard (Rooms stay hidden until user taps Voice Chat or RJ Room and selects a room) -->
+    <!-- Screen 1: Home Dashboard -->
     <div id="screenRoom" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span>Pankhi Dashboard</span>
-          <span style="font-size:11px; color:var(--emerald);" id="audioStateText">Audio Locked (Seat Needed)</span>
+          <span id="dashTitle">Pankhi Dashboard</span>
+          <span style="font-size:11px; color:var(--emerald);" id="audioStateText">Audio Locked</span>
         </div>
 
         <div class="hub-grid">
           <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
             <span style="font-size:20px;">🎙️</span>
-            <span style="font-size:12px; font-weight:900;">Voice Chat</span>
-            <span style="font-size:10px; color:var(--emerald);">Available Rooms</span>
+            <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Chat</span>
+            <span style="font-size:10px; color:var(--emerald);" id="modeVoiceSub">Available Rooms</span>
           </button>
 
           <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
             <span style="font-size:20px;">🎧</span>
-            <span style="font-size:12px; font-weight:900;">RJ Room</span>
-            <span style="font-size:10px; color:var(--aqua);">RJ & Requests</span>
+            <span style="font-size:12px; font-weight:900;" id="modeRjTitle">RJ Room</span>
+            <span style="font-size:10px; color:var(--aqua);" id="modeRjSub">RJ & Requests</span>
           </button>
 
           <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
             <span style="font-size:20px;">📹</span>
-            <span style="font-size:12px; font-weight:900;">Video Call</span>
+            <span style="font-size:12px; font-weight:900;" id="modeVideoTitle">Video Call</span>
             <span class="soon-tag">Coming Soon</span>
           </button>
 
           <button type="button" class="hub-card coming-soon" id="hubGamingBtn" onclick="selectHubMode('gaming')">
             <span style="font-size:20px;">🎮</span>
-            <span style="font-size:12px; font-weight:900;">Gaming</span>
+            <span style="font-size:12px; font-weight:900;" id="modeGamingTitle">Gaming</span>
             <span class="soon-tag">Coming Soon</span>
           </button>
         </div>
 
         <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(251,191,36,0.55); background:rgba(251,191,36,0.12); margin-bottom:12px;">
           <div id="comingSoonTitle" style="font-weight:900; color:var(--gold); font-size:14px;">Coming Soon</div>
-          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">यह फ़ीचर जल्द ही अपडेट में आएगा।</div>
+          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">This feature will arrive in a future update.</div>
         </div>
 
-        <!-- Available Rooms List (Opens when user clicks Voice Chat or RJ Room) -->
         <div id="voiceRoomsSection" class="hidden">
           <div class="panel-title" style="font-size:14px; margin-bottom:8px;">
-            <span id="roomsListHeading">Available Voice Rooms</span>
+            <span id="roomsListHeading">Available Rooms</span>
             <span style="font-size:11px; color:var(--aqua);" id="activeRoomsCount">0 Rooms</span>
           </div>
 
           <div class="live-rooms-list" id="liveRoomsList"></div>
 
           <div style="margin-bottom:4px; display:flex; gap:8px;">
-            <input type="text" id="newRoomTitleInp" placeholder="अपना नया Room नाम लिखें..." />
+            <input type="text" id="newRoomTitleInp" placeholder="New room name..." />
             <button type="button" class="pill-btn live-pulse" onclick="createOwnRoom()">+ Room</button>
           </div>
         </div>
       </div>
 
-      <!-- Active Room Stage (Opens only after user taps a room) -->
+      <!-- Active Room Stage -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title">
           <span id="roomHeading">Voice Room</span>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" class="pill-btn" onclick="shareCurrentRoomLink()">🔗 Room Link</button>
-            <button type="button" class="pill-btn muted-state" onclick="exitCurrentRoom()">🚪 Room Exit</button>
+            <button type="button" class="pill-btn" id="btnRoomLink" onclick="shareCurrentRoomLink()">🔗 Room Link</button>
+            <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()">🚪 Exit</button>
           </div>
         </div>
 
         <div class="stage-box">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--gold); font-weight:800;" id="hostStageLabel">2 HOST SEATS</span>
+            <span style="font-size:11px; color:var(--gold); font-weight:800;" id="hostStageLabel">HOST SEATS</span>
             <span style="font-size:11px; color:var(--sub);" id="hostSeatCount">0/2 Host</span>
           </div>
 
@@ -905,23 +932,22 @@
           </div>
         </div>
 
-        <!-- RJ Seat Request Box (Visible in RJ Rooms) -->
         <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid rgba(34,211,238,0.35); background:rgba(34,211,238,0.06);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <span style="font-size:12px; font-weight:900; color:var(--aqua);">🎧 RJ Seat Requests</span>
-            <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Seat Request भेजें</button>
+            <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Request Seat</button>
           </div>
           <div id="rjRequestsListBox"></div>
         </div>
 
         <div class="panel-title" style="font-size:14px;">
-          <span>नीचे 6 Seats</span>
+          <span id="seatsLabel">Seats</span>
           <span style="font-size:11px; color:var(--aqua);" id="seatCountText">0/6 Seated</span>
         </div>
         <div class="seats-6" id="seatsGrid"></div>
 
-        <div style="font-size:11px; font-weight:800; color:var(--gold); margin-bottom:6px;">
-          🎁 Host को गिफ़्ट भेजें
+        <div style="font-size:11px; font-weight:800; color:var(--gold); margin-bottom:6px;" id="giftTitleLabel">
+          🎁 Send Gift
         </div>
         <div class="gifts-grid">
           <button type="button" class="gift-btn" onclick="sendGiftToHost('gulab')"><span>🌹</span><span>Gulab</span><span>10c</span></button>
@@ -941,20 +967,20 @@
         <div class="chat-stream" id="chatStream"></div>
 
         <div id="roomSeatLockNotice" class="seat-lock-banner">
-          🔒 पहले ऊपर Host Seat या नीचे 6 Seats में से किसी सीट पर बैठें, तभी रूम की आवाज़ सुनाई देगी और आप लिख पाएंगे।
+          🔒 Take a seat first to hear room audio and chat.
         </div>
         <div class="chat-form hidden" id="roomChatFormBox">
-          <input type="text" id="chatInput" placeholder="रूम में कुछ लिखें..." />
-          <button type="button" class="pill-btn" onclick="sendChat()">भेजें</button>
+          <input type="text" id="chatInput" placeholder="Write in room..." />
+          <button type="button" class="pill-btn" id="btnRoomSend" onclick="sendChat()">Send</button>
         </div>
       </div>
     </div>
 
-    <!-- Screen 2: Inbox-style Chats & Follow / Block -->
+    <!-- Screen 2: Chats & Follow / Block -->
     <div id="screenPeople" class="hidden">
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
-          <span style="font-size:18px; font-weight:900;">Chats <span style="color:var(--emerald);">•</span></span>
+          <span style="font-size:18px; font-weight:900;" id="chatsHeading">Chats <span style="color:var(--emerald);">•</span></span>
           <span style="font-size:11px; color:var(--emerald); font-weight:800;">● Online</span>
         </div>
 
@@ -981,10 +1007,13 @@
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="pill-btn live-pulse" id="dmVoiceCallBtn" onclick="initiatePrivateCall('voice')">📞 Voice Call</button>
             <button type="button" class="pill-btn" id="dmVideoCallBtn" style="border-color:var(--aqua); color:var(--aqua);" onclick="initiatePrivateCall('video')">📹 Video Call</button>
-            <button type="button" class="pill-btn muted-state" onclick="blockCurrentDmPartner()">Block</button>
+            <button type="button" class="pill-btn muted-state" id="dmBlockQuickBtn" onclick="blockCurrentDmPartner()">Block</button>
           </div>
         </div>
 
+        <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">
+          Photo: 100c • Voice Note: 10c (Free for Female)
+        </div>
         <div id="dmCallBar" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; border:1px solid var(--aqua); background:rgba(34,211,238,0.1); display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <span id="dmCallStatusText" style="font-size:12px; font-weight:800;">Call Ringing...</span>
           <button type="button" class="pill-btn muted-state" onclick="hangupPrivateCall()">End</button>
@@ -997,14 +1026,14 @@
           <button type="button" class="pill-btn" onclick="triggerImagePicker('dmPhotoPicker')">📷</button>
           <button type="button" class="pill-btn" id="dmVoiceBtn" onclick="toggleDmVoiceNote()">🎙️</button>
           <input type="file" id="dmPhotoPicker" accept="image/*" class="hidden" onchange="sendDmPhoto(event)" />
-          <input type="text" id="dmInput" placeholder="मैसेज लिखें..." />
-          <button type="button" class="pill-btn" onclick="sendDmMessage()">भेजें</button>
+          <input type="text" id="dmInput" placeholder="Type a message..." />
+          <button type="button" class="pill-btn" id="btnDmSend" onclick="sendDmMessage()">Send</button>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-title">
-          <span>Blocked Users (ब्लॉक लिस्ट)</span>
+          <span id="blockedHeading">Blocked Users</span>
           <span style="font-size:11px; color:#fca5a5;" id="blockedCountBadge">0</span>
         </div>
         <div id="blockedListBox"></div>
@@ -1015,14 +1044,14 @@
     <div id="screenWallet" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span>Refer & Earn (रेफ़र लिंक शेयर करें)</span>
+          <span id="refHeading">Refer & Earn</span>
           <span style="font-size:11px; color:var(--gold);" id="referralRewardLabel">50 Coins / ₹50</span>
         </div>
         <div style="font-size:12px; color:var(--sub); margin-bottom:6px;" id="referralRuleText">
-          लड़के के रेफ़र से जुड़े लड़के के पहले रिचार्ज पर 50 Coins • लड़की के रेफ़र पर ₹50 फ्री
+          Male referral first recharge: +50 Coins • Female referral: ₹50 free
         </div>
         <div style="font-size:12px; font-weight:800; color:var(--aqua); margin-bottom:8px;">
-          कुल जुड़े लोग (Referrals): <span id="referredCountDisplay">0</span>
+          <span id="refCountLabel">Total Referrals</span>: <span id="referredCountDisplay">0</span>
         </div>
         <div style="display:flex; gap:8px;">
           <input type="text" id="myReferralLinkField" readonly />
@@ -1032,14 +1061,14 @@
 
       <div class="panel hidden" id="maleDepositPanel">
         <div class="panel-title">
-          <span>Coins खरीदें (Deposit)</span>
-          <span style="font-size:11px; color:var(--gold);">₹50 से शुरू</span>
+          <span id="depositHeading">Buy Coins (Deposit)</span>
+          <span style="font-size:11px; color:var(--gold);">From ₹50</span>
         </div>
 
         <div class="upi-copy-box">
           <div>
-            <div style="font-size:10px; color:var(--aqua); font-weight:800;">ADMIN UPI ID (पेमेंट के लिए कॉपी करें)</div>
-            <div id="displayAdminUpiText" style="font-size:13px; font-weight:900; color:#fff;">UPI सेट नहीं है</div>
+            <div style="font-size:10px; color:var(--aqua); font-weight:800;">ADMIN UPI ID</div>
+            <div id="displayAdminUpiText" style="font-size:13px; font-weight:900; color:#fff;">Not set</div>
           </div>
           <button type="button" class="pill-btn live-pulse" onclick="copyAdminUpi()">📋 Copy UPI</button>
         </div>
@@ -1047,13 +1076,13 @@
         <div id="packsListBox"></div>
 
         <div class="input-group" style="margin-top:10px;">
-          <label class="input-label">पेमेंट करने के बाद UTR / Transaction ID डालें</label>
-          <input type="text" id="utrInputField" placeholder="12 अंकों का UTR नंबर लिखें" />
+          <label class="input-label" id="utrLabel">Enter UTR / Transaction ID after payment</label>
+          <input type="text" id="utrInputField" placeholder="12-digit UTR number" />
         </div>
-        <button type="button" class="cta-btn" onclick="submitUtrRecharge()">UTR रिक्वेस्ट भेजें</button>
+        <button type="button" class="cta-btn" id="btnSubmitUtr" onclick="submitUtrRecharge()">Submit UTR Request</button>
 
         <div style="margin-top:14px;">
-          <div style="font-size:13px; font-weight:800; margin-bottom:8px;">मेरी Deposit / UTR Requests</div>
+          <div style="font-size:13px; font-weight:800; margin-bottom:8px;" id="myUtrHistoryTitle">My UTR Requests</div>
           <div id="maleRechargeHistoryBox"></div>
         </div>
       </div>
@@ -1069,16 +1098,16 @@
           • Referral Bonus: <strong id="femaleRefBonusText" style="color:var(--aqua);">₹0</strong>
         </div>
         <div class="input-group">
-          <label class="input-label">अपनी UPI ID डालें</label>
+          <label class="input-label">Your UPI ID</label>
           <input type="text" id="upiField" placeholder="yourname@upi" />
         </div>
-        <button type="button" class="pill-btn" style="margin-bottom:14px;" onclick="saveHostUpi()">UPI सेव करें</button>
+        <button type="button" class="pill-btn" style="margin-bottom:14px;" onclick="saveHostUpi()">Save UPI</button>
 
         <div class="input-group">
-          <label class="input-label">कितने Coins Withdraw करने हैं? (Minimum 100 Coins = ₹50)</label>
+          <label class="input-label">Coins to Withdraw (Min 100 Coins = ₹50)</label>
           <input type="number" id="withdrawCoinsInp" placeholder="100" />
         </div>
-        <button type="button" class="cta-btn" onclick="requestFemaleWithdraw()">Withdrawal Request भेजें</button>
+        <button type="button" class="cta-btn" onclick="requestFemaleWithdraw()">Send Withdrawal Request</button>
 
         <div style="margin-top:14px;">
           <div style="font-size:13px; font-weight:800; margin-bottom:8px;">Withdrawal History</div>
@@ -1088,21 +1117,18 @@
 
       <div class="panel">
         <div class="panel-title">
-          <span>Help & WhatsApp Support</span>
-          <span style="font-size:11px; color:var(--emerald);">24x7 Support</span>
+          <span>WhatsApp Support</span>
+          <span style="font-size:11px; color:var(--emerald);">24x7</span>
         </div>
-        <div style="font-size:12px; color:var(--sub); margin-bottom:10px;">
-          रिचार्ज, अकाउंट या किसी भी समस्या के लिए सीधे WhatsApp पर संपर्क करें:
-        </div>
-        <a class="cta-btn" style="display:block; text-align:center; text-decoration:none;" id="insideWaLink" target="_blank" href="https://wa.me/919756790689?text=%E0%A4%A8%E0%A4%AE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%87%2C%20%E0%A4%AE%E0%A5%81%E0%A4%9D%E0%A5%87%20Pankhi%20%E0%A4%8F%E0%A4%AA%20%E0%A4%AE%E0%A5%87%E0%A4%82%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%A4%E0%A4%BE%20%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%BF%E0%A4%8F%E0%A5%A4">💬 WhatsApp Support: 9756790689</a>
+        <a class="cta-btn" style="display:block; text-align:center; text-decoration:none;" id="insideWaLink" target="_blank" href="https://wa.me/919756790689?text=Hello%2C%20I%20need%20help%20on%20Pankhi%20app.">💬 WhatsApp: 9756790689</a>
       </div>
     </div>
 
-    <!-- Screen 4: User Profile (DP Change, Followers & Following) -->
+    <!-- Screen 4: User Profile (Language Switcher, DP, Followers & Following) -->
     <div id="screenProfile" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span>मेरी प्रोफ़ाइल</span>
+          <span id="profileHeading">My Profile</span>
           <span style="font-size:11px; color:var(--aqua);" id="profileRoleBadge">User</span>
         </div>
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
@@ -1113,8 +1139,8 @@
           </div>
         </div>
         <div class="dp-actions" style="margin-bottom:12px;">
-          <button type="button" class="pill-btn" onclick="triggerImagePicker('profileDpCamera')">📷 कैमरे से DP बदलें</button>
-          <button type="button" class="pill-btn" onclick="triggerImagePicker('profileDpFile')">📁 फ़ाइल से DP चुनें</button>
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('profileDpCamera')">📷 Camera DP</button>
+          <button type="button" class="pill-btn" onclick="triggerImagePicker('profileDpFile')">📁 File DP</button>
         </div>
         <input type="file" id="profileDpCamera" accept="image/*" capture="user" class="hidden" onchange="handleDpPicked(event, true)" />
         <input type="file" id="profileDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, true)" />
@@ -1126,12 +1152,20 @@
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>Followers (आपको फ़ॉलो करने वाले)</span></div>
+        <div class="panel-title">
+          <span id="langChangeHeading">App Language / भाषा बदलें</span>
+          <span style="font-size:11px; color:var(--aqua);" id="currentLangBadge">English</span>
+        </div>
+        <div class="lang-grid" id="profileLangGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span id="followersHeading">Followers</span></div>
         <div id="profileFollowersList"></div>
       </div>
 
       <div class="panel">
-        <div class="panel-title"><span>Following (जिनको आपने फ़ॉलो किया)</span></div>
+        <div class="panel-title"><span id="followingHeading">Following</span></div>
         <div id="profileFollowingList"></div>
       </div>
     </div>
@@ -1217,13 +1251,224 @@
   </div>
 
   <div class="dock" id="dockBar" style="display:none;">
-    <button type="button" class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🏠</span><span>Home</span></button>
-    <button type="button" class="dock-btn" id="dockPeople" onclick="openScreen('people')"><span>💬</span><span>Chats</span></button>
-    <button type="button" class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span>Wallet</span></button>
-    <button type="button" class="dock-btn" id="dockProfile" onclick="openScreen('profile')"><span>👤</span><span>Profile</span></button>
+    <button type="button" class="dock-btn active" id="dockRoom" onclick="openScreen('room')"><span>🏠</span><span id="navHome">Home</span></button>
+    <button type="button" class="dock-btn" id="dockPeople" onclick="openScreen('people')"><span>💬</span><span id="navChats">Chats</span></button>
+    <button type="button" class="dock-btn" id="dockWallet" onclick="openScreen('wallet')"><span>💰</span><span id="navWallet">Wallet</span></button>
+    <button type="button" class="dock-btn" id="dockProfile" onclick="openScreen('profile')"><span>👤</span><span id="navProfile">Profile</span></button>
   </div>
 
   <script>
+    const SUPPORTED_LANGUAGES = [
+      { code: 'en', label: 'English' },
+      { code: 'hi', label: 'हिन्दी (Hindi)' },
+      { code: 'bho', label: 'भोजपुरी (Bhojpuri)' },
+      { code: 'hinglish', label: 'Hinglish' },
+      { code: 'mr', label: 'मराठी (Marathi)' },
+      { code: 'ta', label: 'தமிழ் (Tamil)' },
+      { code: 'te', label: 'తెలుగు (Telugu)' },
+      { code: 'bn', label: 'বাংলা (Bengali)' },
+      { code: 'gu', label: 'ગુજરાતી (Gujarati)' },
+      { code: 'kn', label: 'ಕನ್ನಡ (Kannada)' },
+      { code: 'ml', label: 'മലയാളം (Malayalam)' },
+      { code: 'pa', label: 'ਪੰਜਾਬੀ (Punjabi)' }
+    ];
+
+    const UI_STRINGS = {
+      en: {
+        authTitle: 'Join or Login to Pankhi',
+        lblName: 'Name (for new account)',
+        lblPhone: 'Mobile Number',
+        lblPassword: 'Password (for login)',
+        lblDp: 'Profile Photo / DP (Camera or File)',
+        btnMale: 'Male',
+        btnFemale: 'Female (Host)',
+        btnAuthSubmit: 'Login / Sign Up',
+        waHelp: 'Forgot password or need help?',
+        dashTitle: 'Pankhi Dashboard',
+        voiceChat: 'Voice Chat',
+        rjRoom: 'RJ Room',
+        videoCall: 'Video Call',
+        gaming: 'Gaming',
+        availableRooms: 'Available Rooms',
+        seatLockNotice: '🔒 Take a seat first to hear room audio and chat.',
+        navHome: 'Home',
+        navChats: 'Chats',
+        navWallet: 'Wallet',
+        navProfile: 'Profile',
+        profileHeading: 'My Profile',
+        langHeading: 'App Language'
+      },
+      hi: {
+        authTitle: 'Pankhi में जुड़ें / लॉगिन करें',
+        lblName: 'नाम (नए अकाउंट के लिए)',
+        lblPhone: 'मोबाइल नंबर',
+        lblPassword: 'पासवर्ड (लॉगिन के लिए)',
+        lblDp: 'प्रोफ़ाइल फ़ोटो / DP (कैमरा या फ़ाइल)',
+        btnMale: 'लड़का',
+        btnFemale: 'लड़की (Host)',
+        btnAuthSubmit: 'लॉगिन / साइन-अप करें',
+        waHelp: 'पासवर्ड भूल गए या सहायता चाहिए?',
+        dashTitle: 'Pankhi डैशबोर्ड',
+        voiceChat: 'Voice Chat',
+        rjRoom: 'RJ Room',
+        videoCall: 'Video Call',
+        gaming: 'Gaming',
+        availableRooms: 'उपलब्ध रूम्स',
+        seatLockNotice: '🔒 पहले सीट पर बैठें, तभी रूम की आवाज़ सुनाई देगी और चैट में लिख पाएंगे।',
+        navHome: 'Home',
+        navChats: 'Chats',
+        navWallet: 'Wallet',
+        navProfile: 'Profile',
+        profileHeading: 'मेरी प्रोफ़ाइल',
+        langHeading: 'ऐप की भाषा बदलें'
+      },
+      bho: {
+        authTitle: 'Pankhi में जुड़ीं / लॉगिन करीं',
+        lblName: 'नाम (नया खाता खातिर)',
+        lblPhone: 'मोबाइल नंबर',
+        lblPassword: 'पासवर्ड',
+        lblDp: 'प्रोफ़ाइल फ़ोटो / DP',
+        btnMale: 'लइका',
+        btnFemale: 'लइकी (Host)',
+        btnAuthSubmit: 'लॉगिन / साइन-अप करीं',
+        waHelp: 'मदद चाहीं या पासवर्ड भुला गइल?',
+        dashTitle: 'Pankhi डैशबोर्ड',
+        voiceChat: 'Voice Chat',
+        rjRoom: 'RJ Room',
+        videoCall: 'Video Call',
+        gaming: 'Gaming',
+        availableRooms: 'उपलब्ध रूम',
+        seatLockNotice: '🔒 पहिले सीट पर बइठीं, तबे आवाज सुनाई दी आ लिखाई।',
+        navHome: 'Home',
+        navChats: 'Chats',
+        navWallet: 'Wallet',
+        navProfile: 'Profile',
+        profileHeading: 'हमार प्रोफ़ाइल',
+        langHeading: 'भाषा बदलीं'
+      },
+      hinglish: {
+        authTitle: 'Pankhi Join ya Login Karein',
+        lblName: 'Naam (new account ke liye)',
+        lblPhone: 'Mobile Number',
+        lblPassword: 'Password',
+        lblDp: 'Profile Photo / DP',
+        btnMale: 'Male',
+        btnFemale: 'Female (Host)',
+        btnAuthSubmit: 'Login / Sign Up',
+        waHelp: 'Password bhool gaye ya help chahiye?',
+        dashTitle: 'Pankhi Dashboard',
+        voiceChat: 'Voice Chat',
+        rjRoom: 'RJ Room',
+        videoCall: 'Video Call',
+        gaming: 'Gaming',
+        availableRooms: 'Available Rooms',
+        seatLockNotice: '🔒 Pehle seat par baithein, tabhi room audio aur chat chalegi.',
+        navHome: 'Home',
+        navChats: 'Chats',
+        navWallet: 'Wallet',
+        navProfile: 'Profile',
+        profileHeading: 'Meri Profile',
+        langHeading: 'App Language Badlein'
+      }
+    };
+
+    function getStringsForLang(code) {
+      return UI_STRINGS[code] || UI_STRINGS.en;
+    }
+
+    let currentAppLang = localStorage.getItem('pankhi_app_lang') || 'en';
+    let pendingSelectedLang = currentAppLang;
+
+    function applyLanguage(code) {
+      currentAppLang = code || 'en';
+      pendingSelectedLang = currentAppLang;
+      localStorage.setItem('pankhi_app_lang', currentAppLang);
+      document.documentElement.lang = currentAppLang === 'hi' ? 'hi' : 'en';
+
+      const s = getStringsForLang(currentAppLang);
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setTxt('authTitleText', s.authTitle);
+      setTxt('lblName', s.lblName);
+      setTxt('lblPhone', s.lblPhone);
+      setTxt('lblPassword', s.lblPassword);
+      setTxt('lblDp', s.lblDp);
+      setTxt('btnMale', s.btnMale);
+      setTxt('btnFemale', s.btnFemale);
+      setTxt('btnAuthSubmit', s.btnAuthSubmit);
+      setTxt('waHelpLabel', s.waHelp);
+      setTxt('dashTitle', s.dashTitle);
+      setTxt('modeVoiceTitle', s.voiceChat);
+      setTxt('modeRjTitle', s.rjRoom);
+      setTxt('modeVideoTitle', s.videoCall);
+      setTxt('modeGamingTitle', s.gaming);
+      setTxt('roomsListHeading', s.availableRooms);
+      setTxt('roomSeatLockNotice', s.seatLockNotice);
+      setTxt('navHome', s.navHome);
+      setTxt('navChats', s.navChats);
+      setTxt('navWallet', s.navWallet);
+      setTxt('navProfile', s.navProfile);
+      setTxt('profileHeading', s.profileHeading);
+      setTxt('langChangeHeading', s.langHeading);
+
+      const langObj = SUPPORTED_LANGUAGES.find((x) => x.code === currentAppLang) || SUPPORTED_LANGUAGES[0];
+      setTxt('currentLangBadge', langObj.label);
+      renderLanguageGrids();
+    }
+
+    function renderLanguageGrids() {
+      const postGrid = document.getElementById('postSignupLangGrid');
+      const profGrid = document.getElementById('profileLangGrid');
+
+      if (postGrid) {
+        postGrid.innerHTML = SUPPORTED_LANGUAGES.map((l) => `
+          <button type="button" class="lang-opt ${l.code === pendingSelectedLang ? 'active-lang' : ''}" onclick="pickPostSignupLang('${l.code}')">
+            ${l.label}
+          </button>
+        `).join('');
+      }
+
+      if (profGrid) {
+        profGrid.innerHTML = SUPPORTED_LANGUAGES.map((l) => `
+          <button type="button" class="lang-opt ${l.code === currentAppLang ? 'active-lang' : ''}" onclick="selectProfileLanguage('${l.code}')">
+            ${l.label}
+          </button>
+        `).join('');
+      }
+    }
+
+    function pickPostSignupLang(code) {
+      pendingSelectedLang = code;
+      renderLanguageGrids();
+    }
+
+    async function confirmPostSignupLanguage() {
+      applyLanguage(pendingSelectedLang);
+      document.getElementById('postSignupLangModal').classList.add('hidden');
+      if (me?._id) {
+        fetch('/api/profile/language', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: me._id, preferredLanguage: currentAppLang })
+        }).catch(() => {});
+      }
+    }
+
+    async function selectProfileLanguage(code) {
+      applyLanguage(code);
+      showToast('Language updated');
+      if (me?._id) {
+        fetch('/api/profile/language', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: me._id, preferredLanguage: code })
+        }).catch(() => {});
+      }
+    }
+
     const FALLBACK_PACKS = [
       { id: 'pack_50', rupees: 50, coins: 100, tag: 'Starter' },
       { id: 'pack_100', rupees: 100, coins: 200, tag: 'Popular' },
@@ -1289,7 +1534,7 @@
     let dmMessages = [];
 
     let incomingCallData = null;
-    let activeCallSession = null; // { callKey, peerUserId, callType }
+    let activeCallSession = null;
     let ringToneTimer = null;
     let ringTimeoutTimer = null;
     let callBillingTimer = null;
@@ -1379,16 +1624,17 @@
         voiceSec.classList.add('hidden');
         soonBox.classList.remove('hidden');
         soonTitle.textContent = '📹 Video Call — Coming Soon';
-        soonDesc.textContent = 'वीडियो कॉल रूम जल्द ही आएंगे।';
+        soonDesc.textContent = 'Coming soon in a future update.';
       } else if (mode === 'gaming') {
         voiceSec.classList.add('hidden');
         soonBox.classList.remove('hidden');
         soonTitle.textContent = '🎮 Gaming — Coming Soon';
-        soonDesc.textContent = 'गेमिंग ज़ोन जल्द ही आएगा।';
+        soonDesc.textContent = 'Coming soon in a future update.';
       } else {
         soonBox.classList.add('hidden');
         voiceSec.classList.remove('hidden');
-        document.getElementById('roomsListHeading').textContent = mode === 'rj' ? 'Available RJ Rooms' : 'Available Voice Rooms';
+        document.getElementById('roomsListHeading').textContent =
+          mode === 'rj' ? 'Available RJ Rooms' : getStringsForLang(currentAppLang).availableRooms;
         renderLiveRoomsList();
       }
     }
@@ -1420,7 +1666,7 @@
 
           if (uploadImmediately && me?._id) {
             refreshHeader();
-            showToast('DP अपडेट हो रही है...');
+            showToast('Updating DP...');
             try {
               const res = await fetch('/api/profile/avatar', {
                 method: 'POST',
@@ -1432,12 +1678,12 @@
                 me = data.user;
                 refreshHeader();
                 loadProfileSummary();
-                showToast('DP अपडेट हो गई!');
+                showToast('DP updated!');
               }
             } catch (_) {}
           } else {
             document.getElementById('headerDpBox').innerHTML = renderAvatarHtml(compressed, document.getElementById('inpName').value || 'P');
-            showToast('DP फ़ोटो तैयार है');
+            showToast('DP ready');
           }
         };
         img.src = reader.result;
@@ -1473,7 +1719,7 @@
       }
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('इस डिवाइस में Media सपोर्ट नहीं है');
+        showToast('Media not supported on this device');
         return null;
       }
 
@@ -1489,7 +1735,7 @@
         localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
         return localMediaStream;
       } catch (_) {
-        showToast(withVideo ? 'Camera और Mic permission Allow करें' : 'Mic permission Allow करें');
+        showToast('Please allow mic/camera permission');
         return null;
       }
     }
@@ -1579,7 +1825,7 @@
         vid.srcObject = null;
         vid.classList.add('hidden');
       }
-      setAudioBadge('Audio Locked (Seat Needed)', false);
+      setAudioBadge('Audio Locked', false);
     }
 
     function playRingTonePulse() {
@@ -1671,7 +1917,7 @@
         callerId: callObj.callerId,
         calleeId: me._id
       });
-      showToast('कॉल काट दी गई');
+      showToast('Call declined');
     }
 
     async function billCallMinuteTick(callerId, calleeId, callType) {
@@ -1683,7 +1929,7 @@
         });
         const data = await res.json();
         if (!data.success && data.reason === 'LOW_COINS') {
-          showToast('कॉल के लिए Coins ख़त्म हो गए। कॉल बंद की जा रही है।');
+          showToast('Low coins. Ending call.');
           hangupPrivateCall();
           openScreen('wallet');
           return false;
@@ -1709,7 +1955,7 @@
       const neededCoins = type === 'video' ? 50 : 4;
 
       if (!freeMode && me.gender === 'male' && (me.coins || 0) < neededCoins) {
-        showToast(`${type === 'video' ? 'Video' : 'Voice'} कॉल के लिए पर्याप्त Coins नहीं हैं`);
+        showToast('Not enough coins for call');
         return openScreen('wallet');
       }
 
@@ -1723,7 +1969,7 @@
       const bar = document.getElementById('dmCallBar');
       bar.classList.remove('hidden');
       document.getElementById('dmCallStatusText').textContent =
-        `${activeDmPartner.name} को ${type === 'video' ? 'Video' : 'Voice'} कॉल की घंटी जा रही है...`;
+        `Ringing ${activeDmPartner.name} (${type === 'video' ? 'Video' : 'Voice'})...`;
 
       socket.emit('call:invite', {
         callerId: me._id,
@@ -1737,10 +1983,10 @@
       if (callBillingTimer) clearInterval(callBillingTimer);
       callBillingTimer = setInterval(() => {
         if (!activeCallSession) return;
-        billCallMinuteTick(me._id, activeCallPartner._id, type);
+        billCallMinuteTick(me._id, activeDmPartner._id, type);
       }, 60000);
 
-      showToast(`${activeDmPartner.name} को कॉल रिंग जा रही है`);
+      showToast('Ringing...');
     }
 
     function hangupPrivateCall() {
@@ -1758,7 +2004,7 @@
       stopAllBillingTimers();
       leaveAudioChannel();
       document.getElementById('dmCallBar').classList.add('hidden');
-      showToast('Call समाप्त');
+      showToast('Call ended');
     }
 
     async function runAutoFemaleVoiceTest() {
@@ -1766,13 +2012,13 @@
       const btn = document.getElementById('runVoiceTestBtn');
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         statusEl.textContent = 'Mic Not Supported';
-        return showToast('इस डिवाइस में Mic सपोर्ट नहीं है');
+        return showToast('Mic not supported');
       }
 
       try {
         btn.disabled = true;
         statusEl.style.color = '#22d3ee';
-        statusEl.textContent = '3 सेकंड बोलें...';
+        statusEl.textContent = 'Speak for 3s...';
 
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1829,8 +2075,8 @@
         if (voicedFrames < 5 || pitches.length < 4) {
           femaleVoiceVerified = false;
           statusEl.style.color = '#f87171';
-          statusEl.textContent = '❌ फेल: आवाज़ साफ़ नहीं आई';
-          return showToast('वॉइस टेस्ट फेल हुआ—ID आगे नहीं बढ़ेगी');
+          statusEl.textContent = 'Failed';
+          return showToast('Voice test failed');
         }
 
         pitches.sort((a, b) => a - b);
@@ -1840,19 +2086,19 @@
         if (medianPitch >= 165) {
           femaleVoiceVerified = true;
           statusEl.style.color = '#34d399';
-          statusEl.textContent = `✅ सक्सेस (${femaleVoiceScore} Hz)`;
-          showToast('वॉइस टेस्ट सक्सेस! अब आगे बढ़ें');
+          statusEl.textContent = `Verified (${femaleVoiceScore} Hz)`;
+          showToast('Voice verified!');
         } else {
           femaleVoiceVerified = false;
           statusEl.style.color = '#f87171';
-          statusEl.textContent = `❌ फेल (${femaleVoiceScore} Hz)`;
-          showToast('टेस्ट फेल हुआ—Female रेंज मैच नहीं हुई');
+          statusEl.textContent = `Failed (${femaleVoiceScore} Hz)`;
+          showToast('Voice test failed');
         }
-      } catch (err) {
+      } catch (_) {
         btn.disabled = false;
         statusEl.style.color = '#f87171';
-        statusEl.textContent = '❌ Mic Permission Denied';
-        showToast('Mic permission Allow करें');
+        statusEl.textContent = 'Mic Denied';
+        showToast('Please allow mic permission');
       }
     }
 
@@ -1871,7 +2117,7 @@
     function copyTextToClipboard(val, label) {
       if (!val) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(val).then(() => showToast(`${label} कॉपी हो गया`)).catch(() => showToast(val));
+        navigator.clipboard.writeText(val).then(() => showToast(`${label} copied`)).catch(() => showToast(val));
       } else {
         const tmp = document.createElement('input');
         tmp.value = val;
@@ -1879,33 +2125,33 @@
         tmp.select();
         document.execCommand('copy');
         document.body.removeChild(tmp);
-        showToast(`${label} कॉपी हो गया`);
+        showToast(`${label} copied`);
       }
     }
 
     function copyAdminUpi() {
       const upi = String(appConfig.adminUpiId || '').trim();
-      if (!upi) return showToast('Admin ने अभी UPI ID सेट नहीं की है');
+      if (!upi) return showToast('Admin UPI not configured');
       copyTextToClipboard(upi, 'UPI ID');
     }
 
     function copyReferralLink() {
       const field = document.getElementById('myReferralLinkField');
       if (!field || !field.value) return;
-      copyTextToClipboard(field.value, 'रेफ़र लिंक');
+      copyTextToClipboard(field.value, 'Referral link');
     }
 
     function shareCurrentRoomLink() {
       if (!currentRoomId) return;
       const link = `${window.location.origin}/?room=${encodeURIComponent(currentRoomId)}`;
-      copyTextToClipboard(link, 'रूम लिंक');
+      copyTextToClipboard(link, 'Room link');
     }
 
     function renderPacksUI() {
       const box = document.getElementById('packsListBox');
       const upiEl = document.getElementById('displayAdminUpiText');
       if (upiEl) {
-        upiEl.textContent = appConfig.adminUpiId ? appConfig.adminUpiId : 'UPI सेट नहीं है';
+        upiEl.textContent = appConfig.adminUpiId ? appConfig.adminUpiId : 'Not set';
       }
       if (!box) return;
       const packs = appConfig.packs || FALLBACK_PACKS;
@@ -1915,9 +2161,9 @@
           <div class="pack-item ${isSel ? 'selected-pack' : ''}" onclick="selectPack('${p.id}')" style="cursor:pointer;">
             <div>
               <div style="font-weight:900; font-size:14px;">${p.coins} Coins <span style="font-size:10px; color:var(--gold);">${p.tag || ''}</span></div>
-              <div style="font-size:11px; color:var(--sub);">₹${p.rupees} Pack</div>
+              <div style="font-size:11px; color:var(--sub);">₹${p.rupees}</div>
             </div>
-            <button type="button" class="pill-btn ${isSel ? 'live-pulse' : ''}">₹${p.rupees} चुनें</button>
+            <button type="button" class="pill-btn ${isSel ? 'live-pulse' : ''}">₹${p.rupees}</button>
           </div>
         `;
       }).join('');
@@ -1932,7 +2178,7 @@
           freeMode = Boolean(data.freeMode);
           renderPacksUI();
           const wa = String(data.whatsappNumber || '919756790689').replace(/\D/g, '');
-          const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent('नमस्ते, मुझे Pankhi ऐप में सहायता चाहिए।')}`;
+          const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent('Hello, I need help on Pankhi app.')}`;
           document.getElementById('signupWaLink').href = waUrl;
           document.getElementById('insideWaLink').href = waUrl;
         }
@@ -1990,8 +2236,6 @@
         document.getElementById('maleDepositPanel').classList.remove('hidden');
         document.getElementById('femaleWithdrawPanel').classList.add('hidden');
         document.getElementById('femaleChatRuleBanner').classList.add('hidden');
-        document.getElementById('referralRewardLabel').textContent = '+50 Coins / Ref';
-        document.getElementById('referralRuleText').textContent = 'आपके रेफ़र से जुड़े लड़के के पहले रिचार्ज पर आपको 50 Coins मिलेंगे।';
       } else {
         const ec = me.earnedCoins || 0;
         const rb = me.referralBonusRupees || 0;
@@ -2002,8 +2246,6 @@
         document.getElementById('femaleEarnedCoinsText').textContent = `${ec} Coins`;
         document.getElementById('femaleEarnedRupeesText').textContent = `₹${(ec / 2).toFixed(2)}`;
         document.getElementById('femaleRefBonusText').textContent = `₹${rb}`;
-        document.getElementById('referralRewardLabel').textContent = '₹50 Free / Ref';
-        document.getElementById('referralRuleText').textContent = 'आपके रेफ़र से कोई जुड़ने पर आपको ₹50 फ़्री मिलते हैं।';
         if (me.upiId) document.getElementById('upiField').value = me.upiId;
       }
       document.getElementById('userSubline').textContent = `${me.name}${me.isRj ? ' • RJ' : ''} • Online`;
@@ -2018,13 +2260,20 @@
 
       const cleanNum = String(waNum || appConfig.whatsappNumber || '919756790689').replace(/\D/g, '');
       actEl.innerHTML = `
-        <a class="pill-btn live-pulse" target="_blank" href="https://wa.me/${cleanNum}?text=${encodeURIComponent('नमस्ते, मुझे Pankhi ऐप में सहायता चाहिए।')}">💬 WhatsApp सपोर्ट (9756790689)</a>
+        <a class="pill-btn live-pulse" target="_blank" href="https://wa.me/${cleanNum}?text=Hello%2C%20I%20need%20help%20on%20Pankhi%20app.">💬 WhatsApp Support</a>
       `;
     }
 
-    async function completeLoginSuccess(userData, isFreeMode, silentAuto) {
+    async function completeLoginSuccess(userData, isFreeMode, isNewSignup) {
       me = userData;
       freeMode = Boolean(isFreeMode);
+
+      if (userData.preferredLanguage) {
+        applyLanguage(userData.preferredLanguage);
+      } else {
+        applyLanguage(currentAppLang);
+      }
+
       socket.emit('user:online', { userId: me._id });
       startPresenceHeartbeat();
       startRoomClock();
@@ -2049,7 +2298,13 @@
       }
 
       openScreen(isSecretAdminUrl ? 'admin' : 'room');
-      if (!silentAuto) showToast(`${me.name}, स्वागत है!`);
+
+      if (isNewSignup) {
+        renderLanguageGrids();
+        document.getElementById('postSignupLangModal').classList.remove('hidden');
+      } else {
+        showToast(`Welcome, ${me.name}!`);
+      }
 
       fetchSocialPeople();
       loadProfileSummary();
@@ -2061,18 +2316,17 @@
       const name = document.getElementById('inpName').value.trim();
       const phone = document.getElementById('inpPhone').value.trim();
       const password = document.getElementById('inpPassword').value.trim();
-      const language = document.getElementById('inpLang').value;
 
       if (!phone || password.length < 4) {
-        return showToast('मोबाइल नंबर और कम से कम 4 अक्षर का पासवर्ड डालें');
+        return showToast('Enter mobile number and password (min 4 chars)');
       }
 
       if (chosenGender === 'female' && !femaleVoiceVerified) {
-        return showToast('Female ID के लिए पहले Voice Test सक्सेस करें');
+        return showToast('Complete female voice test first');
       }
 
       document.getElementById('deviceLockBox').classList.add('hidden');
-      showToast('लॉगिन हो रहा है...');
+      showToast('Signing in...');
 
       try {
         const res = await fetch('/api/auth/enter', {
@@ -2084,7 +2338,7 @@
             password,
             gender: chosenGender,
             avatar: pendingAvatarData,
-            language,
+            preferredLanguage: currentAppLang,
             deviceId: myDeviceId,
             voiceVerified: femaleVoiceVerified,
             voiceScore: femaleVoiceScore,
@@ -2101,10 +2355,11 @@
           return showToast(data.error || 'Login failed');
         }
 
+        const isNewAccount = !localStorage.getItem(SESSION_KEY) && Boolean(name);
         localStorage.setItem(SESSION_KEY, JSON.stringify({ phone, password }));
-        await completeLoginSuccess(data.user, data.freeMode, false);
+        await completeLoginSuccess(data.user, data.freeMode, isNewAccount);
       } catch (_) {
-        showToast('नेटवर्क एरर: लॉगिन नहीं हो पाया');
+        showToast('Network error');
       }
     }
 
@@ -2126,7 +2381,7 @@
         });
         const data = await res.json();
         if (data.success && data.user) {
-          await completeLoginSuccess(data.user, data.freeMode, true);
+          await completeLoginSuccess(data.user, data.freeMode, false);
         }
       } catch (_) {}
     }
@@ -2150,7 +2405,7 @@
       document.getElementById('loginPanel').classList.remove('hidden');
       document.getElementById('userSubline').textContent = 'Dosti & Voice Club';
       document.getElementById('walletBadge').textContent = '50 FREE';
-      showToast('Logout हो गया');
+      showToast('Logged out');
       if (oldId) {
         fetch('/api/auth/logout', {
           method: 'POST',
@@ -2198,7 +2453,7 @@
         document.getElementById('profileFollowingCount').textContent = `${fwing.length}`;
 
         document.getElementById('profileFollowersList').innerHTML = !fwers.length
-          ? '<div style="font-size:12px; color:var(--sub);">अभी कोई Follower नहीं है।</div>'
+          ? '<div style="font-size:12px; color:var(--sub);">No followers yet.</div>'
           : fwers.map((p) => `
             <div class="person-card">
               <div style="display:flex; align-items:center; gap:9px;">
@@ -2212,7 +2467,7 @@
           `).join('');
 
         document.getElementById('profileFollowingList').innerHTML = !fwing.length
-          ? '<div style="font-size:12px; color:var(--sub);">अभी आपने किसी को फ़ॉलो नहीं किया है।</div>'
+          ? '<div style="font-size:12px; color:var(--sub);">Not following anyone yet.</div>'
           : fwing.map((p) => `
             <div class="person-card">
               <div style="display:flex; align-items:center; gap:9px;">
@@ -2246,7 +2501,7 @@
         if (!data.success) {
           stopAllBillingTimers();
           leaveAudioChannel();
-          showToast('Coins कम हैं। कृपया रिचार्ज करें।');
+          showToast('Low coins. Please recharge.');
           openScreen('wallet');
           return false;
         }
@@ -2300,22 +2555,22 @@
       if (countEl) countEl.textContent = `${filtered.length} Room${filtered.length === 1 ? '' : 's'}`;
 
       if (!filtered.length) {
-        box.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी कोई रूम उपलब्ध नहीं है।</div>';
+        box.innerHTML = '<div style="font-size:12px; color:var(--sub);">No rooms available right now.</div>';
         return;
       }
 
       box.innerHTML = filtered.map((r) => {
         const isCur = activeRoomOpened && r.roomId === currentRoomId;
-        const ownerBadge = r.ownerName ? `${r.ownerName} का रूम` : r.title;
+        const ownerBadge = r.ownerName || r.title;
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
               <div style="font-weight:900; font-size:13px;">${r.roomType === 'rj' ? '🎧' : '🎙️'} ${r.title || ownerBadge}</div>
               <div style="font-size:11px; color:var(--sub); margin-top:2px;">
-                रूम: <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
+                <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
               </div>
             </div>
-            <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'अंदर हैं' : 'Join करें'}</span>
+            <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'Inside' : 'Join'}</span>
           </div>
         `;
       }).join('');
@@ -2332,7 +2587,7 @@
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
       socket.emit('room:join', { roomId });
-      showToast('रूम खुल रहा है...');
+      showToast('Opening room...');
     }
 
     function exitCurrentRoom() {
@@ -2345,18 +2600,18 @@
       currentRoomId = '';
       document.getElementById('activeRoomStagePanel').classList.add('hidden');
       renderLiveRoomsList();
-      showToast('आप Room से बाहर आ गए');
+      showToast('Exited room');
     }
 
     function createOwnRoom() {
-      if (!me) return showToast('पहले लॉगिन करें');
+      if (!me) return showToast('Please login first');
       const isRjMode = currentHubTab === 'rj';
       if (isRjMode && !me.isRj) {
-        return showToast('RJ Room केवल Approved RJ ही बना सकते हैं');
+        return showToast('Only approved RJs can create RJ Rooms');
       }
       const inp = document.getElementById('newRoomTitleInp');
       const customName = inp.value.trim();
-      const finalTitle = customName || (isRjMode ? `${me.name} RJ Show` : `${me.name} का रूम`);
+      const finalTitle = customName || (isRjMode ? `${me.name} RJ Show` : `${me.name} Room`);
       stopAllBillingTimers();
       leaveAudioChannel();
       activeRoomOpened = true;
@@ -2368,13 +2623,13 @@
         roomType: isRjMode ? 'rj' : 'voice'
       });
       inp.value = '';
-      showToast(`"${finalTitle}" बन गया!`);
+      showToast(`${finalTitle} created!`);
     }
 
     function requestSeatInRjRoom() {
       if (!me || !currentRoomId) return;
       socket.emit('rj:request_seat', { roomId: currentRoomId, userId: me._id });
-      showToast('RJ को Seat Request भेज दी गई है');
+      showToast('Seat request sent to RJ');
     }
 
     function rjAssignSeat(targetUserId) {
@@ -2384,7 +2639,7 @@
         rjUserId: me._id,
         targetUserId
       });
-      showToast('सीट पर बैठा दिया गया है');
+      showToast('Assigned seat');
     }
 
     function updateMicButtonUI() {
@@ -2395,7 +2650,7 @@
     }
 
     async function toggleSelfMic() {
-      if (!me || !amISeatedInCurrentRoom()) return showToast('पहले सीट पर बैठें');
+      if (!me || !amISeatedInCurrentRoom()) return showToast('Take a seat first');
       micEnabled = !micEnabled;
       updateMicButtonUI();
       if (!localMediaStream) await ensureLocalMedia(false);
@@ -2433,7 +2688,7 @@
       if (!me) return;
       const activeHost = (room.hostSeats || []).find(Boolean);
       if (!activeHost) {
-        return showToast('अभी इस रूम में कोई Host सीट पर नहीं है');
+        return showToast('No host on seat right now');
       }
       try {
         const res = await fetch('/api/room/gift', {
@@ -2448,7 +2703,7 @@
         });
         const data = await res.json();
         if (!data.success) {
-          showToast(data.error || 'गिफ़्ट नहीं भेजा जा सका');
+          showToast(data.error || 'Gift failed');
           if (data.lowCoins) openScreen('wallet');
           return;
         }
@@ -2456,21 +2711,21 @@
           me.coins = data.coins;
           refreshHeader();
         }
-        showToast(`${data.gift.emoji} ${data.gift.name} भेजा गया!`);
+        showToast(`${data.gift.emoji} ${data.gift.name} sent!`);
       } catch (_) {
-        showToast('गिफ़्ट भेजने में नेटवर्क एरर आया');
+        showToast('Network error sending gift');
       }
     }
 
     function seatSelfOnHostOptimistic(hIdx) {
-      if (!me) return showToast('पहले लॉगिन करें');
+      if (!me) return showToast('Please login first');
       const isRjRoom = room.roomType === 'rj';
       if (isRjRoom) {
         if (!me.isRj) {
-          return showToast('RJ Room में होस्ट केवल RJ ही बन सकता है');
+          return showToast('Only RJ can take Host Seat in RJ Room');
         }
       } else if (me.gender !== 'female') {
-        return showToast('Host Seat केवल लड़कियों के लिए है');
+        return showToast('Host Seat is for Female Hosts');
       }
 
       const uidStr = String(me._id);
@@ -2485,7 +2740,7 @@
         joinedAt: Date.now()
       };
       drawRoom();
-      showToast(`Host Seat #${hIdx + 1} पर आप बैठ गए!`);
+      showToast(`Seated on Host #${hIdx + 1}`);
 
       socket.emit('room:join', { roomId: currentRoomId });
       socket.emit('room:become_host', {
@@ -2502,13 +2757,13 @@
     }
 
     function seatSelfOnMemberOptimistic(i) {
-      if (!me) return showToast('पहले लॉगिन करें');
+      if (!me) return showToast('Please login first');
       if (room.roomType === 'rj') {
         requestSeatInRjRoom();
         return;
       }
       if (!freeMode && me.gender === 'male' && (me.coins || 0) < 4) {
-        showToast('सीट पर बैठने के लिए पर्याप्त Coins नहीं हैं। कृपया रिचार्ज करें।');
+        showToast('Not enough coins. Please recharge.');
         return openScreen('wallet');
       }
       const uidStr = String(me._id);
@@ -2523,7 +2778,7 @@
         joinedAt: Date.now()
       };
       drawRoom();
-      showToast(`Seat #${i + 1} पर आप बैठ गए`);
+      showToast(`Seated on #${i + 1}`);
 
       socket.emit('room:join', { roomId: currentRoomId });
       socket.emit('room:take_seat', {
@@ -2541,7 +2796,7 @@
       if (!activeRoomOpened) return;
       const isRjRoom = room.roomType === 'rj';
       document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? 'RJ Room' : 'Voice Room');
-      document.getElementById('hostStageLabel').textContent = isRjRoom ? 'RJ HOST SEATS (ONLY RJ)' : '2 HOST SEATS';
+      document.getElementById('hostStageLabel').textContent = isRjRoom ? 'RJ HOST SEATS' : 'HOST SEATS';
 
       const isSeatedMe = amISeatedInCurrentRoom();
       const isHostMe = amIHostInCurrentRoom();
@@ -2555,12 +2810,12 @@
       if (isRjRoom) {
         const reqs = room.seatRequests || [];
         document.getElementById('rjRequestsListBox').innerHTML = !reqs.length
-          ? '<div style="font-size:11px; color:var(--sub);">अभी कोई Seat Request नहीं है।</div>'
+          ? '<div style="font-size:11px; color:var(--sub);">No seat requests yet.</div>'
           : reqs.map((rq) => `
             <div class="user-row">
               <span><strong>${rq.name}</strong> (${rq.gender})</span>
               ${isHostMe && me?.isRj
-                ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">सीट पर बैठाएं</button>`
+                ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">Seat User</button>`
                 : `<span style="font-size:11px; color:var(--gold);">Requested</span>`}
             </div>
           `).join('');
@@ -2585,7 +2840,7 @@
             <div class="mini-avatar">${renderAvatarHtml(h.avatar, h.name)}</div>
             <div class="seat-title">${h.name} ${h.micOn ? '🎤' : '🔇'}</div>
             <span class="timer-badge">⏱️ ${formatStayTimer(h.joinedAt)}</span>
-            <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'उठें (Leave Host)' : 'Host Seat #' + (hIdx + 1)}</div>
+            <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'Leave Host' : 'Host #' + (hIdx + 1)}</div>
           `;
           card.onclick = () => {
             if (String(h.userId) === String(me?._id)) {
@@ -2596,11 +2851,11 @@
           };
         } else {
           const hint = isRjRoom
-            ? (me?.isRj ? 'RJ Host बनने के लिए टैप करें' : 'केवल RJ Host सीट')
-            : (me?.gender === 'female' ? 'Host बनने के लिए टैप करें' : 'लड़की Host Seat');
+            ? (me?.isRj ? 'Tap to Host' : 'RJ Only')
+            : (me?.gender === 'female' ? 'Tap to Host' : 'Female Host');
           card.innerHTML = `
             <div style="font-size:20px;">${isRjRoom ? '🎧' : '👑'}</div>
-            <div class="seat-title">Host Seat #${hIdx + 1}</div>
+            <div class="seat-title">Host #${hIdx + 1}</div>
             <div class="seat-sub">${hint}</div>
           `;
           card.onclick = () => seatSelfOnHostOptimistic(hIdx);
@@ -2632,7 +2887,7 @@
             const leaveBtn = document.createElement('button');
             leaveBtn.type = 'button';
             leaveBtn.className = 'pill-btn';
-            leaveBtn.textContent = 'उठें';
+            leaveBtn.textContent = 'Leave';
             leaveBtn.onclick = (ev) => {
               ev.stopPropagation();
               socket.emit('room:leave_seat', { roomId: currentRoomId, userId: me._id });
@@ -2658,7 +2913,7 @@
             const kickBtn = document.createElement('button');
             kickBtn.type = 'button';
             kickBtn.className = 'pill-btn muted-state';
-            kickBtn.textContent = 'हटाएं';
+            kickBtn.textContent = 'Kick';
             kickBtn.onclick = (ev) => {
               ev.stopPropagation();
               hostKickMember(seat.userId);
@@ -2672,7 +2927,7 @@
           cell.innerHTML = `
             <div style="font-size:18px;">➕</div>
             <div class="seat-title">Seat #${i + 1}</div>
-            <div class="seat-sub">${isRjRoom ? 'Request भेजें' : 'सीट लें'}</div>
+            <div class="seat-sub">${isRjRoom ? 'Request' : 'Take Seat'}</div>
           `;
           cell.onclick = () => seatSelfOnMemberOptimistic(i);
         }
@@ -2697,13 +2952,13 @@
     }
 
     function sendReaction(emoji) {
-      if (!me || !amISeatedInCurrentRoom()) return showToast('पहले सीट पर बैठें');
+      if (!me || !amISeatedInCurrentRoom()) return showToast('Take a seat first');
       socket.emit('room:reaction', { roomId: currentRoomId, emoji, fromName: me.name });
     }
 
     function sendChat() {
       if (!me || !amISeatedInCurrentRoom()) {
-        return showToast('पहले सीट पर बैठें, तभी लिख पाएंगे');
+        return showToast('Take a seat first to chat');
       }
       const inp = document.getElementById('chatInput');
       const txt = inp.value.trim();
@@ -2765,7 +3020,7 @@
       }
 
       if (!list.length) {
-        box.innerHTML = '<div style="font-size:12px; color:var(--sub); padding:10px 0;">अभी इस सूची में कोई यूज़र नहीं है।</div>';
+        box.innerHTML = '<div style="font-size:12px; color:var(--sub); padding:10px 0;">No users in this filter.</div>';
       } else {
         box.innerHTML = list.map((p) => `
           <div class="inbox-row" onclick='handleInboxRowTap(${JSON.stringify(p)})'>
@@ -2776,7 +3031,7 @@
                   ${p.name}
                 </div>
                 <div style="font-size:11px; color:var(--sub);">
-                  ${p.isFollowed ? 'Tap to chat' : 'Follow करके बात करें'} • ${p.language || 'Hindi'}
+                  ${p.isFollowed ? 'Tap to chat' : 'Follow to chat'} • ${p.language || 'Hindi'}
                 </div>
               </div>
             </div>
@@ -2791,7 +3046,7 @@
       }
 
       if (!blockedPeople.length) {
-        bBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">कोई ब्लॉक यूज़र नहीं है।</div>';
+        bBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">No blocked users.</div>';
       } else {
         bBox.innerHTML = blockedPeople.map((p) => `
           <div class="person-card">
@@ -2810,7 +3065,7 @@
 
     function handleInboxRowTap(partner) {
       if (!followingIds.includes(String(partner._id))) {
-        showToast('पहले + Follow दबाएं, फिर चैट खुलेगी');
+        showToast('Follow first to open chat');
         return;
       }
       openDmWith(partner);
@@ -2829,7 +3084,7 @@
           followingIds = (data.following || []).map(String);
           await fetchSocialPeople();
           loadProfileSummary();
-          showToast(data.isFollowing ? `${data.targetName} को Follow किया` : `${data.targetName} को Unfollow किया`);
+          showToast(data.isFollowing ? `Followed ${data.targetName}` : `Unfollowed ${data.targetName}`);
         }
       } catch (_) {}
     }
@@ -2848,7 +3103,7 @@
             closeDmChat();
           }
           await fetchSocialPeople();
-          showToast(data.isBlocked ? `${data.targetName} को Block कर दिया` : `${data.targetName} को Unblock कर दिया`);
+          showToast(data.isBlocked ? `Blocked ${data.targetName}` : `Unblocked ${data.targetName}`);
         }
       } catch (_) {}
     }
@@ -2861,7 +3116,7 @@
     async function openDmWith(partner) {
       if (!me) return;
       if (!followingIds.includes(String(partner._id))) {
-        return showToast('पहले Follow करें, तभी Personal Chat खुल पाएगी');
+        return showToast('Follow first to open chat');
       }
       activeDmPartner = partner;
       document.getElementById('chatInboxView').classList.add('hidden');
@@ -2888,11 +3143,11 @@
       if (!box) return;
       box.innerHTML = dmMessages.map((m) => {
         const isMine = String(m.senderId) === String(me?._id);
-        let bodyHtml = `<div><strong>${isMine ? 'आप' : m.senderName}:</strong> ${m.text || ''}</div>`;
+        let bodyHtml = `<div><strong>${isMine ? 'You' : m.senderName}:</strong> ${m.text || ''}</div>`;
 
         if (m.msgType === 'image') {
           if (m.needsUnlock && !isMine) {
-            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn live-pulse" onclick="unlockPhoto('${m._id}')">🔓 100 Coins देकर Photo देखें</button></div>`;
+            bodyHtml += `<div style="margin-top:6px;"><button type="button" class="pill-btn live-pulse" onclick="unlockPhoto('${m._id}')">🔓 Unlock Photo (100 Coins)</button></div>`;
           } else if (m.mediaData) {
             bodyHtml += `<div style="margin-top:6px;"><img src="${m.mediaData}" style="max-width:190px; border-radius:10px; display:block;" /></div>`;
           }
@@ -2920,7 +3175,7 @@
         });
         const data = await res.json();
         if (!data.success) {
-          showToast(data.error || 'Photo नहीं खुल सकी');
+          showToast(data.error || 'Could not unlock photo');
           if (data.lowCoins) openScreen('wallet');
           return;
         }
@@ -2964,15 +3219,15 @@
             });
             const data = await res.json();
             if (!data.success) {
-              showToast(data.error || 'फ़ोटो नहीं भेजी जा सकी');
+              showToast(data.error || 'Could not send photo');
               if (data.lowCoins) openScreen('wallet');
               return;
             }
             me.coins = data.coins;
             refreshHeader();
-            showToast(data.coinsDeducted > 0 ? '📷 फ़ोटो भेजी गई (-100 Coins)' : '📷 फ़ोटो भेजी गई');
+            showToast(data.coinsDeducted > 0 ? 'Photo sent (-100 Coins)' : 'Photo sent');
           } catch (_) {
-            showToast('फ़ोटो भेजने में नेटवर्क एरर आया');
+            showToast('Network error');
           }
         };
         img.src = reader.result;
@@ -2986,7 +3241,7 @@
 
       if (!isRecordingDmVoice) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-          return showToast('इस डिवाइस में Voice Note रिकॉर्डिंग उपलब्ध नहीं है');
+          return showToast('Voice recording not supported');
         }
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -3016,24 +3271,24 @@
               });
               const data = await res.json();
               if (!data.success) {
-                showToast(data.error || 'Voice Note नहीं भेजा जा सका');
+                showToast(data.error || 'Could not send voice note');
                 if (data.lowCoins) openScreen('wallet');
                 return;
               }
               me.coins = data.coins;
               refreshHeader();
-              showToast(data.coinsDeducted > 0 ? '🎙️ Voice Note भेजा गया (-10 Coins)' : '🎙️ Voice Note भेजा गया');
+              showToast(data.coinsDeducted > 0 ? 'Voice note sent (-10 Coins)' : 'Voice note sent');
             } catch (_) {
-              showToast('Voice Note भेजने में नेटवर्क एरर आया');
+              showToast('Network error');
             }
           };
           dmRecorder.start();
           isRecordingDmVoice = true;
           btn.textContent = '⏹️';
           btn.classList.add('muted-state');
-          showToast('बोलें... भेजने के लिए ⏹️ दबाएं');
+          showToast('Recording... Tap ⏹️ to send');
         } catch (_) {
-          showToast('Mic permission Allow करें');
+          showToast('Please allow mic permission');
         }
       } else {
         isRecordingDmVoice = false;
@@ -3083,7 +3338,7 @@
         if (!data.success) {
           dmMessages = dmMessages.filter((m) => m._id !== tempId);
           drawDmMessages();
-          showToast(data.error || 'मैसेज नहीं भेजा जा सका');
+          showToast(data.error || 'Could not send message');
           if (data.lowCoins) openScreen('wallet');
           return;
         }
@@ -3094,11 +3349,11 @@
         if (typeof data.earnedCoins === 'number') me.earnedCoins = data.earnedCoins;
         refreshHeader();
         if (data.coinsDeducted > 0) showToast(`-${data.coinsDeducted} Coins (4 Messages)`);
-        if (data.earnedAdded > 0) showToast(`+${data.earnedAdded} Coin (4 Replies Reward)`);
+        if (data.earnedAdded > 0) showToast(`+${data.earnedAdded} Coin (4 Replies)`);
       } catch (_) {
         dmMessages = dmMessages.filter((m) => m._id !== tempId);
         drawDmMessages();
-        showToast('नेटवर्क एरर: मैसेज नहीं गया');
+        showToast('Network error');
       }
     }
 
@@ -3109,7 +3364,7 @@
     async function submitUtrRecharge() {
       if (!me || me.gender !== 'male') return;
       const utrRef = document.getElementById('utrInputField').value.trim();
-      if (!utrRef) return showToast('पेमेंट का UTR नंबर डालें');
+      if (!utrRef) return showToast('Enter UTR / Transaction ID');
 
       try {
         const res = await fetch('/api/wallet/recharge', {
@@ -3126,9 +3381,9 @@
 
         document.getElementById('utrInputField').value = '';
         await loadMaleRecharges();
-        showToast(data.message || 'UTR रिक्वेस्ट भेज दी गई');
+        showToast(data.message || 'UTR submitted');
       } catch (_) {
-        showToast('UTR भेजने में नेटवर्क एरर आया');
+        showToast('Network error');
       }
     }
 
@@ -3140,7 +3395,7 @@
         const box = document.getElementById('maleRechargeHistoryBox');
         if (!box) return;
         if (!data.recharges || !data.recharges.length) {
-          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी कोई UTR रिक्वेस्ट नहीं है।</div>';
+          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">No UTR requests yet.</div>';
           return;
         }
         box.innerHTML = data.recharges.map((r) => `
@@ -3168,7 +3423,7 @@
         const data = await res.json();
         if (data.success) {
           me = data.user;
-          showToast('UPI ID सेव हो गई');
+          showToast('UPI saved');
         }
       } catch (_) {}
     }
@@ -3188,7 +3443,7 @@
         refreshHeader();
         document.getElementById('withdrawCoinsInp').value = '';
         await loadFemaleWithdrawals();
-        showToast('Withdrawal Request भेज दी गई!');
+        showToast('Withdrawal request sent!');
       } catch (_) {}
     }
 
@@ -3198,8 +3453,9 @@
         const res = await fetch('/api/female/withdrawals?userId=' + encodeURIComponent(me._id));
         const data = await res.json();
         const box = document.getElementById('femaleWithdrawHistoryBox');
+        if (!box) return;
         if (!data.withdrawals || !data.withdrawals.length) {
-          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">अभी कोई Withdrawal रिक्वेस्ट नहीं है।</div>';
+          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">No withdrawal requests yet.</div>';
           return;
         }
         box.innerHTML = data.withdrawals.map((w) => `
@@ -3306,7 +3562,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast(status === 'approved' ? 'UTR Approved & Coins जुड़े!' : 'UTR Rejected');
+        showToast(status === 'approved' ? 'Approved!' : 'Rejected');
         await loadAdminDashboard();
       }
     }
@@ -3320,7 +3576,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast(status === 'paid' ? 'Paid मार्क हो गया' : 'Reject हो गया');
+        showToast(status === 'paid' ? 'Paid' : 'Rejected');
         await loadAdminDashboard();
       }
     }
@@ -3334,7 +3590,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast('अपडेट हो गया');
+        showToast('Updated');
         await loadAdminDashboard();
       }
     }
@@ -3348,7 +3604,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast('सभी यूज़र्स Offline हो गए');
+        showToast('All users set offline');
         await loadAdminDashboard();
       }
     }
@@ -3362,7 +3618,7 @@
       });
       const data = await res.json();
       if (data.success) {
-        showToast('User हटा दिया गया');
+        showToast('User deleted');
         await loadAdminDashboard();
       }
     }
@@ -3389,7 +3645,7 @@
       freeMode = Boolean(data.config.freeMode);
       await fetchPublicConfig();
       refreshHeader();
-      showToast('सभी सेटिंग्स सेव हो गईं!');
+      showToast('Settings saved!');
     }
 
     socket.on('call:incoming', (data) => {
@@ -3416,7 +3672,7 @@
         `${data.callType === 'video' ? 'Video' : 'Voice'} Call Connected`;
 
       await joinAudioChannel(data.callKey, data.callType === 'video');
-      showToast('कॉल जुड़ गई!');
+      showToast('Call connected!');
     });
 
     socket.on('call:declined', () => {
@@ -3427,7 +3683,7 @@
       }
       activeCallSession = null;
       document.getElementById('dmCallBar').classList.add('hidden');
-      showToast('सामने वाले ने कॉल काट दी');
+      showToast('Call declined');
     });
 
     socket.on('call:ended', () => {
@@ -3439,7 +3695,7 @@
       activeCallSession = null;
       leaveAudioChannel();
       document.getElementById('dmCallBar').classList.add('hidden');
-      showToast('कॉल समाप्त हो गई');
+      showToast('Call ended');
     });
 
     socket.on('connect', () => {
@@ -3522,7 +3778,7 @@
     });
 
     socket.on('room:error', ({ error }) => {
-      showToast(error || 'अनुमति नहीं है');
+      showToast(error || 'Not allowed');
     });
 
     socket.on('room:mic_forced', ({ roomId, targetUserId, micOn, byHost }) => {
@@ -3534,7 +3790,7 @@
         }
         updateMicButtonUI();
         if (byHost) {
-          showToast(micEnabled ? 'Host ने आपका Mic चालू कर दिया' : 'Host ने आपका Mic बंद कर दिया');
+          showToast(micEnabled ? 'Host unmuted your mic' : 'Host muted your mic');
         }
       }
     });
@@ -3544,21 +3800,21 @@
       if (String(targetUserId) === String(me._id)) {
         stopAllBillingTimers();
         leaveAudioChannel();
-        showToast('Host ने आपको सीट से हटा दिया है');
+        showToast('Host removed you from seat');
       }
     });
 
     socket.on('room:kicked_notice', ({ message }) => {
-      showToast(message || 'सीट उपलब्ध नहीं है');
+      showToast(message || 'Seat unavailable');
     });
 
     socket.on('room:chat_blocked', ({ error }) => {
-      showToast(error || 'पहले सीट पर बैठें');
+      showToast(error || 'Take a seat first');
     });
 
     socket.on('room:gift', (g) => {
       if (g && activeRoomOpened && g.roomId === currentRoomId) {
-        showToast(`${g.emoji} ${g.senderName} ने ${g.hostName} को ${g.giftName} भेजा!`);
+        showToast(`${g.emoji} ${g.senderName} -> ${g.hostName} (${g.giftName})`);
       }
     });
 
@@ -3574,7 +3830,7 @@
 
     socket.on('room:reaction', (r) => {
       if (r && activeRoomOpened && r.roomId === currentRoomId && r.emoji) {
-        showToast(`${r.fromName || 'User'} ने भेजा ${r.emoji}`);
+        showToast(`${r.fromName || 'User'} ${r.emoji}`);
       }
     });
 
@@ -3609,6 +3865,8 @@
       renderPacksUI();
       refreshHeader();
     });
+
+    applyLanguage(currentAppLang);
 
     if (isSecretAdminUrl) {
       openScreen('admin');
