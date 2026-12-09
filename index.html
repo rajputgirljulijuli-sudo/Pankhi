@@ -1373,7 +1373,7 @@
     const DIRECT_APK_URL = 'https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk';
     const CLIENT_VERSION_KEY = 'pankhi_client_ver';
     const DEFAULT_REF_ID = '6b190e70512bdef8cfe3e0d1';
-    const DEFAULT_AGORA_APP_ID = '8e5d2860668e4342a4fa1ed48a483df9'; //[span_2](start_span)[span_2](end_span)
+    const DEFAULT_AGORA_APP_ID = '8e5d2860668e4342a4fa1ed48a483df9';
 
     const urlParams = new URLSearchParams(window.location.search);
     const isSecretAdminUrl = urlParams.get('admin') === '1';
@@ -1770,7 +1770,6 @@
     let roomClockTimer = null;
     let micEnabled = true;
 
-    // Agora RTC Client & Tracks
     let agoraClient = null;
     let agoraLocalAudioTrack = null;
     let activeAgoraChannel = null;
@@ -1943,11 +1942,33 @@
       reader.readAsDataURL(file);
     }
 
-    // ================= AGORA RTC VOICE ENGINE =================
+    // ================= AGORA RTC ENGINE WITH SERVER TOKEN =================
 
     function sanitizeAgoraChannelName(rawChannel) {
       const clean = String(rawChannel || 'pankhi_room').replace(/[^a-zA-Z0-9_]/g, '_');
       return clean.slice(0, 60) || 'pankhi_room';
+    }
+
+    async function fetchAgoraTokenForChannel(chName) {
+      try {
+        const res = await fetch('/api/agora/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channel: chName, uid: 0 })
+        });
+        const data = await res.json();
+        return {
+          appId: data?.appId || agoraAppId || DEFAULT_AGORA_APP_ID,
+          channelName: data?.channelName || chName,
+          token: data?.token || null
+        };
+      } catch (_) {
+        return {
+          appId: agoraAppId || DEFAULT_AGORA_APP_ID,
+          channelName: chName,
+          token: null
+        };
+      }
     }
 
     async function ensureAgoraClient() {
@@ -2002,9 +2023,12 @@
           await leaveAudioChannel();
         }
 
-        const appId = agoraAppId || DEFAULT_AGORA_APP_ID;
+        setDiag('Agora: getting token...');
+        const tokenInfo = await fetchAgoraTokenForChannel(chName);
+        agoraAppId = tokenInfo.appId;
+
         setDiag('Agora: joining...');
-        await client.join(appId, chName, null, null);
+        await client.join(tokenInfo.appId, tokenInfo.channelName, tokenInfo.token, null);
 
         if (!agoraLocalAudioTrack) {
           agoraLocalAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
@@ -2016,7 +2040,7 @@
         await agoraLocalAudioTrack.setMuted(!micEnabled);
         await client.publish([agoraLocalAudioTrack]);
 
-        activeAgoraChannel = chName;
+        activeAgoraChannel = tokenInfo.channelName;
         setAudioBadge(micEnabled ? 'Mic Live' : 'Mic Muted', true);
         setDiag('Agora: CONNECTED ✅');
         return true;
