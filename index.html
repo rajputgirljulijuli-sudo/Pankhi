@@ -2115,7 +2115,10 @@
       peerConnections[peerSocketId] = pc;
 
       if (localMediaStream) {
-        localMediaStream.getTracks().forEach((track) => pc.addTrack(track, localMediaStream));
+        localMediaStream.getTracks().forEach((track) => {
+          track.enabled = track.kind === 'audio' ? micEnabled : true;
+          pc.addTrack(track, localMediaStream);
+        });
       }
 
       pc.onicecandidate = (event) => {
@@ -2148,6 +2151,8 @@
           if (waitBox) waitBox.classList.add('hidden');
           if (vid) {
             vid.srcObject = event.streams[0];
+            vid.muted = false;
+            vid.volume = 1.0;
             vid.play().catch(() => {});
           }
           return;
@@ -2158,6 +2163,7 @@
           mediaEl.id = 'media_' + peerSocketId;
           mediaEl.autoplay = true;
           mediaEl.playsInline = true;
+          mediaEl.setAttribute('playsinline', '');
           mediaEl.controls = false;
           document.getElementById('remoteMediaContainer').appendChild(mediaEl);
         }
@@ -2171,6 +2177,7 @@
     }
 
     async function joinAudioChannel(channel, isVideoCall = false) {
+      if (!channel) return false;
       if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
         return false;
       }
@@ -4093,6 +4100,7 @@
       if (!currentAudioChannel || !Array.isArray(peers)) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
       const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
+      if (!localMediaStream) await ensureLocalMedia(isVid);
       for (const peerSocketId of peers) {
         const pc = createPeerConnection(peerSocketId, isVid);
         const offer = await pc.createOffer();
@@ -4105,6 +4113,7 @@
       if (!currentAudioChannel) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
       const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
+      if (!localMediaStream) await ensureLocalMedia(isVid);
       const pc = createPeerConnection(socketId, isVid);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
