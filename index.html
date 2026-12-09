@@ -1823,6 +1823,7 @@
     let hostBillingTimer = null;
     let roomClockTimer = null;
     let micEnabled = true;
+    let joiningAudioChannel = null;
 
     let appConfig = {
       freeMode: false,
@@ -2063,7 +2064,8 @@
 
       if (localMediaStream) {
         const hasVideo = localMediaStream.getVideoTracks().length > 0;
-        if (!withVideo || hasVideo) {
+        const liveAudio = localMediaStream.getAudioTracks().some((t) => t.readyState === 'live');
+        if (liveAudio && (!withVideo || hasVideo)) {
           localMediaStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
           if (withVideo) {
             const localVid = document.getElementById('localVideoPreview');
@@ -2193,26 +2195,42 @@
       if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
         return false;
       }
-      const stream = await ensureLocalMedia(isVideoCall);
-      if (!stream) return false;
-
-      if (currentAudioChannel && currentAudioChannel !== channel) {
-        socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
+      if (joiningAudioChannel === channel) {
+        return true;
       }
-      clearAllPeerConnections();
+      if (currentAudioChannel === channel && localMediaStream && localMediaStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+        unlockRemoteAudioElements();
+        return true;
+      }
 
-      currentAudioChannel = channel;
-      socket.emit('webrtc:join_audio', {
-        channel,
-        userId: me?._id,
-        name: me?.name || 'User'
-      });
-      unlockRemoteAudioElements();
-      setAudioBadge(isVideoCall ? 'Video Live' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
-      return true;
+      joiningAudioChannel = channel;
+      try {
+        const stream = await ensureLocalMedia(isVideoCall);
+        if (!stream) return false;
+
+        if (currentAudioChannel && currentAudioChannel !== channel) {
+          socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
+        }
+        clearAllPeerConnections();
+
+        currentAudioChannel = channel;
+        socket.emit('webrtc:join_audio', {
+          channel,
+          userId: me?._id,
+          name: me?.name || 'User'
+        });
+        unlockRemoteAudioElements();
+        setAudioBadge(isVideoCall ? 'Video Live' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
+        return true;
+      } finally {
+        if (joiningAudioChannel === channel) {
+          joiningAudioChannel = null;
+        }
+      }
     }
 
     function leaveAudioChannel() {
+      joiningAudioChannel = null;
       if (currentAudioChannel) {
         socket.emit('webrtc:leave_audio', { channel: currentAudioChannel });
         currentAudioChannel = null;
@@ -2363,13 +2381,15 @@
         isConnected: false
       });
 
-      await joinAudioChannel(callObj.callKey, callObj.callType === 'video');
-      socket.emit('call:accept', {
-        callKey: callObj.callKey,
-        callerId: callObj.callerId,
-        calleeId: me._id,
-        callType: callObj.callType
-      });
+      const okMic = await joinAudioChannel(callObj.callKey, callObj.callType === 'video');
+      if (okMic) {
+        socket.emit('call:accept', {
+          callKey: callObj.callKey,
+          callerId: callObj.callerId,
+          calleeId: me._id,
+          callType: callObj.callType
+        });
+      }
     }
 
     function declineIncomingCall() {
@@ -2438,9 +2458,7 @@
         isConnected: false
       });
 
-      if (type === 'video') {
-        await ensureLocalMedia(true);
-      }
+      await ensureLocalMedia(type === 'video');
 
       stopRingingTimers();
       playRingTonePulse();
@@ -3277,7 +3295,7 @@
           `).join('');
       }
 
-      if (!isSeatedMe && !activeCallSession && (currentAudioChannel || localMediaStream)) {
+      if (!isSeatedMe && !activeCallSession && !joiningAudioChannel && (currentAudioChannel || localMediaStream)) {
         leaveAudioChannel();
       }
 
@@ -4054,8 +4072,6 @@
       if (!isCaller && !isCallee) return;
 
       stopRingingTimers();
-      clearAllPeerConnections();
-
       const peerId = isCaller ? data.calleeId : data.callerId;
       const peerName = activeCallSession?.peerName || 'User';
       const peerAvatar = activeCallSession?.peerAvatar || '';
