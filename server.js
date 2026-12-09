@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const crypto = require('crypto');
 const path = require('path');
+const { RtcTokenBuilder, RtcRole } = require('agora-token');
 
 const app = express();
 const server = http.createServer(app);
@@ -23,8 +24,9 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.3';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.4';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
+const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
 
 if (!MONGO_URI) {
@@ -37,6 +39,21 @@ if (!MONGO_URI) {
 
 function hashPassword(rawPass) {
   return crypto.createHash('sha256').update(String(rawPass)).digest('hex');
+}
+
+function buildAgoraRtcToken(channelName, uid = 0) {
+  if (!AGORA_APP_ID || !AGORA_APP_CERTIFICATE) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expireSec = nowSec + 3600;
+  return RtcTokenBuilder.buildTokenWithUid(
+    AGORA_APP_ID,
+    AGORA_APP_CERTIFICATE,
+    channelName,
+    Number(uid) || 0,
+    RtcRole.PUBLISHER,
+    expireSec,
+    expireSec
+  );
 }
 
 const COIN_PACKS = [
@@ -530,6 +547,24 @@ app.get('/api/config', async (req, res) => {
     gifts: Object.values(GIFT_CATALOG),
     packs: COIN_PACKS
   });
+});
+
+app.post('/api/agora/token', (req, res) => {
+  try {
+    const rawChannel = String(req.body?.channel || '').trim();
+    const uid = Number(req.body?.uid) || 0;
+    const channelName = rawChannel.replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 60) || 'pankhi_room';
+    const token = buildAgoraRtcToken(channelName, uid);
+    res.json({
+      success: true,
+      appId: AGORA_APP_ID,
+      channelName,
+      uid,
+      token
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 app.post('/api/auth/enter', async (req, res) => {
@@ -1713,5 +1748,5 @@ app.get('*', (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Pankhi Agora server running on port ${PORT} (v${APP_VERSION})`);
+  console.log(`🚀 Pankhi Agora Token server running on port ${PORT} (v${APP_VERSION})`);
 });
