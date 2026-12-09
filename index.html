@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#071318" />
   <title>Pankhi — Live Audio Club</title>
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.22.0.js"></script>
   <style>
     :root {
       --bg-base: #061015;
       --bg-elev: #0c1d24;
-      --surface: rgba(13, 31, 38, 0.78);
-      --surface-hi: rgba(20, 48, 58, 0.88);
+      --surface: rgba(13, 31, 38, 0.82);
+      --surface-hi: rgba(20, 48, 58, 0.9);
       --border: rgba(45, 212, 191, 0.18);
       --primary: #0d9488;
       --primary-hi: #14b8a6;
@@ -824,7 +825,6 @@
 </head>
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
-  <div id="liveAudioPlaybackPool" style="display:none;"></div>
 
   <!-- Browser Room Link Gate -->
   <div id="browserApkGatePanel" class="wrap hidden">
@@ -843,11 +843,11 @@
   <div id="fullCallOverlay" class="full-call-overlay hidden">
     <div style="width:100%; max-width:420px;">
       <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:8px;">
-        📞 LIVE AUDIO CALL
+        📞 AGORA LIVE CALL
       </div>
       <div id="fullCallPeerName" style="font-size:24px; font-weight:900; margin-bottom:4px;">User</div>
       <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:#fcd34d;">Ringing...</div>
-      <div id="callDiagStatus" style="font-size:11px; color:#5eead4; margin-top:4px;">Audio Stream: Ready</div>
+      <div id="callDiagStatus" style="font-size:11px; color:#5eead4; margin-top:4px;">Agora RTC: Ready</div>
     </div>
 
     <div id="fullVoiceAvatarStage" style="margin:auto 0;">
@@ -905,7 +905,7 @@
         </div>
       </div>
       <div class="header-right">
-        <div class="wallet-chip" id="walletBadge">50 FREE</div>
+        <div class="wallet-chip" id="walletBadge">20 FREE</div>
         <button type="button" class="pill-btn muted-state hidden" id="logoutBtn" onclick="logoutUser()">Logout</button>
       </div>
     </div>
@@ -914,7 +914,7 @@
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span id="authTitleText">Join or Login to Pankhi</span>
-        <span style="font-size:11px; color:#fcd34d;" id="freeCoinsPill">🎁 50 Coins Free</span>
+        <span style="font-size:11px; color:#fcd34d;" id="freeCoinsPill">🎁 20 Coins Free</span>
       </div>
       <div class="input-group">
         <label class="input-label" id="lblName">Name (for new account)</label>
@@ -1373,6 +1373,7 @@
     const DIRECT_APK_URL = 'https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk';
     const CLIENT_VERSION_KEY = 'pankhi_client_ver';
     const DEFAULT_REF_ID = '6b190e70512bdef8cfe3e0d1';
+    const DEFAULT_AGORA_APP_ID = '8e5d2860668e4342a4fa1ed48a483df9'; //[span_2](start_span)[span_2](end_span)
 
     const urlParams = new URLSearchParams(window.location.search);
     const isSecretAdminUrl = urlParams.get('admin') === '1';
@@ -1727,6 +1728,7 @@
     let femaleVoiceScore = 0;
     let selectedPackId = 'pack_50';
     let freeMode = false;
+    let agoraAppId = DEFAULT_AGORA_APP_ID;
 
     let currentHubTab = 'voice';
     let roomsList = [];
@@ -1768,13 +1770,11 @@
     let roomClockTimer = null;
     let micEnabled = true;
 
-    // Live Chunked Audio Streaming State (No WebRTC / No TURN)
-    let liveMicStream = null;
-    let liveChunkRecorder = null;
-    let liveChunkTimer = null;
-    let activeLiveChannel = null;
-    const audioPlayQueue = [];
-    let isPlayingAudioChunk = false;
+    // Agora RTC Client & Tracks
+    let agoraClient = null;
+    let agoraLocalAudioTrack = null;
+    let activeAgoraChannel = null;
+    let joiningAgoraChannel = null;
 
     let appConfig = {
       freeMode: false,
@@ -1943,147 +1943,115 @@
       reader.readAsDataURL(file);
     }
 
-    // ================= LIVE CHUNKED AUDIO ENGINE (VOICE NOTE STYLE) =================
+    // ================= AGORA RTC VOICE ENGINE =================
 
-    function flushAudioQueue() {
-      if (isPlayingAudioChunk || audioPlayQueue.length === 0) return;
-      const nextDataUrl = audioPlayQueue.shift();
-      if (!nextDataUrl) return;
-
-      isPlayingAudioChunk = true;
-      const aud = new Audio(nextDataUrl);
-      aud.volume = 1.0;
-      aud.muted = false;
-
-      const done = () => {
-        isPlayingAudioChunk = false;
-        flushAudioQueue();
-      };
-
-      aud.onended = done;
-      aud.onerror = done;
-      aud.play().then(() => {
-        setDiag('Audio: PLAYING ✅');
-      }).catch(done);
+    function sanitizeAgoraChannelName(rawChannel) {
+      const clean = String(rawChannel || 'pankhi_room').replace(/[^a-zA-Z0-9_]/g, '_');
+      return clean.slice(0, 60) || 'pankhi_room';
     }
 
-    function enqueueIncomingAudioChunk(dataUrl) {
-      if (!dataUrl || typeof dataUrl !== 'string') return;
-      if (audioPlayQueue.length > 10) audioPlayQueue.shift();
-      audioPlayQueue.push(dataUrl);
-      flushAudioQueue();
-    }
-
-    function stopLiveAudioSender() {
-      if (liveChunkTimer) {
-        clearInterval(liveChunkTimer);
-        liveChunkTimer = null;
+    async function ensureAgoraClient() {
+      if (typeof AgoraRTC === 'undefined') {
+        showToast('Agora SDK failed to load');
+        return null;
       }
-      try {
-        if (liveChunkRecorder && liveChunkRecorder.state !== 'inactive') {
-          liveChunkRecorder.stop();
-        }
-      } catch (_) {}
-      liveChunkRecorder = null;
+      if (!agoraClient) {
+        AgoraRTC.setLogLevel(3);
+        agoraClient = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
 
-      if (liveMicStream) {
-        try {
-          liveMicStream.getTracks().forEach((tr) => tr.stop());
-        } catch (_) {}
-        liveMicStream = null;
-      }
-    }
-
-    async function startLiveAudioSender(channel) {
-      stopLiveAudioSender();
-      if (!channel || !me || typeof MediaRecorder === 'undefined') return false;
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
-
-      try {
-        liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
-
-        const recordSlice = () => {
-          if (!activeLiveChannel || !liveMicStream || !micEnabled) return;
-          if (liveChunkRecorder && liveChunkRecorder.state !== 'inactive') return;
-
-          const parts = [];
-          let rec;
-          try {
-            rec = new MediaRecorder(liveMicStream);
-          } catch (_) {
+        agoraClient.on('user-published', async (user, mediaType) => {
+          if (!agoraClient) return;
+          if (activeAgoraChannel && activeAgoraChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
             return;
           }
-          liveChunkRecorder = rec;
-
-          rec.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) parts.push(ev.data);
-          };
-
-          rec.onstop = () => {
-            if (!activeLiveChannel || !micEnabled || parts.length === 0) return;
-            const blob = new Blob(parts, { type: rec.mimeType || 'audio/webm' });
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              const b64 = String(reader.result || '');
-              if (b64 && activeLiveChannel && micEnabled) {
-                socket.emit('media:chunk', {
-                  channel: activeLiveChannel,
-                  senderId: String(me._id),
-                  audioData: b64
-                });
-              }
-            };
-            reader.readAsDataURL(blob);
-          };
-
           try {
-            rec.start();
-            setTimeout(() => {
-              if (rec && rec.state === 'recording') {
-                try { rec.stop(); } catch (_) {}
-              }
-            }, 340);
+            await agoraClient.subscribe(user, mediaType);
+            if (mediaType === 'audio' && user.audioTrack) {
+              user.audioTrack.play();
+              setDiag('Agora Audio: PLAYING ✅');
+            }
           } catch (_) {}
-        };
+        });
 
-        recordSlice();
-        liveChunkTimer = setInterval(recordSlice, 380);
-        setDiag('Audio: LIVE ✅');
-        return true;
-      } catch (_) {
-        showToast('Please allow mic permission');
-        return false;
+        agoraClient.on('user-unpublished', (user, mediaType) => {
+          if (mediaType === 'audio' && user.audioTrack) {
+            try { user.audioTrack.stop(); } catch (_) {}
+          }
+        });
       }
+      return agoraClient;
     }
 
     async function joinAudioChannel(channel) {
       if (!channel) return false;
       if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) return false;
 
-      if (activeLiveChannel && activeLiveChannel !== channel) {
-        socket.emit('webrtc:leave_audio', { channel: activeLiveChannel });
+      const chName = sanitizeAgoraChannelName(channel);
+      if (joiningAgoraChannel === chName) return true;
+      if (activeAgoraChannel === chName && agoraLocalAudioTrack) {
+        await agoraLocalAudioTrack.setMuted(!micEnabled);
+        return true;
       }
-      activeLiveChannel = channel;
-      socket.emit('webrtc:join_audio', { channel, userId: me?._id, name: me?.name || 'User' });
-      const ok = await startLiveAudioSender(channel);
-      setAudioBadge(ok ? (micEnabled ? 'Mic Live' : 'Mic Muted') : 'Mic Off', ok);
-      return ok;
+
+      joiningAgoraChannel = chName;
+      try {
+        const client = await ensureAgoraClient();
+        if (!client) return false;
+
+        if (activeAgoraChannel) {
+          await leaveAudioChannel();
+        }
+
+        const appId = agoraAppId || DEFAULT_AGORA_APP_ID;
+        setDiag('Agora: joining...');
+        await client.join(appId, chName, null, null);
+
+        if (!agoraLocalAudioTrack) {
+          agoraLocalAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
+            AEC: true,
+            ANS: true,
+            AGC: true
+          });
+        }
+        await agoraLocalAudioTrack.setMuted(!micEnabled);
+        await client.publish([agoraLocalAudioTrack]);
+
+        activeAgoraChannel = chName;
+        setAudioBadge(micEnabled ? 'Mic Live' : 'Mic Muted', true);
+        setDiag('Agora: CONNECTED ✅');
+        return true;
+      } catch (err) {
+        setDiag('Agora err: ' + (err?.code || err?.message || 'join failed'));
+        showToast('Audio join failed');
+        return false;
+      } finally {
+        if (joiningAgoraChannel === chName) {
+          joiningAgoraChannel = null;
+        }
+      }
     }
 
-    function leaveAudioChannel() {
-      if (activeLiveChannel) {
-        socket.emit('webrtc:leave_audio', { channel: activeLiveChannel });
-        activeLiveChannel = null;
-      }
-      stopLiveAudioSender();
-      audioPlayQueue.length = 0;
+    async function leaveAudioChannel() {
+      joiningAgoraChannel = null;
+      activeAgoraChannel = null;
+      try {
+        if (agoraLocalAudioTrack) {
+          agoraLocalAudioTrack.stop();
+          agoraLocalAudioTrack.close();
+          agoraLocalAudioTrack = null;
+        }
+      } catch (_) {}
+      try {
+        if (agoraClient && agoraClient.connectionState !== 'DISCONNECTED') {
+          await agoraClient.leave();
+        }
+      } catch (_) {}
       setAudioBadge('Mic Off', false);
-      setDiag('Audio Stream: Ready');
+      setDiag('Agora RTC: Ready');
     }
 
     window.addEventListener('pagehide', () => {
-      stopLiveAudioSender();
+      leaveAudioChannel();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
       }
@@ -2140,7 +2108,7 @@
 
     function openFullCallOverlay({ peerName, peerAvatar, statusText, isConnected }) {
       document.getElementById('fullCallOverlay').classList.remove('hidden');
-      document.getElementById('fullCallModeBadge').textContent = '📞 LIVE AUDIO CALL';
+      document.getElementById('fullCallModeBadge').textContent = '📞 AGORA LIVE CALL';
       document.getElementById('fullCallPeerName').textContent = peerName || 'User';
       document.getElementById('fullCallStatusLabel').textContent = statusText || 'Ringing...';
       document.getElementById('fullCallAvatarBox').innerHTML = renderAvatarHtml(peerAvatar, peerName);
@@ -2164,15 +2132,15 @@
       document.getElementById('fullCallOverlay').classList.add('hidden');
     }
 
-    function toggleCallMic() {
+    async function toggleCallMic() {
       micEnabled = !micEnabled;
       const micBtn = document.getElementById('fullCallMicBtn');
       if (micBtn) {
         micBtn.textContent = micEnabled ? '🎤' : '🔇';
         micBtn.classList.toggle('muted', !micEnabled);
       }
-      if (liveMicStream) {
-        liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      if (agoraLocalAudioTrack) {
+        try { await agoraLocalAudioTrack.setMuted(!micEnabled); } catch (_) {}
       }
     }
 
@@ -2315,7 +2283,7 @@
       }, 60000);
     }
 
-    function hangupPrivateCall() {
+    async function hangupPrivateCall() {
       stopRingingTimers();
       if (callBillingTimer) {
         clearInterval(callBillingTimer);
@@ -2328,7 +2296,7 @@
         });
         activeCallSession = null;
       }
-      leaveAudioChannel();
+      await leaveAudioChannel();
       closeFullCallOverlay();
     }
 
@@ -2495,6 +2463,7 @@
         const data = await res.json();
         if (data.success) {
           if (data.appVersion) await checkAndApplyAutoUpdate(data.appVersion);
+          if (data.agoraAppId) agoraAppId = data.agoraAppId;
           appConfig = data;
           freeMode = Boolean(data.freeMode);
           renderPacksUI();
@@ -2519,9 +2488,9 @@
           const data = await res.json();
           if (data.success && me) {
             if (data.appVersion) await checkAndApplyAutoUpdate(data.appVersion);
+            if (data.agoraAppId) agoraAppId = data.agoraAppId;
             me.coins = data.coins;
             me.earnedCoins = data.earnedCoins;
-            me.referralBonusRupees = data.referralBonusRupees;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
             refreshHeader();
@@ -2704,9 +2673,9 @@
     }
 
     async function logoutUser() {
-      hangupPrivateCall();
+      await hangupPrivateCall();
       stopAllBillingTimers();
-      leaveAudioChannel();
+      await leaveAudioChannel();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (roomClockTimer) clearInterval(roomClockTimer);
       const oldId = me?._id;
@@ -2721,7 +2690,7 @@
       });
       document.getElementById('loginPanel').classList.remove('hidden');
       document.getElementById('userSubline').textContent = 'Live Audio Club';
-      document.getElementById('walletBadge').textContent = '50 FREE';
+      document.getElementById('walletBadge').textContent = '20 FREE';
       if (oldId) {
         fetch('/api/auth/logout', {
           method: 'POST',
@@ -2803,7 +2772,7 @@
         const data = await res.json();
         if (!data.success && data.reason === 'LOW_COINS') {
           stopAllBillingTimers();
-          leaveAudioChannel();
+          await leaveAudioChannel();
           openScreen('wallet');
           return false;
         }
@@ -2878,14 +2847,14 @@
       }).join('');
     }
 
-    function selectRoom(roomId) {
+    async function selectRoom(roomId) {
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
-        leaveAudioChannel();
+        await leaveAudioChannel();
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
       }
       stopAllBillingTimers();
-      leaveAudioChannel();
+      await leaveAudioChannel();
       resetRoomClientState(roomId);
       activeRoomOpened = true;
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
@@ -2894,9 +2863,9 @@
       socket.emit('room:join', { roomId, userId: me?._id });
     }
 
-    function exitCurrentRoom() {
+    async function exitCurrentRoom() {
       stopAllBillingTimers();
-      leaveAudioChannel();
+      await leaveAudioChannel();
       if (currentRoomId) {
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
       }
@@ -2906,7 +2875,7 @@
       renderLiveRoomsList();
     }
 
-    function createOwnRoom() {
+    async function createOwnRoom() {
       if (!me || !canCurrentUserCreateRoom()) return;
       const isRjMode = currentHubTab === 'rj';
       if (isRjMode && !me.isRj) return;
@@ -2915,7 +2884,7 @@
       const customName = inp.value.trim();
       const finalTitle = customName || (isRjMode ? `${me.name} RJ` : `${me.name} Room`);
       stopAllBillingTimers();
-      leaveAudioChannel();
+      await leaveAudioChannel();
       resetRoomClientState('');
       activeRoomOpened = true;
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
@@ -2954,8 +2923,8 @@
       if (!me || !amISeatedInCurrentRoom()) return;
       micEnabled = !micEnabled;
       updateMicButtonUI();
-      if (liveMicStream) {
-        liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+      if (agoraLocalAudioTrack) {
+        try { await agoraLocalAudioTrack.setMuted(!micEnabled); } catch (_) {}
       }
       socket.emit('room:toggle_mic', {
         roomId: currentRoomId,
@@ -3128,7 +3097,7 @@
           `).join('');
       }
 
-      if (!isSeatedMe && !activeCallSession && (activeLiveChannel || liveMicStream)) {
+      if (!isSeatedMe && !activeCallSession && !joiningAgoraChannel && activeAgoraChannel) {
         leaveAudioChannel();
       }
 
@@ -3149,11 +3118,11 @@
             <span class="timer-badge">⏱️ ${formatStayTimer(h.joinedAt)}</span>
             <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'Exit Host' : 'Host #' + (hIdx + 1)}</div>
           `;
-          card.onclick = () => {
+          card.onclick = async () => {
             if (String(h.userId) === String(me?._id)) {
               socket.emit('room:leave_host', { roomId: currentRoomId, userId: me._id });
               stopAllBillingTimers();
-              leaveAudioChannel();
+              await leaveAudioChannel();
             }
           };
         } else {
@@ -3192,11 +3161,11 @@
             leaveBtn.type = 'button';
             leaveBtn.className = 'pill-btn';
             leaveBtn.textContent = 'Leave';
-            leaveBtn.onclick = (ev) => {
+            leaveBtn.onclick = async (ev) => {
               ev.stopPropagation();
               socket.emit('room:leave_seat', { roomId: currentRoomId, userId: me._id });
               stopAllBillingTimers();
-              leaveAudioChannel();
+              await leaveAudioChannel();
             };
             cell.appendChild(leaveBtn);
           } else if (isHostMe) {
@@ -3929,25 +3898,25 @@
       await joinAudioChannel(data.callKey);
     });
 
-    socket.on('call:declined', () => {
+    socket.on('call:declined', async () => {
       stopRingingTimers();
       if (callBillingTimer) {
         clearInterval(callBillingTimer);
         callBillingTimer = null;
       }
       activeCallSession = null;
-      leaveAudioChannel();
+      await leaveAudioChannel();
       closeFullCallOverlay();
     });
 
-    socket.on('call:ended', () => {
+    socket.on('call:ended', async () => {
       hideIncomingRingModal();
       if (callBillingTimer) {
         clearInterval(callBillingTimer);
         callBillingTimer = null;
       }
       activeCallSession = null;
-      leaveAudioChannel();
+      await leaveAudioChannel();
       closeFullCallOverlay();
     });
 
@@ -3957,19 +3926,10 @@
         if (activeRoomOpened && currentRoomId) {
           socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
         }
-        if (activeLiveChannel && (activeCallSession || amISeatedInCurrentRoom())) {
-          socket.emit('webrtc:join_audio', { channel: activeLiveChannel, userId: me._id, name: me.name });
-          startLiveAudioSender(activeLiveChannel);
+        if (activeAgoraChannel && (activeCallSession || amISeatedInCurrentRoom())) {
+          joinAudioChannel(activeAgoraChannel);
         }
       }
-    });
-
-    socket.on('media:chunk', ({ channel, senderId, audioData }) => {
-      if (!me || !audioData) return;
-      if (String(senderId) === String(me._id)) return;
-      if (!activeLiveChannel || channel !== activeLiveChannel) return;
-      if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      enqueueIncomingAudioChunk(audioData);
     });
 
     socket.on('rooms:list', (list) => {
@@ -3977,7 +3937,7 @@
       renderLiveRoomsList();
     });
 
-    socket.on('room:switched', (newRoom) => {
+    socket.on('room:switched', async (newRoom) => {
       if (!newRoom || !activeRoomOpened) return;
       currentRoomId = newRoom.roomId;
       room = newRoom;
@@ -3985,19 +3945,19 @@
       renderLiveRoomsList();
       drawRoom();
       if (amISeatedInCurrentRoom()) {
-        joinAudioChannel('audio_' + currentRoomId);
+        await joinAudioChannel('audio_' + currentRoomId);
         if (me?.gender === 'female') startFemaleHostBilling();
         else if (!freeMode) startMaleSeatBilling();
       }
     });
 
-    socket.on('room:state', (state) => {
+    socket.on('room:state', async (state) => {
       if (!state || !activeRoomOpened) return;
       if (state.roomId === currentRoomId) {
         room = state;
         drawRoom();
-        if (amISeatedInCurrentRoom() && activeLiveChannel !== 'audio_' + currentRoomId) {
-          joinAudioChannel('audio_' + currentRoomId);
+        if (amISeatedInCurrentRoom() && activeAgoraChannel !== sanitizeAgoraChannelName('audio_' + currentRoomId)) {
+          await joinAudioChannel('audio_' + currentRoomId);
         }
       }
     });
@@ -4006,22 +3966,22 @@
       if (error) showToast(error);
     });
 
-    socket.on('room:mic_forced', ({ roomId, targetUserId, micOn }) => {
+    socket.on('room:mic_forced', async ({ roomId, targetUserId, micOn }) => {
       if (roomId !== currentRoomId || !me) return;
       if (String(targetUserId) === String(me._id)) {
         micEnabled = Boolean(micOn);
-        if (liveMicStream) {
-          liveMicStream.getAudioTracks().forEach((t) => { t.enabled = micEnabled; });
+        if (agoraLocalAudioTrack) {
+          try { await agoraLocalAudioTrack.setMuted(!micEnabled); } catch (_) {}
         }
         updateMicButtonUI();
       }
     });
 
-    socket.on('room:kicked_member', ({ roomId, targetUserId, reason }) => {
+    socket.on('room:kicked_member', async ({ roomId, targetUserId, reason }) => {
       if (roomId !== currentRoomId || !me) return;
       if (String(targetUserId) === String(me._id)) {
         stopAllBillingTimers();
-        leaveAudioChannel();
+        await leaveAudioChannel();
         if (reason === 'LOW_COINS') {
           openScreen('wallet');
         }
