@@ -1836,8 +1836,6 @@
     let localMediaStream = null;
     let currentAudioChannel = null;
     const peerConnections = {};
-
-    // Configure TURN server credentials here for cross-city / mobile carrier NAT relay
     const rtcConfig = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
