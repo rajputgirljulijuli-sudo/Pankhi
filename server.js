@@ -21,7 +21,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.09.1';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.09.2';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -250,6 +250,16 @@ function isUserSeatedInRoom(r, userId) {
   return inHost || inSeat;
 }
 
+function getMaleMembersInRoom(r) {
+  if (!r) return [];
+  return (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId);
+}
+
+function getFemaleHostsInRoom(r) {
+  if (!r) return [];
+  return (r.hostSeats || []).filter((h) => h && h.userId);
+}
+
 function cleanupEmptyDynamicRooms(exceptRoomId = '') {
   let listChanged = false;
   Object.keys(roomsMap).forEach((rid) => {
@@ -306,7 +316,6 @@ function getRoomsList() {
   });
 }
 
-// Strict single-seat / single-room enforcement: removes user from every other room
 function removeUserFromAllRooms(uid, keepRoomId = '', skipListEmit = false) {
   if (!uid) return false;
   const uidStr = String(uid);
@@ -364,6 +373,69 @@ async function pruneStaleUsers() {
 }
 
 setInterval(pruneStaleUsers, 12000);
+
+// Server-side 60s room economy tick:
+// - Requires at least 1 male member in the room
+// - Deducts 4 coins per minute from each male member in the room (kicks if coins < 4)
+// - Credits each female host in the room: 1 coin/min if 1 male member, or 2 coins/min if >1 male members
+setInterval(async () => {
+  if (mongoose.connection.readyState !== 1) return;
+  try {
+    const cfg = await getConfig();
+    if (cfg.freeMode) return;
+
+    let anyRoomsChanged = false;
+    for (const r of Object.values(roomsMap)) {
+      const maleSeats = getMaleMembersInRoom(r);
+      if (maleSeats.length === 0) continue;
+
+      const perHostReward = maleSeats.length > 1 ? 2 : 1;
+      let activeMaleCount = 0;
+
+      for (const mSeat of maleSeats) {
+        const maleDoc = await User.findById(mSeat.userId);
+        if (!maleDoc || maleDoc.gender !== 'male') continue;
+
+        if ((maleDoc.coins || 0) < 4) {
+          r.seats = r.seats.map((s) => (s && String(s.userId) === String(mSeat.userId) ? null : s));
+          anyRoomsChanged = true;
+          io.to(r.roomId).emit('room:kicked_member', {
+            roomId: r.roomId,
+            targetUserId: String(mSeat.userId),
+            reason: 'LOW_COINS'
+          });
+          continue;
+        }
+
+        maleDoc.coins -= 4;
+        await maleDoc.save();
+        await addSystemSavings(4);
+        activeMaleCount++;
+      }
+
+      if (activeMaleCount > 0) {
+        const finalReward = activeMaleCount > 1 ? 2 : perHostReward;
+        const hosts = getFemaleHostsInRoom(r);
+        for (const hSeat of hosts) {
+          const hostDoc = await User.findById(hSeat.userId);
+          if (hostDoc && hostDoc.gender === 'female') {
+            hostDoc.earnedCoins = (hostDoc.earnedCoins || 0) + finalReward;
+            await hostDoc.save();
+          }
+        }
+      }
+
+      if (anyRoomsChanged) {
+        io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+      }
+    }
+
+    if (anyRoomsChanged) {
+      cleanupEmptyDynamicRooms();
+      io.emit('rooms:list', getRoomsList());
+    }
+  } catch (_) {}
+}, 60000);
 
 const activeCallsMap = new Map();
 
@@ -464,7 +536,6 @@ app.post('/api/auth/enter', async (req, res) => {
         });
       }
 
-      // Strict device binding: once bound to a deviceId, another device cannot use it without admin reset
       if (user.deviceId && cleanDevice && user.deviceId !== cleanDevice) {
         return res.status(403).json({
           blockedByDevice: true,
@@ -503,7 +574,6 @@ app.post('/api/auth/enter', async (req, res) => {
         });
       }
 
-      // Strict 1 device = 1 account rule
       const existingOnDevice = await User.findOne({ deviceId: cleanDevice });
       if (existingOnDevice) {
         return res.status(403).json({
@@ -904,14 +974,16 @@ app.post('/api/billing/seat-minute', async (req, res) => {
       return res.json({ success: true, freeMode: true, coins: male.coins });
     }
 
-    if (male.coins < 4) {
-      const r = roomsMap[roomId];
-      if (r) {
-        r.seats = r.seats.map((s) => (s && s.userId === String(userId) ? null : s));
-        cleanupEmptyDynamicRooms();
-        io.emit('rooms:list', getRoomsList());
-        io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-      }
+    const r = roomsMap[roomId];
+    if (!r || !isUserSeatedInRoom(r, userId)) {
+      return res.json({ success: true, skipped: true, coins: male.coins });
+    }
+
+    if ((male.coins || 0) < 4) {
+      r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
+      cleanupEmptyDynamicRooms();
+      io.emit('rooms:list', getRoomsList());
+      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
       return res.json({ success: false, reason: 'LOW_COINS', coins: male.coins });
     }
 
@@ -939,21 +1011,27 @@ app.post('/api/billing/host-minute', async (req, res) => {
     }
 
     const r = roomsMap[roomId];
-    const isActuallyHosting = r && (r.hostSeats || []).some((h) => h && h.userId === String(userId));
+    const isActuallyHosting = r && (r.hostSeats || []).some((h) => h && String(h.userId) === String(userId));
     if (!isActuallyHosting) {
       return res.json({ success: false, reason: 'NOT_HOSTING' });
+    }
+
+    const maleCount = getMaleMembersInRoom(r).length;
+    if (maleCount === 0) {
+      return res.json({ success: true, earnedAdded: 0, earnedCoins: female.earnedCoins || 0 });
     }
 
     if (cfg.freeMode) {
       return res.json({ success: true, freeMode: true, earnedCoins: female.earnedCoins });
     }
 
-    female.earnedCoins = (female.earnedCoins || 0) + 2;
+    const perHostGain = maleCount > 1 ? 2 : 1;
+    female.earnedCoins = (female.earnedCoins || 0) + perHostGain;
     await female.save();
 
     res.json({
       success: true,
-      earnedAdded: 2,
+      earnedAdded: perHostGain,
       earnedCoins: female.earnedCoins
     });
   } catch (err) {
