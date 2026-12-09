@@ -23,7 +23,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.1';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.2';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -426,7 +426,6 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipEmit = false) {
   return anyChanged;
 }
 
-// Stale user cleanup & room coin billing
 async function pruneStaleUsers() {
   cleanupEmptyDynamicRooms();
   if (mongoose.connection.readyState !== 1) return;
@@ -1319,9 +1318,9 @@ app.post('/api/admin/delete-user', async (req, res) => {
   }
 });
 
-// ================= CLEAN & DIRECT SOCKET.IO + WEBRTC SIGNALING =================
+// ================= SOCKET.IO + LIVE AUDIO RELAY =================
 
-const userSockets = new Map(); // userId -> Set<socketId>
+const userSockets = new Map();
 
 function registerUserSocket(userId, socketId) {
   const uid = String(userId);
@@ -1347,7 +1346,6 @@ function detachMediaChannel(socket) {
   const ch = socket.data.mediaChannel;
   if (ch) {
     socket.leave(ch);
-    socket.to(ch).emit('webrtc:peer_left', { socketId: socket.id });
     socket.data.mediaChannel = null;
   }
 }
@@ -1378,7 +1376,7 @@ io.on('connection', (socket) => {
       const caller = await User.findById(callerId);
       if (!caller) return;
 
-      const type = callType === 'video' ? 'video' : 'voice';
+      const type = 'voice';
       const callKey = 'call_' + [String(callerId), String(calleeId)].sort().join('_');
 
       if (getBotProfileById(calleeId)) {
@@ -1416,7 +1414,7 @@ io.on('connection', (socket) => {
       callKey: key,
       callerId: String(callerId),
       calleeId: String(calleeId),
-      callType: callType === 'video' ? 'video' : 'voice'
+      callType: 'voice'
     };
     emitToUser(callerId, 'call:accepted', payload);
     emitToUser(calleeId, 'call:accepted', payload);
@@ -1434,62 +1432,35 @@ io.on('connection', (socket) => {
     }
   });
 
-  // ---- DIRECT WEBRTC MEDIA CHANNEL ----
-  socket.on('webrtc:join_audio', ({ channel, userId, name }) => {
+  // ---- LIVE AUDIO CHANNEL & CHUNK RELAY ----
+  socket.on('webrtc:join_audio', ({ channel, userId }) => {
     if (!channel) return;
     const uid = String(userId || socket.data.userId || '');
     if (uid) {
       socket.data.userId = uid;
       registerUserSocket(uid, socket.id);
     }
-
     if (socket.data.mediaChannel && socket.data.mediaChannel !== channel) {
       detachMediaChannel(socket);
     }
-
-    const roomSet = io.sockets.adapter.rooms.get(channel);
-    const peers = [];
-    if (roomSet) {
-      roomSet.forEach((sid) => {
-        if (sid === socket.id) return;
-        const other = io.sockets.sockets.get(sid);
-        if (other && uid && other.data.userId === uid) {
-          other.leave(channel);
-          return;
-        }
-        peers.push(sid);
-      });
-    }
-
     socket.data.mediaChannel = channel;
     socket.join(channel);
-
-    socket.emit('webrtc:existing_peers', { peers });
-    socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId: uid, name });
   });
 
   socket.on('webrtc:leave_audio', ({ channel }) => {
-    if (channel && socket.data.mediaChannel !== channel) {
-      socket.leave(channel);
-      socket.to(channel).emit('webrtc:peer_left', { socketId: socket.id });
-      return;
+    if (channel) socket.leave(channel);
+    if (!channel || socket.data.mediaChannel === channel) {
+      socket.data.mediaChannel = null;
     }
-    detachMediaChannel(socket);
   });
 
-  socket.on('webrtc:offer', ({ to, offer, fromName }) => {
-    if (!to || !offer) return;
-    io.to(to).emit('webrtc:offer', { from: socket.id, offer, fromName });
-  });
-
-  socket.on('webrtc:answer', ({ to, answer }) => {
-    if (!to || !answer) return;
-    io.to(to).emit('webrtc:answer', { from: socket.id, answer });
-  });
-
-  socket.on('webrtc:ice', ({ to, candidate }) => {
-    if (!to || !candidate) return;
-    io.to(to).emit('webrtc:ice', { from: socket.id, candidate });
+  socket.on('media:chunk', ({ channel, senderId, audioData }) => {
+    if (!channel || !audioData) return;
+    socket.to(channel).emit('media:chunk', {
+      channel,
+      senderId: String(senderId || socket.data.userId || ''),
+      audioData
+    });
   });
 
   // ---- VOICE & RJ ROOMS ----
@@ -1783,5 +1754,5 @@ app.get('*', (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Pankhi fresh server running on port ${PORT} (v${APP_VERSION})`);
+  console.log(`🚀 Pankhi server running on port ${PORT} (v${APP_VERSION})`);
 });
