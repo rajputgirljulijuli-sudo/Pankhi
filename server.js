@@ -21,7 +21,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.09.2';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.09.3';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -44,6 +44,96 @@ const COIN_PACKS = [
   { id: 'pack_600_offer', rupees: 600, coins: 1500, tag: '🔥 Offer 1500' },
   { id: 'pack_800_offer', rupees: 800, coins: 2000, tag: '🔥 Offer 2000' }
 ];
+
+// Always-online virtual female profiles in Chat box (auto-replies 2-4 times, then stops)
+const BOT_FEMALE_PROFILES = [
+  {
+    _id: 'bot_female_priya',
+    name: 'Priya',
+    gender: 'female',
+    isRj: false,
+    avatar: '',
+    language: 'Hindi',
+    isOnline: true,
+    isBot: true,
+    replies: [
+      'Hi! Kaise ho aap? 😊',
+      'Aaj din kaisa chal raha hai?',
+      'Baat karke achha laga, kya kar rahe ho abhi?',
+      'Achha chalo, main thoda busy ho rahi hoon abhi!'
+    ]
+  },
+  {
+    _id: 'bot_female_ananya',
+    name: 'Ananya',
+    gender: 'female',
+    isRj: false,
+    avatar: '',
+    language: 'Hinglish',
+    isOnline: true,
+    isBot: true,
+    replies: [
+      'Hello ji! Kahan se ho aap? ✨',
+      'Music sunna pasand hai aapko?',
+      'Haan bilkul, mood kaafi chill hai aaj.',
+      'Chalo baad mein baat karte hain abhi.'
+    ]
+  },
+  {
+    _id: 'bot_female_kavya',
+    name: 'Kavya',
+    gender: 'female',
+    isRj: false,
+    avatar: '',
+    language: 'Hindi',
+    isOnline: true,
+    isBot: true,
+    replies: [
+      'Namaste! Kya haal chal? 🌸',
+      'Kya khana-peena hua?',
+      'Sahi hai, aise hi muskurate raho.',
+      'Abhi thoda kaam aa gaya, bye!'
+    ]
+  },
+  {
+    _id: 'bot_female_riya',
+    name: 'Riya',
+    gender: 'female',
+    isRj: false,
+    avatar: '',
+    language: 'Hinglish',
+    isOnline: true,
+    isBot: true,
+    replies: [
+      'Hey! Welcome to Pankhi 💕',
+      'Kaunsa gaana favorite hai aapka?',
+      'Wah, achhi choice hai!',
+      'Okay ji, abhi offline ja rahi hoon.'
+    ]
+  },
+  {
+    _id: 'bot_female_neha',
+    name: 'Neha',
+    gender: 'female',
+    isRj: false,
+    avatar: '',
+    language: 'Hindi',
+    isOnline: true,
+    isBot: true,
+    replies: [
+      'Hi! Kaise chal rahi hai aaj ki shaam?',
+      'Kya aap voice room mein bhi jaate ho?',
+      'Mast baat hai, wahan maza aata hai.',
+      'Theek hai, baad mein milte hain!'
+    ]
+  }
+];
+
+function getBotProfileById(id) {
+  return BOT_FEMALE_PROFILES.find((b) => String(b._id) === String(id)) || null;
+}
+
+const botReplyCountMap = new Map();
 
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
@@ -298,16 +388,14 @@ function getRoomsList() {
     const activeOccupant = activeHost || (r.seats || []).find(Boolean);
     const displayOwnerName = activeHost
       ? activeHost.name
-      : (r.createdByName && r.createdByName !== 'Pankhi'
-          ? r.createdByName
-          : (activeOccupant ? activeOccupant.name : 'Pankhi'));
+      : (activeOccupant ? activeOccupant.name : 'Pankhi');
 
     return {
       roomId: r.roomId,
       roomType: r.roomType || 'voice',
       title: r.title,
       ownerName: displayOwnerName,
-      ownerGender: activeHost ? 'female' : (r.createdByGender || (activeOccupant ? activeOccupant.gender : 'room')),
+      ownerGender: activeHost ? 'female' : (activeOccupant ? activeOccupant.gender : 'room'),
       createdBy: r.createdBy,
       createdByName: r.createdByName,
       hostsCount: r.hostSeats.filter(Boolean).length,
@@ -374,10 +462,7 @@ async function pruneStaleUsers() {
 
 setInterval(pruneStaleUsers, 12000);
 
-// Server-side 60s room economy tick:
-// - Requires at least 1 male member in the room
-// - Deducts 4 coins per minute from each male member in the room (kicks if coins < 4)
-// - Credits each female host in the room: 1 coin/min if 1 male member, or 2 coins/min if >1 male members
+// Server-side 60s room economy tick
 setInterval(async () => {
   if (mongoose.connection.readyState !== 1) return;
   try {
@@ -805,7 +890,9 @@ app.post('/api/call/minute', async (req, res) => {
     const cfg = await getConfig();
 
     const caller = await User.findById(callerId);
-    const callee = calleeId ? await User.findById(calleeId) : null;
+    const callee = (!calleeId || String(calleeId).startsWith('bot_'))
+      ? null
+      : await User.findById(calleeId);
     if (!caller) return res.status(404).json({ error: 'Caller not found' });
 
     const maleCharge = type === 'video' ? 50 : 4;
@@ -1046,11 +1133,14 @@ app.post('/api/follow/toggle', async (req, res) => {
       return res.status(400).json({ error: 'Invalid target' });
     }
     const me = await User.findById(userId);
-    const target = await User.findById(targetUserId);
-    if (!me || !target) return res.status(404).json({ error: 'User not found' });
+    if (!me) return res.status(404).json({ error: 'User not found' });
 
     const targetStr = String(targetUserId);
-    if ((me.blockedUsers || []).includes(targetStr) || (target.blockedUsers || []).includes(String(userId))) {
+    const botTarget = getBotProfileById(targetStr);
+    const target = botTarget || (await User.findById(targetUserId));
+    if (!target) return res.status(404).json({ error: 'User not found' });
+
+    if (!botTarget && ((me.blockedUsers || []).includes(targetStr) || (target.blockedUsers || []).includes(String(userId)))) {
       return res.status(403).json({ error: 'यह यूज़र ब्लॉक है' });
     }
 
@@ -1080,12 +1170,14 @@ app.post('/api/block/toggle', async (req, res) => {
       return res.status(400).json({ error: 'Invalid target' });
     }
     const me = await User.findById(userId);
-    const target = await User.findById(targetUserId);
-    if (!me || !target) return res.status(404).json({ error: 'User not found' });
+    if (!me) return res.status(404).json({ error: 'User not found' });
 
     const targetStr = String(targetUserId);
-    const isBlocked = (me.blockedUsers || []).includes(targetStr);
+    const botTarget = getBotProfileById(targetStr);
+    const target = botTarget || (await User.findById(targetUserId));
+    if (!target) return res.status(404).json({ error: 'User not found' });
 
+    const isBlocked = (me.blockedUsers || []).includes(targetStr);
     if (isBlocked) {
       me.blockedUsers = me.blockedUsers.filter((id) => id !== targetStr);
     } else {
@@ -1120,31 +1212,66 @@ app.get('/api/social/people', async (req, res) => {
     const blockedByIds = blockers.map((b) => String(b._id));
     const excludeIds = [...new Set([...blockedIds, ...blockedByIds, ...(userId ? [String(userId)] : [])])];
 
-    const onlinePeople = await User.find({
+    const realOnlinePeople = await User.find({
       isOnline: true,
       isBanned: { $ne: true },
       lastSeen: { $gte: activeCutoff },
       _id: { $nin: excludeIds }
     }).select('name gender isRj avatar language isOnline');
 
+    const visibleBots = BOT_FEMALE_PROFILES
+      .filter((b) => !blockedIds.includes(String(b._id)))
+      .map((b) => ({
+        _id: b._id,
+        name: b.name,
+        gender: b.gender,
+        isRj: false,
+        avatar: b.avatar || '',
+        language: b.language,
+        isOnline: true
+      }));
+
+    const onlinePeople = [...visibleBots, ...realOnlinePeople];
+
     const visibleFollowingIds = followingIds.filter((id) => !blockedIds.includes(id) && !blockedByIds.includes(id));
-    const followedDocs = visibleFollowingIds.length
-      ? await User.find({ _id: { $in: visibleFollowingIds } }).select('name gender isRj avatar language isOnline lastSeen')
+    const botFollowing = BOT_FEMALE_PROFILES
+      .filter((b) => visibleFollowingIds.includes(String(b._id)))
+      .map((b) => ({
+        _id: b._id,
+        name: b.name,
+        gender: b.gender,
+        isRj: false,
+        avatar: b.avatar || '',
+        language: b.language,
+        isOnline: true
+      }));
+
+    const realFollowingIds = visibleFollowingIds.filter((id) => !String(id).startsWith('bot_'));
+    const followedDocs = realFollowingIds.length
+      ? await User.find({ _id: { $in: realFollowingIds } }).select('name gender isRj avatar language isOnline lastSeen')
       : [];
 
-    const followedPeople = followedDocs.map((p) => ({
-      _id: p._id,
-      name: p.name,
-      gender: p.gender,
-      isRj: Boolean(p.isRj),
-      avatar: p.avatar || '',
-      language: p.language,
-      isOnline: Boolean(p.isOnline && p.lastSeen && new Date(p.lastSeen) >= activeCutoff)
-    }));
+    const followedPeople = [
+      ...botFollowing,
+      ...followedDocs.map((p) => ({
+        _id: p._id,
+        name: p.name,
+        gender: p.gender,
+        isRj: Boolean(p.isRj),
+        avatar: p.avatar || '',
+        language: p.language,
+        isOnline: Boolean(p.isOnline && p.lastSeen && new Date(p.lastSeen) >= activeCutoff)
+      }))
+    ];
 
-    const blockedPeople = blockedIds.length
-      ? await User.find({ _id: { $in: blockedIds } }).select('name gender isRj avatar language')
+    const blockedBotDocs = BOT_FEMALE_PROFILES
+      .filter((b) => blockedIds.includes(String(b._id)))
+      .map((b) => ({ _id: b._id, name: b.name, gender: b.gender, isRj: false, avatar: '', language: b.language }));
+    const realBlockedIds = blockedIds.filter((id) => !String(id).startsWith('bot_'));
+    const realBlockedDocs = realBlockedIds.length
+      ? await User.find({ _id: { $in: realBlockedIds } }).select('name gender isRj avatar language')
       : [];
+    const blockedPeople = [...blockedBotDocs, ...realBlockedDocs];
 
     res.json({
       success: true,
@@ -1202,13 +1329,16 @@ app.post('/api/dm/send', async (req, res) => {
 
     const cfg = await getConfig();
     const sender = await User.findById(senderId);
-    const receiver = await User.findById(receiverId);
-    if (!sender || !receiver) return res.status(404).json({ error: 'User not found' });
+    if (!sender) return res.status(404).json({ error: 'User not found' });
 
-    if (
+    const botReceiver = getBotProfileById(receiverId);
+    const receiver = botReceiver || (await User.findById(receiverId));
+    if (!receiver) return res.status(404).json({ error: 'User not found' });
+
+    if (!botReceiver && (
       (sender.blockedUsers || []).includes(String(receiverId)) ||
       (receiver.blockedUsers || []).includes(String(senderId))
-    ) {
+    )) {
       return res.status(403).json({ error: 'ब्लॉक होने के कारण मैसेज नहीं भेजा जा सकता' });
     }
 
@@ -1306,6 +1436,35 @@ app.post('/api/dm/send', async (req, res) => {
     }
 
     io.emit('dm:message', outMsg);
+
+    // Bot female profile auto-replies 2-4 times per user, then stops
+    if (botReceiver && type === 'text') {
+      const convKey = `${botReceiver._id}__${sender._id}`;
+      const usedCount = botReplyCountMap.get(convKey) || 0;
+      const maxReplies = 2 + (Math.abs(String(sender._id).charCodeAt(String(sender._id).length - 1) || 0) % 3); // 2 to 4 replies
+      if (usedCount < maxReplies) {
+        const replyText = botReceiver.replies[usedCount % botReceiver.replies.length];
+        botReplyCountMap.set(convKey, usedCount + 1);
+        setTimeout(async () => {
+          try {
+            const botMsg = await DirectMessage.create({
+              pairKey,
+              senderId: String(botReceiver._id),
+              senderName: botReceiver.name,
+              senderGender: 'female',
+              receiverId: String(sender._id),
+              msgType: 'text',
+              text: replyText,
+              mediaData: '',
+              unlockedBy: [String(sender._id)],
+              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+            io.emit('dm:message', botMsg.toObject());
+          } catch (_) {}
+        }, 900);
+      }
+    }
+
     res.json({
       success: true,
       message: outMsg,
@@ -1539,8 +1698,25 @@ io.on('connection', (socket) => {
     if (!callerId || !calleeId) return;
     try {
       const caller = await User.findById(callerId);
+      if (!caller) return;
+
+      const botCallee = getBotProfileById(calleeId);
+      if (botCallee) {
+        const type = callType === 'video' ? 'video' : 'voice';
+        const callKey = getPairKey(callerId, calleeId);
+        setTimeout(() => {
+          io.to('user_' + String(callerId)).emit('call:accepted', {
+            callKey,
+            callerId: String(callerId),
+            calleeId: String(calleeId),
+            callType: type
+          });
+        }, 1400);
+        return;
+      }
+
       const callee = await User.findById(calleeId);
-      if (!caller || !callee) return;
+      if (!callee) return;
       if (
         (caller.blockedUsers || []).includes(String(calleeId)) ||
         (callee.blockedUsers || []).includes(String(callerId))
@@ -1603,6 +1779,7 @@ io.on('connection', (socket) => {
     if (prevRoom && prevRoom !== targetId) {
       socket.leave(prevRoom);
       socket.leave('audio_' + prevRoom);
+      socket.to('audio_' + prevRoom).emit('webrtc:peer_left', { socketId: socket.id });
     }
     if (uidStr) {
       removeUserFromAllRooms(uidStr, targetId);
@@ -1679,7 +1856,7 @@ io.on('connection', (socket) => {
         micOn: true,
         joinedAt: Date.now()
       };
-    } else if (type === 'voice' && userId) {
+    } else if (type === 'voice' && userId && creatorGender === 'male') {
       newRoom.seats[0] = {
         userId: String(userId),
         name: creatorName,
@@ -1697,6 +1874,7 @@ io.on('connection', (socket) => {
     if (prevRoom) {
       socket.leave(prevRoom);
       socket.leave('audio_' + prevRoom);
+      socket.to('audio_' + prevRoom).emit('webrtc:peer_left', { socketId: socket.id });
     }
     socket.data.joinedRoom = newId;
     socket.join(newId);
@@ -1769,6 +1947,10 @@ io.on('connection', (socket) => {
     try {
       const u = await User.findById(userId);
       if (!u) return;
+      if (u.gender === 'female') {
+        socket.emit('room:error', { error: 'लड़कियाँ केवल Host Seat पर बैठ सकती हैं।' });
+        return;
+      }
       const uidStr = String(u._id);
       r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
       r.seatRequests.push({
@@ -1792,6 +1974,10 @@ io.on('connection', (socket) => {
 
       const targetDoc = await User.findById(targetUserId);
       if (!targetDoc) return;
+      if (targetDoc.gender === 'female') {
+        socket.emit('room:error', { error: 'लड़कियाँ केवल Host Seat पर बैठ सकती हैं।' });
+        return;
+      }
 
       const targetStr = String(targetDoc._id);
       removeUserFromAllRooms(targetStr, r.roomId, true);
@@ -1818,9 +2004,21 @@ io.on('connection', (socket) => {
     } catch (_) {}
   });
 
-  socket.on('room:take_seat', ({ roomId, seatIndex, user }) => {
+  socket.on('room:take_seat', async ({ roomId, seatIndex, user }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     if (!r || seatIndex < 0 || seatIndex > 5 || !user || !user.userId) return;
+
+    let uDoc = null;
+    try {
+      uDoc = await User.findById(user.userId);
+    } catch (_) {}
+
+    const effectiveGender = (uDoc && uDoc.gender) || user.gender || 'male';
+    // Strict rule: females can only sit on Host Seats, never on Member Seats
+    if (effectiveGender === 'female') {
+      socket.emit('room:error', { error: 'लड़कियाँ केवल Host Seat पर बैठ सकती हैं।' });
+      return;
+    }
 
     if (r.roomType === 'rj') {
       socket.emit('room:error', { error: 'RJ Room में सीट के लिए Request भेजें, RJ सीट देंगे।' });
@@ -1841,9 +2039,9 @@ io.on('connection', (socket) => {
 
     r.seats[seatIndex] = {
       userId: uidStr,
-      name: user.name || 'User',
-      avatar: user.avatar || '',
-      gender: user.gender || 'male',
+      name: (uDoc && uDoc.name) || user.name || 'User',
+      avatar: (uDoc && uDoc.avatar) || user.avatar || '',
+      gender: effectiveGender,
       micOn: true,
       joinedAt: Date.now()
     };
@@ -1975,6 +2173,16 @@ io.on('connection', (socket) => {
     }
     socket.data.audioChannel = channel;
     socket.join(channel);
+
+    // Send existing peers in this audio channel to the joiner and notify existing peers
+    const roomSockets = io.sockets.adapter.rooms.get(channel);
+    const existingPeers = [];
+    if (roomSockets) {
+      roomSockets.forEach((sid) => {
+        if (sid !== socket.id) existingPeers.push(sid);
+      });
+    }
+    socket.emit('webrtc:existing_peers', { peers: existingPeers });
     socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId, name });
   });
 
