@@ -23,7 +23,9 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.2';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.3';
+const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
+const INITIAL_FREE_COINS = 20;
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -129,7 +131,7 @@ const userSchema = new mongoose.Schema({
   femaleApproved: { type: Boolean, default: true },
   voiceVerified: { type: Boolean, default: false },
   voiceScore: { type: Number, default: 0 },
-  coins: { type: Number, default: 50 },
+  coins: { type: Number, default: INITIAL_FREE_COINS },
   earnedCoins: { type: Number, default: 0 },
   referralBonusRupees: { type: Number, default: 0 },
   referredCount: { type: Number, default: 0 },
@@ -518,6 +520,8 @@ app.get('/api/config', async (req, res) => {
   res.json({
     success: true,
     appVersion: APP_VERSION,
+    agoraAppId: AGORA_APP_ID,
+    initialFreeCoins: INITIAL_FREE_COINS,
     freeMode: cfg.freeMode,
     adminUpiId: cfg.adminUpiId,
     adminPayeeName: cfg.adminPayeeName,
@@ -654,7 +658,7 @@ app.post('/api/auth/enter', async (req, res) => {
         femaleApproved: true,
         voiceVerified: gender === 'female' ? Boolean(voiceVerified) : true,
         voiceScore: Number(voiceScore) || 0,
-        coins: 50,
+        coins: INITIAL_FREE_COINS,
         earnedCoins: 0,
         referredBy: validRefId,
         isOnline: true,
@@ -666,6 +670,7 @@ app.post('/api/auth/enter', async (req, res) => {
     res.json({
       success: true,
       appVersion: APP_VERSION,
+      agoraAppId: AGORA_APP_ID,
       user: safeUserPayload(user),
       freeMode: cfg.freeMode,
       whatsappNumber: waNum
@@ -741,6 +746,7 @@ app.post('/api/presence/ping', async (req, res) => {
     res.json({
       success: true,
       appVersion: APP_VERSION,
+      agoraAppId: AGORA_APP_ID,
       coins: u?.coins ?? 0,
       earnedCoins: u?.earnedCoins ?? 0,
       referredCount: u?.referredCount ?? 0,
@@ -1318,7 +1324,7 @@ app.post('/api/admin/delete-user', async (req, res) => {
   }
 });
 
-// ================= SOCKET.IO + LIVE AUDIO RELAY =================
+// ================= SOCKET.IO SIGNALING =================
 
 const userSockets = new Map();
 
@@ -1342,18 +1348,9 @@ function emitToUser(userId, event, payload) {
   io.to('user_' + String(userId)).emit(event, payload);
 }
 
-function detachMediaChannel(socket) {
-  const ch = socket.data.mediaChannel;
-  if (ch) {
-    socket.leave(ch);
-    socket.data.mediaChannel = null;
-  }
-}
-
 io.on('connection', (socket) => {
   socket.data.userId = null;
   socket.data.joinedRoom = null;
-  socket.data.mediaChannel = null;
 
   socket.emit('rooms:list', getRoomsList());
 
@@ -1426,41 +1423,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('call:end', ({ callKey, peerUserId }) => {
-    detachMediaChannel(socket);
     if (peerUserId) {
       emitToUser(peerUserId, 'call:ended', { callKey });
     }
-  });
-
-  // ---- LIVE AUDIO CHANNEL & CHUNK RELAY ----
-  socket.on('webrtc:join_audio', ({ channel, userId }) => {
-    if (!channel) return;
-    const uid = String(userId || socket.data.userId || '');
-    if (uid) {
-      socket.data.userId = uid;
-      registerUserSocket(uid, socket.id);
-    }
-    if (socket.data.mediaChannel && socket.data.mediaChannel !== channel) {
-      detachMediaChannel(socket);
-    }
-    socket.data.mediaChannel = channel;
-    socket.join(channel);
-  });
-
-  socket.on('webrtc:leave_audio', ({ channel }) => {
-    if (channel) socket.leave(channel);
-    if (!channel || socket.data.mediaChannel === channel) {
-      socket.data.mediaChannel = null;
-    }
-  });
-
-  socket.on('media:chunk', ({ channel, senderId, audioData }) => {
-    if (!channel || !audioData) return;
-    socket.to(channel).emit('media:chunk', {
-      channel,
-      senderId: String(senderId || socket.data.userId || ''),
-      audioData
-    });
   });
 
   // ---- VOICE & RJ ROOMS ----
@@ -1469,7 +1434,6 @@ io.on('connection', (socket) => {
     const uid = String(userId || socket.data.userId || '');
     if (socket.data.joinedRoom && socket.data.joinedRoom !== targetId) {
       socket.leave(socket.data.joinedRoom);
-      detachMediaChannel(socket);
     }
     if (uid) removeUserFromAllRooms(uid, targetId);
     socket.data.joinedRoom = targetId;
@@ -1489,7 +1453,6 @@ io.on('connection', (socket) => {
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     }
     if (r) socket.leave(r.roomId);
-    detachMediaChannel(socket);
     if (socket.data.joinedRoom === r?.roomId) socket.data.joinedRoom = null;
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
@@ -1528,7 +1491,6 @@ io.on('connection', (socket) => {
     cleanupEmptyDynamicRooms(newId);
 
     if (socket.data.joinedRoom) socket.leave(socket.data.joinedRoom);
-    detachMediaChannel(socket);
     socket.data.joinedRoom = newId;
     socket.join(newId);
 
@@ -1578,7 +1540,6 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === String(userId) ? null : h));
     enforceHostPresenceInRoom(r);
-    detachMediaChannel(socket);
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -1674,7 +1635,6 @@ io.on('connection', (socket) => {
   socket.on('room:leave_seat', ({ roomId, userId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
-    detachMediaChannel(socket);
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -1738,7 +1698,6 @@ io.on('connection', (socket) => {
   socket.on('disconnect', async () => {
     const uid = socket.data.userId;
     unregisterUserSocket(uid, socket.id);
-    detachMediaChannel(socket);
     if (uid && !userSockets.has(String(uid))) {
       try {
         removeUserFromAllRooms(uid);
@@ -1754,5 +1713,5 @@ app.get('*', (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Pankhi server running on port ${PORT} (v${APP_VERSION})`);
+  console.log(`🚀 Pankhi Agora server running on port ${PORT} (v${APP_VERSION})`);
 });
