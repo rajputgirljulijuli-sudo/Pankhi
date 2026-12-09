@@ -21,7 +21,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.09.3';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.09.4';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -45,7 +45,7 @@ const COIN_PACKS = [
   { id: 'pack_800_offer', rupees: 800, coins: 2000, tag: '🔥 Offer 2000' }
 ];
 
-// Always-online virtual female profiles in Chat box (auto-replies 2-4 times, then stops)
+// Always-online female profiles in chat (auto-replies 2-4 times, then stops)
 const BOT_FEMALE_PROFILES = [
   {
     _id: 'bot_female_priya',
@@ -166,6 +166,7 @@ const userSchema = new mongoose.Schema({
   isBanned: { type: Boolean, default: false },
   upiId: { type: String, default: '' },
   following: [{ type: String }],
+  friends: [{ type: String }],
   blockedUsers: [{ type: String }],
   isOnline: { type: Boolean, default: true },
   lastSeen: { type: Date, default: Date.now }
@@ -316,8 +317,8 @@ function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender, ro
     roomType: roomType === 'rj' ? 'rj' : 'voice',
     title,
     createdBy: creatorId || null,
-    createdByName: creatorName || 'Pankhi',
-    createdByGender: creatorGender || 'room',
+    createdByName: creatorName || 'Host',
+    createdByGender: creatorGender || 'female',
     createdAt: Date.now(),
     hostSeats: [null, null],
     seats: Array(6).fill(null),
@@ -328,8 +329,8 @@ function makeRoomObject(roomId, title, creatorId, creatorName, creatorGender, ro
 }
 
 let roomsMap = {
-  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Pankhi', 'room', 'voice'),
-  'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj', 'rj')
+  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Host', 'female', 'voice'),
+  'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'female', 'rj')
 };
 
 function isUserSeatedInRoom(r, userId) {
@@ -350,14 +351,33 @@ function getFemaleHostsInRoom(r) {
   return (r.hostSeats || []).filter((h) => h && h.userId);
 }
 
+// A room is active/available only when it has at least one host seated;
+// if a host leaves and no host remains, remove stray male seats so males never sit alone in a hostless room
+function enforceHostPresenceInRoom(r) {
+  if (!r) return false;
+  const hasHost = (r.hostSeats || []).some(Boolean);
+  if (!hasHost) {
+    let kickedMale = false;
+    r.seats = (r.seats || []).map((s) => {
+      if (s) {
+        kickedMale = true;
+        return null;
+      }
+      return null;
+    });
+    return kickedMale;
+  }
+  return false;
+}
+
 function cleanupEmptyDynamicRooms(exceptRoomId = '') {
   let listChanged = false;
   Object.keys(roomsMap).forEach((rid) => {
-    if (rid === 'pankhi-main-room' || rid === 'pankhi-rj-studio' || rid === exceptRoomId) return;
     const r = roomsMap[rid];
+    enforceHostPresenceInRoom(r);
+    if (rid === 'pankhi-main-room' || rid === 'pankhi-rj-studio' || rid === exceptRoomId) return;
     const hasHost = (r.hostSeats || []).some(Boolean);
-    const hasSeat = (r.seats || []).some(Boolean);
-    if (!hasHost && !hasSeat) {
+    if (!hasHost) {
       delete roomsMap[rid];
       listChanged = true;
     }
@@ -383,25 +403,24 @@ function sanitizeRoomForClient(r) {
 }
 
 function getRoomsList() {
-  return Object.values(roomsMap).map((r) => {
-    const activeHost = (r.hostSeats || []).find(Boolean);
-    const activeOccupant = activeHost || (r.seats || []).find(Boolean);
-    const displayOwnerName = activeHost
-      ? activeHost.name
-      : (activeOccupant ? activeOccupant.name : 'Pankhi');
+  return Object.values(roomsMap)
+    .filter((r) => (r.hostSeats || []).some(Boolean))
+    .map((r) => {
+      const activeHost = (r.hostSeats || []).find(Boolean);
+      const displayOwnerName = activeHost ? activeHost.name : (r.createdByName || 'Host');
 
-    return {
-      roomId: r.roomId,
-      roomType: r.roomType || 'voice',
-      title: r.title,
-      ownerName: displayOwnerName,
-      ownerGender: activeHost ? 'female' : (activeOccupant ? activeOccupant.gender : 'room'),
-      createdBy: r.createdBy,
-      createdByName: r.createdByName,
-      hostsCount: r.hostSeats.filter(Boolean).length,
-      seatsCount: r.seats.filter(Boolean).length
-    };
-  });
+      return {
+        roomId: r.roomId,
+        roomType: r.roomType || 'voice',
+        title: r.title,
+        ownerName: displayOwnerName,
+        ownerGender: 'female',
+        createdBy: r.createdBy,
+        createdByName: r.createdByName,
+        hostsCount: r.hostSeats.filter(Boolean).length,
+        seatsCount: r.seats.filter(Boolean).length
+      };
+    });
 }
 
 function removeUserFromAllRooms(uid, keepRoomId = '', skipListEmit = false) {
@@ -426,6 +445,9 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipListEmit = false) {
       }
       return s;
     });
+    if (enforceHostPresenceInRoom(r)) {
+      roomChanged = true;
+    }
     r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
     if (roomChanged) {
       anyChanged = true;
@@ -442,6 +464,45 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipListEmit = false) {
 
 function getPairKey(id1, id2) {
   return [String(id1), String(id2)].sort().join('__');
+}
+
+async function checkAndPromoteFriendship(userAId, userBId) {
+  if (String(userAId).startsWith('bot_') || String(userBId).startsWith('bot_')) return false;
+  const pairKey = getPairKey(userAId, userBId);
+  const aToBCount = await DirectMessage.countDocuments({
+    pairKey,
+    senderId: String(userAId),
+    receiverId: String(userBId),
+    msgType: 'text'
+  });
+  const bToACount = await DirectMessage.countDocuments({
+    pairKey,
+    senderId: String(userBId),
+    receiverId: String(userAId),
+    msgType: 'text'
+  });
+
+  if (aToBCount >= 4 && bToACount >= 4) {
+    const uA = await User.findById(userAId);
+    const uB = await User.findById(userBId);
+    if (uA && uB) {
+      const aStr = String(uA._id);
+      const bStr = String(uB._id);
+      let becameFriendNow = false;
+      if (!(uA.friends || []).includes(bStr)) {
+        uA.friends = [...(uA.friends || []), bStr];
+        await uA.save();
+        becameFriendNow = true;
+      }
+      if (!(uB.friends || []).includes(aStr)) {
+        uB.friends = [...(uB.friends || []), aStr];
+        await uB.save();
+        becameFriendNow = true;
+      }
+      return becameFriendNow;
+    }
+  }
+  return false;
 }
 
 async function pruneStaleUsers() {
@@ -462,7 +523,9 @@ async function pruneStaleUsers() {
 
 setInterval(pruneStaleUsers, 12000);
 
-// Server-side 60s room economy tick
+// Server-side 60s room economy tick:
+// Only runs when there is at least 1 female host AND at least 1 male member in the room.
+// Deducts 4 coins/min from each male member; gives 1 coin/min per host if 1 male member, or 2 coins/min per host if >1 male members.
 setInterval(async () => {
   if (mongoose.connection.readyState !== 1) return;
   try {
@@ -471,8 +534,9 @@ setInterval(async () => {
 
     let anyRoomsChanged = false;
     for (const r of Object.values(roomsMap)) {
+      const hosts = getFemaleHostsInRoom(r);
       const maleSeats = getMaleMembersInRoom(r);
-      if (maleSeats.length === 0) continue;
+      if (hosts.length === 0 || maleSeats.length === 0) continue;
 
       const perHostReward = maleSeats.length > 1 ? 2 : 1;
       let activeMaleCount = 0;
@@ -500,7 +564,6 @@ setInterval(async () => {
 
       if (activeMaleCount > 0) {
         const finalReward = activeMaleCount > 1 ? 2 : perHostReward;
-        const hosts = getFemaleHostsInRoom(r);
         for (const hSeat of hosts) {
           const hostDoc = await User.findById(hSeat.userId);
           if (hostDoc && hostDoc.gender === 'female') {
@@ -681,10 +744,6 @@ app.post('/api/auth/enter', async (req, res) => {
         if (referrer && referrer.phone !== cleanPhone && (!cleanDevice || referrer.deviceId !== cleanDevice)) {
           validRefId = String(referrer._id);
           referrer.referredCount = (referrer.referredCount || 0) + 1;
-          if (referrer.gender === 'female') {
-            referrer.referralBonusRupees = (referrer.referralBonusRupees || 0) + 50;
-            referrer.earnedCoins = (referrer.earnedCoins || 0) + 100;
-          }
           await referrer.save();
         }
       }
@@ -710,6 +769,7 @@ app.post('/api/auth/enter', async (req, res) => {
         referredBy: validRefId,
         firstRechargeRewardGiven: false,
         following: [],
+        friends: [],
         blockedUsers: [],
         isOnline: true,
         lastSeen: new Date()
@@ -784,12 +844,16 @@ app.get('/api/profile/summary', async (req, res) => {
       : [];
 
     const followerDocs = await User.find({ following: String(me._id) }).select('name gender isRj avatar isOnline');
+    const friendDocs = (me.friends || []).length
+      ? await User.find({ _id: { $in: me.friends } }).select('name gender isRj avatar isOnline')
+      : [];
 
     res.json({
       success: true,
       user: me,
       followingList: followingDocs,
-      followersList: followerDocs
+      followersList: followerDocs,
+      friendsList: friendDocs
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -914,15 +978,12 @@ app.post('/api/call/minute', async (req, res) => {
         callee.earnedCoins = (callee.earnedCoins || 0) + femaleReward;
         await callee.save();
       }
-    } else if (caller.gender === 'female') {
-      caller.earnedCoins = (caller.earnedCoins || 0) + femaleReward;
-      await caller.save();
     }
 
     res.json({
       success: true,
       coins: caller.coins,
-      earnedCoins: callee?.gender === 'female' ? callee.earnedCoins : caller.earnedCoins
+      earnedCoins: callee?.gender === 'female' ? callee.earnedCoins : (caller.earnedCoins || 0)
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1062,7 +1123,7 @@ app.post('/api/billing/seat-minute', async (req, res) => {
     }
 
     const r = roomsMap[roomId];
-    if (!r || !isUserSeatedInRoom(r, userId)) {
+    if (!r || !isUserSeatedInRoom(r, userId) || getFemaleHostsInRoom(r).length === 0) {
       return res.json({ success: true, skipped: true, coins: male.coins });
     }
 
@@ -1183,6 +1244,7 @@ app.post('/api/block/toggle', async (req, res) => {
     } else {
       me.blockedUsers = [...(me.blockedUsers || []), targetStr];
       me.following = (me.following || []).filter((id) => id !== targetStr);
+      me.friends = (me.friends || []).filter((id) => id !== targetStr);
     }
     await me.save();
 
@@ -1203,6 +1265,7 @@ app.get('/api/social/people', async (req, res) => {
     const { userId } = req.query;
     const me = userId ? await User.findById(userId) : null;
     const followingIds = me ? (me.following || []).map(String) : [];
+    const friendIds = me ? (me.friends || []).map(String) : [];
     const blockedIds = me ? (me.blockedUsers || []).map(String) : [];
     const activeCutoff = new Date(Date.now() - 25000);
 
@@ -1228,7 +1291,8 @@ app.get('/api/social/people', async (req, res) => {
         isRj: false,
         avatar: b.avatar || '',
         language: b.language,
-        isOnline: true
+        isOnline: true,
+        isBot: true
       }));
 
     const onlinePeople = [...visibleBots, ...realOnlinePeople];
@@ -1243,7 +1307,8 @@ app.get('/api/social/people', async (req, res) => {
         isRj: false,
         avatar: b.avatar || '',
         language: b.language,
-        isOnline: true
+        isOnline: true,
+        isBot: true
       }));
 
     const realFollowingIds = visibleFollowingIds.filter((id) => !String(id).startsWith('bot_'));
@@ -1276,6 +1341,7 @@ app.get('/api/social/people', async (req, res) => {
     res.json({
       success: true,
       followingIds: visibleFollowingIds,
+      friendIds,
       blockedIds,
       onlinePeople,
       followedPeople,
@@ -1289,10 +1355,16 @@ app.get('/api/social/people', async (req, res) => {
 app.get('/api/dm/history', async (req, res) => {
   try {
     const { userA, userB } = req.query;
-    if (!userA || !userB) return res.json({ success: true, messages: [] });
+    if (!userA || !userB) return res.json({ success: true, messages: [], isFriend: false });
     const pairKey = getPairKey(userA, userB);
     const docs = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
     const viewerStr = String(userA);
+
+    let isFriend = false;
+    if (!String(userB).startsWith('bot_')) {
+      const uA = await User.findById(userA);
+      isFriend = Boolean(uA && (uA.friends || []).includes(String(userB)));
+    }
 
     const list = docs.map((d) => {
       const obj = d.toObject();
@@ -1305,7 +1377,7 @@ app.get('/api/dm/history', async (req, res) => {
       return obj;
     });
 
-    res.json({ success: true, messages: list });
+    res.json({ success: true, messages: list, isFriend });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1355,10 +1427,9 @@ app.post('/api/dm/send', async (req, res) => {
     }
 
     let coinsDeducted = 0;
-    let earnedAdded = 0;
 
-    if (!cfg.freeMode) {
-      if (type === 'image' && sender.gender === 'male') {
+    if (!cfg.freeMode && sender.gender === 'male') {
+      if (type === 'image') {
         if ((sender.coins || 0) < 100) {
           return res.status(402).json({
             lowCoins: true,
@@ -1368,7 +1439,7 @@ app.post('/api/dm/send', async (req, res) => {
         sender.coins -= 100;
         coinsDeducted = 100;
         await addSystemSavings(100);
-      } else if (type === 'audio' && sender.gender === 'male') {
+      } else if (type === 'audio') {
         if ((sender.coins || 0) < 10) {
           return res.status(402).json({
             lowCoins: true,
@@ -1379,38 +1450,19 @@ app.post('/api/dm/send', async (req, res) => {
         coinsDeducted = 10;
         await addSystemSavings(10);
       } else if (type === 'text') {
-        if (sender.gender === 'male') {
-          const nextCount = (sender.maleMsgCounter || 0) + 1;
-          if (nextCount % 4 === 0) {
-            if (sender.coins < 2) {
-              return res.status(402).json({
-                lowCoins: true,
-                error: '4 मैसेज के लिए कम से कम 2 Coins चाहिए। कृपया रिचार्ज करें।'
-              });
-            }
-            sender.coins -= 2;
-            coinsDeducted = 2;
-            await addSystemSavings(2);
+        const nextCount = (sender.maleMsgCounter || 0) + 1;
+        if (nextCount % 4 === 0) {
+          if (sender.coins < 2) {
+            return res.status(402).json({
+              lowCoins: true,
+              error: '4 मैसेज के लिए कम से कम 2 Coins चाहिए। कृपया रिचार्ज करें।'
+            });
           }
-          sender.maleMsgCounter = nextCount;
-        } else if (sender.gender === 'female') {
-          const pairKeyCheck = getPairKey(senderId, receiverId);
-          const lastIncoming = await DirectMessage.findOne({
-            pairKey: pairKeyCheck,
-            senderId: String(receiverId)
-          }).sort({ createdAt: -1 });
-
-          const now = Date.now();
-          if (lastIncoming && now - (sender.lastReplyRewardAt || 0) >= 2500) {
-            const nextReply = (sender.femaleReplyCounter || 0) + 1;
-            if (nextReply % 4 === 0) {
-              sender.earnedCoins = (sender.earnedCoins || 0) + 1;
-              earnedAdded = 1;
-            }
-            sender.femaleReplyCounter = nextReply;
-            sender.lastReplyRewardAt = now;
-          }
+          sender.coins -= 2;
+          coinsDeducted = 2;
+          await addSystemSavings(2);
         }
+        sender.maleMsgCounter = nextCount;
       }
       await sender.save();
     }
@@ -1429,6 +1481,10 @@ app.post('/api/dm/send', async (req, res) => {
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
 
+    const becameFriend = !botReceiver && type === 'text'
+      ? await checkAndPromoteFriendship(sender._id, receiver._id)
+      : false;
+
     const outMsg = created.toObject();
     if (type === 'image') {
       outMsg.mediaData = '';
@@ -1441,7 +1497,7 @@ app.post('/api/dm/send', async (req, res) => {
     if (botReceiver && type === 'text') {
       const convKey = `${botReceiver._id}__${sender._id}`;
       const usedCount = botReplyCountMap.get(convKey) || 0;
-      const maxReplies = 2 + (Math.abs(String(sender._id).charCodeAt(String(sender._id).length - 1) || 0) % 3); // 2 to 4 replies
+      const maxReplies = 2 + (Math.abs(String(sender._id).charCodeAt(String(sender._id).length - 1) || 0) % 3);
       if (usedCount < maxReplies) {
         const replyText = botReceiver.replies[usedCount % botReceiver.replies.length];
         botReplyCountMap.set(convKey, usedCount + 1);
@@ -1471,7 +1527,7 @@ app.post('/api/dm/send', async (req, res) => {
       coins: sender.coins,
       earnedCoins: sender.earnedCoins,
       coinsDeducted,
-      earnedAdded
+      becameFriend
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1796,6 +1852,7 @@ io.on('connection', (socket) => {
     if (uidStr && r) {
       r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uidStr ? null : h));
       r.seats = r.seats.map((s) => (s && String(s.userId) === uidStr ? null : s));
+      enforceHostPresenceInRoom(r);
       r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     }
@@ -1816,56 +1873,43 @@ io.on('connection', (socket) => {
     io.emit('rooms:list', getRoomsList());
   });
 
+  // Only female users (or approved RJs) can create rooms; male users cannot create rooms
   socket.on('room:create', async ({ userId, name, title, roomType }) => {
     let u = null;
     try {
       if (userId) u = await User.findById(userId);
     } catch (_) {}
 
+    const creatorGender = (u && u.gender) || 'male';
+    const isApprovedRj = Boolean(u && u.isRj);
+    if (creatorGender !== 'female' && !isApprovedRj) {
+      socket.emit('room:error', { error: 'केवल Female Host ही रूम बना सकती हैं।' });
+      return;
+    }
+
     const type = roomType === 'rj' ? 'rj' : 'voice';
-    if (type === 'rj' && !(u && u.isRj)) {
+    if (type === 'rj' && !isApprovedRj) {
       socket.emit('room:error', { error: 'RJ Room केवल Approved RJ ही बना सकते हैं।' });
       return;
     }
 
-    const creatorName = (u && u.name) || name || 'User';
-    const creatorGender = (u && u.gender) || 'male';
+    const creatorName = (u && u.name) || name || 'Host';
     const cleanTitle = String(title || '').trim().slice(0, 40) || `${creatorName} का रूम`;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const newRoom = makeRoomObject(newId, cleanTitle, userId || null, creatorName, creatorGender, type);
+    const newRoom = makeRoomObject(newId, cleanTitle, userId || null, creatorName, 'female', type);
 
     if (userId) {
       removeUserFromAllRooms(userId, newId, true);
     }
 
-    if (type === 'rj' && u && u.isRj) {
-      newRoom.hostSeats[0] = {
-        userId: String(userId),
-        name: creatorName,
-        avatar: u.avatar || '',
-        language: u.language || 'Hindi',
-        micOn: true,
-        joinedAt: Date.now()
-      };
-    } else if (type === 'voice' && creatorGender === 'female') {
-      newRoom.hostSeats[0] = {
-        userId: String(userId || socket.id),
-        name: creatorName,
-        avatar: (u && u.avatar) || '',
-        language: (u && u.language) || 'Hindi',
-        micOn: true,
-        joinedAt: Date.now()
-      };
-    } else if (type === 'voice' && userId && creatorGender === 'male') {
-      newRoom.seats[0] = {
-        userId: String(userId),
-        name: creatorName,
-        avatar: (u && u.avatar) || '',
-        gender: creatorGender,
-        micOn: true,
-        joinedAt: Date.now()
-      };
-    }
+    newRoom.hostSeats[0] = {
+      userId: String(userId || socket.id),
+      name: creatorName,
+      avatar: (u && u.avatar) || '',
+      language: (u && u.language) || 'Hindi',
+      micOn: true,
+      joinedAt: Date.now()
+    };
 
     roomsMap[newId] = newRoom;
     cleanupEmptyDynamicRooms(newId);
@@ -1899,7 +1943,10 @@ io.on('connection', (socket) => {
         return;
       }
     } else {
-      if (u && u.gender !== 'female') return;
+      if (u && u.gender !== 'female') {
+        socket.emit('room:error', { error: 'Host Seat केवल Female Host के लिए है।' });
+        return;
+      }
     }
 
     const uidStr = String(userId);
@@ -1922,7 +1969,7 @@ io.on('connection', (socket) => {
       joinedAt: Date.now()
     };
 
-    if (r.roomId === 'pankhi-main-room' && (!r.createdByName || r.createdByName === 'Pankhi')) {
+    if (r.roomId === 'pankhi-main-room') {
       r.createdByName = `${hostName} का रूम`;
       r.title = `${hostName} का रूम`;
     }
@@ -1936,6 +1983,7 @@ io.on('connection', (socket) => {
   socket.on('room:leave_host', ({ roomId, userId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === String(userId) ? null : h));
+    enforceHostPresenceInRoom(r);
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -1949,6 +1997,10 @@ io.on('connection', (socket) => {
       if (!u) return;
       if (u.gender === 'female') {
         socket.emit('room:error', { error: 'लड़कियाँ केवल Host Seat पर बैठ सकती हैं।' });
+        return;
+      }
+      if (getFemaleHostsInRoom(r).length === 0) {
+        socket.emit('room:error', { error: 'अभी रूम में कोई Host उपलब्ध नहीं है।' });
         return;
       }
       const uidStr = String(u._id);
@@ -2017,6 +2069,12 @@ io.on('connection', (socket) => {
     // Strict rule: females can only sit on Host Seats, never on Member Seats
     if (effectiveGender === 'female') {
       socket.emit('room:error', { error: 'लड़कियाँ केवल Host Seat पर बैठ सकती हैं।' });
+      return;
+    }
+
+    // Male cannot sit in a room that has no active female/RJ host
+    if (getFemaleHostsInRoom(r).length === 0) {
+      socket.emit('room:error', { error: 'सभी रूम फुल हैं या अभी कोई रूम उपलब्ध नहीं है। नए रूम या किसी यूज़र के एग्ज़िट होने का इंतज़ार करें।' });
       return;
     }
 
@@ -2174,7 +2232,6 @@ io.on('connection', (socket) => {
     socket.data.audioChannel = channel;
     socket.join(channel);
 
-    // Send existing peers in this audio channel to the joiner and notify existing peers
     const roomSockets = io.sockets.adapter.rooms.get(channel);
     const existingPeers = [];
     if (roomSockets) {
