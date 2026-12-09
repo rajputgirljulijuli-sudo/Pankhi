@@ -694,7 +694,6 @@
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
     }
 
-    /* Full-Page Voice & Video Call Overlay */
     .full-call-overlay {
       position: fixed;
       inset: 0;
@@ -871,7 +870,6 @@
       <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:var(--gold);">Ringing...</div>
     </div>
 
-    <!-- Voice Call Avatar Stage -->
     <div id="fullVoiceAvatarStage" style="margin:auto 0;">
       <div class="call-pulse-ring">
         <div class="mini-avatar" id="fullCallAvatarBox" style="width:100%; height:100%; font-size:36px;">P</div>
@@ -879,7 +877,6 @@
       <div id="fullCallTimerText" style="font-size:15px; font-weight:800; color:var(--sub);">Connecting...</div>
     </div>
 
-    <!-- Video Call Stage -->
     <div id="fullVideoStage" class="full-call-video-stage hidden">
       <video id="remoteVideoPlayer" autoplay playsinline></video>
       <div id="videoWaitingOverlay" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(9,5,20,0.84); padding:16px;">
@@ -945,7 +942,7 @@
       </div>
     </div>
 
-    <!-- Signup / Password Login Panel (Default English) -->
+    <!-- Signup / Password Login Panel -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span id="authTitleText">Join or Login to Pankhi</span>
@@ -1271,7 +1268,7 @@
       </div>
     </div>
 
-    <!-- Screen 4: User Profile (Language Switcher, DP, Followers & Following) -->
+    <!-- Screen 4: User Profile -->
     <div id="screenProfile" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1907,7 +1904,6 @@
       }
     });
 
-    // Release hardware microphone & camera completely when not seated or not in call
     function releaseAllLocalMedia() {
       if (localMediaStream) {
         try {
@@ -1921,7 +1917,6 @@
       if (remoteVid) remoteVid.srcObject = null;
     }
 
-    // Request mic/camera access ONLY when seated in room OR on active call
     async function ensureLocalMedia(withVideo = false) {
       const canUseMedia = Boolean(activeCallSession) || amISeatedInCurrentRoom();
       if (!canUseMedia) {
@@ -2810,7 +2805,7 @@
           openScreen('wallet');
           return false;
         }
-        if (data.success && !data.freeMode) {
+        if (data.success && !data.freeMode && typeof data.coins === 'number') {
           me.coins = data.coins;
           refreshHeader();
         }
@@ -2835,7 +2830,7 @@
           body: JSON.stringify({ userId: me._id, roomId: currentRoomId })
         });
         const data = await res.json();
-        if (data.success && !data.freeMode) {
+        if (data.success && !data.freeMode && typeof data.earnedCoins === 'number') {
           me.earnedCoins = data.earnedCoins;
           refreshHeader();
         }
@@ -2881,7 +2876,6 @@
       }).join('');
     }
 
-    // Opening a room does NOT turn on mic yet; mic starts only when user takes a seat
     function selectRoom(roomId) {
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
@@ -2937,6 +2931,9 @@
 
     function requestSeatInRjRoom() {
       if (!me || !currentRoomId) return;
+      if (me.gender === 'female') {
+        return showToast('लड़कियाँ केवल Host Seat पर बैठ सकती हैं।');
+      }
       socket.emit('rj:request_seat', { roomId: currentRoomId, userId: me._id });
       showToast('Seat request sent to RJ');
     }
@@ -3026,7 +3023,7 @@
       }
     }
 
-    function seatSelfOnHostOptimistic(hIdx) {
+    async function seatSelfOnHostOptimistic(hIdx) {
       if (!me) return showToast('Please login first');
       const isRjRoom = room.roomType === 'rj';
       if (isRjRoom) {
@@ -3036,6 +3033,9 @@
       } else if (me.gender !== 'female') {
         return showToast('Host Seat is for Female Hosts');
       }
+
+      micEnabled = true;
+      updateMicButtonUI();
 
       const uidStr = String(me._id);
       room.hostSeats = (room.hostSeats || [null, null]).map((h) => (h && String(h.userId) === uidStr ? null : h));
@@ -3051,7 +3051,6 @@
       drawRoom();
       showToast(`Seated on Host #${hIdx + 1}`);
 
-      socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
       socket.emit('room:become_host', {
         roomId: currentRoomId,
         hostSeatIndex: hIdx,
@@ -3059,14 +3058,21 @@
         name: me.name,
         language: me.language
       });
-      joinAudioChannel('audio_' + currentRoomId, false);
+
+      await joinAudioChannel('audio_' + currentRoomId, false);
       if (me.gender === 'female') {
         startFemaleHostBilling();
       }
     }
 
-    function seatSelfOnMemberOptimistic(i) {
+    async function seatSelfOnMemberOptimistic(i) {
       if (!me) return showToast('Please login first');
+
+      // Strict rule: Females can sit ONLY on Host Seats, never on Member Seats
+      if (me.gender === 'female') {
+        return showToast('लड़कियाँ केवल Host Seat पर बैठ सकती हैं।');
+      }
+
       if (room.roomType === 'rj') {
         requestSeatInRjRoom();
         return;
@@ -3075,6 +3081,10 @@
         showToast('Not enough coins. Please recharge.');
         return openScreen('wallet');
       }
+
+      micEnabled = true;
+      updateMicButtonUI();
+
       const uidStr = String(me._id);
       room.seats = (room.seats || Array(6).fill(null)).map((s) => (s && String(s.userId) === uidStr ? null : s));
       room.hostSeats = (room.hostSeats || [null, null]).map((h) => (h && String(h.userId) === uidStr ? null : h));
@@ -3089,13 +3099,13 @@
       drawRoom();
       showToast(`Seated on #${i + 1}`);
 
-      socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
       socket.emit('room:take_seat', {
         roomId: currentRoomId,
         seatIndex: i,
         user: { userId: me._id, name: me.name, avatar: me.avatar || '', gender: me.gender }
       });
-      joinAudioChannel('audio_' + currentRoomId, false);
+
+      await joinAudioChannel('audio_' + currentRoomId, false);
       if (me.gender === 'male') {
         startMaleSeatBilling();
       }
@@ -3233,10 +3243,11 @@
             cell.appendChild(ctrlRow);
           }
         } else {
+          const isFemaleUser = me?.gender === 'female';
           cell.innerHTML = `
-            <div style="font-size:18px;">➕</div>
+            <div style="font-size:18px;">${isFemaleUser ? '👑' : '➕'}</div>
             <div class="seat-title">Seat #${i + 1}</div>
-            <div class="seat-sub">${isRjRoom ? 'Request' : 'Take Seat'}</div>
+            <div class="seat-sub">${isFemaleUser ? 'Host Only' : (isRjRoom ? 'Request' : 'Take Seat')}</div>
           `;
           cell.onclick = () => seatSelfOnMemberOptimistic(i);
         }
@@ -4028,6 +4039,19 @@
       }
     });
 
+    // Existing peers send offer to newly joined peer so bidirectional audio connects immediately
+    socket.on('webrtc:existing_peers', async ({ peers }) => {
+      if (!currentAudioChannel || !Array.isArray(peers)) return;
+      if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
+      const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
+      for (const peerSocketId of peers) {
+        const pc = createPeerConnection(peerSocketId, isVid);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
+      }
+    });
+
     socket.on('webrtc:peer_joined', async ({ socketId }) => {
       if (!currentAudioChannel) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
@@ -4092,6 +4116,9 @@
       if (state.roomId === currentRoomId) {
         room = state;
         drawRoom();
+        if (amISeatedInCurrentRoom() && currentAudioChannel !== 'audio_' + currentRoomId) {
+          joinAudioChannel('audio_' + currentRoomId, false);
+        }
       }
     });
 
