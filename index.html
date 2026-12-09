@@ -891,7 +891,7 @@
 
         <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(251,191,36,0.55); background:rgba(251,191,36,0.12); margin-bottom:12px;">
           <div id="comingSoonTitle" style="font-weight:900; color:var(--gold); font-size:14px;">Coming Soon</div>
-          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">This feature will arrive in a future update.</div>
+          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
         </div>
 
         <div id="voiceRoomsSection" class="hidden">
@@ -1040,7 +1040,7 @@
       </div>
     </div>
 
-    <!-- Screen 3: Wallet & Referrals -->
+    <!-- Screen 3: Wallet, Referrals & Direct APK Link -->
     <div id="screenWallet" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1053,9 +1053,18 @@
         <div style="font-size:12px; font-weight:800; color:var(--aqua); margin-bottom:8px;">
           <span id="refCountLabel">Total Referrals</span>: <span id="referredCountDisplay">0</span>
         </div>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
           <input type="text" id="myReferralLinkField" readonly />
           <button type="button" class="pill-btn live-pulse" onclick="copyReferralLink()">📋 Copy</button>
+        </div>
+
+        <div style="font-size:12px; font-weight:800; color:var(--gold); margin-bottom:6px;">
+          Direct APK Download Link (Pankhi-Latest.apk)
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="text" id="directApkLinkField" readonly value="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk" />
+          <button type="button" class="pill-btn" onclick="copyApkDownloadLink()">📋 Copy</button>
+          <a class="pill-btn live-pulse" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ APK</a>
         </div>
       </div>
 
@@ -1153,7 +1162,7 @@
 
       <div class="panel">
         <div class="panel-title">
-          <span id="langChangeHeading">App Language / भाषा बदलें</span>
+          <span id="langChangeHeading">App Language</span>
           <span style="font-size:11px; color:var(--aqua);" id="currentLangBadge">English</span>
         </div>
         <div class="lang-grid" id="profileLangGrid"></div>
@@ -1258,6 +1267,8 @@
   </div>
 
   <script>
+    const DIRECT_APK_URL = 'https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk';
+
     const SUPPORTED_LANGUAGES = [
       { code: 'en', label: 'English' },
       { code: 'hi', label: 'हिन्दी (Hindi)' },
@@ -2139,6 +2150,10 @@
       const field = document.getElementById('myReferralLinkField');
       if (!field || !field.value) return;
       copyTextToClipboard(field.value, 'Referral link');
+    }
+
+    function copyApkDownloadLink() {
+      copyTextToClipboard(DIRECT_APK_URL, 'APK link');
     }
 
     function shareCurrentRoomLink() {
