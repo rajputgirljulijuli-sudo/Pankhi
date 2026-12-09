@@ -21,6 +21,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.09.1';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -55,7 +56,7 @@ const userSchema = new mongoose.Schema({
   avatar: { type: String, default: '' },
   language: { type: String, default: 'Hindi' },
   preferredLanguage: { type: String, default: 'en' },
-  deviceId: { type: String, default: '' },
+  deviceId: { type: String, default: '', index: true },
   deviceApproved: { type: Boolean, default: true },
   femaleApproved: { type: Boolean, default: true },
   voiceVerified: { type: Boolean, default: false },
@@ -249,16 +250,14 @@ function isUserSeatedInRoom(r, userId) {
   return inHost || inSeat;
 }
 
-function cleanupEmptyDynamicRooms() {
-  const now = Date.now();
+function cleanupEmptyDynamicRooms(exceptRoomId = '') {
   let listChanged = false;
   Object.keys(roomsMap).forEach((rid) => {
-    if (rid === 'pankhi-main-room' || rid === 'pankhi-rj-studio') return;
+    if (rid === 'pankhi-main-room' || rid === 'pankhi-rj-studio' || rid === exceptRoomId) return;
     const r = roomsMap[rid];
     const hasHost = (r.hostSeats || []).some(Boolean);
     const hasSeat = (r.seats || []).some(Boolean);
-    const ageMs = now - (r.createdAt || now);
-    if (!hasHost && !hasSeat && ageMs > 20000) {
+    if (!hasHost && !hasSeat) {
       delete roomsMap[rid];
       listChanged = true;
     }
@@ -307,12 +306,14 @@ function getRoomsList() {
   });
 }
 
-function removeUserFromAllRooms(uid) {
+// Strict single-seat / single-room enforcement: removes user from every other room
+function removeUserFromAllRooms(uid, keepRoomId = '', skipListEmit = false) {
   if (!uid) return false;
   const uidStr = String(uid);
   let anyChanged = false;
 
   Object.values(roomsMap).forEach((r) => {
+    if (keepRoomId && r.roomId === keepRoomId) return;
     let roomChanged = false;
     r.hostSeats = r.hostSeats.map((h) => {
       if (h && String(h.userId) === uidStr) {
@@ -335,8 +336,8 @@ function removeUserFromAllRooms(uid) {
     }
   });
 
-  cleanupEmptyDynamicRooms();
-  if (anyChanged) {
+  cleanupEmptyDynamicRooms(keepRoomId);
+  if (anyChanged && !skipListEmit) {
     io.emit('rooms:list', getRoomsList());
   }
   return anyChanged;
@@ -355,7 +356,8 @@ async function pruneStaleUsers() {
     if (staleUsers.length > 0) {
       const ids = staleUsers.map((u) => u._id);
       await User.updateMany({ _id: { $in: ids } }, { $set: { isOnline: false } });
-      staleUsers.forEach((u) => removeUserFromAllRooms(u._id));
+      staleUsers.forEach((u) => removeUserFromAllRooms(u._id, '', true));
+      io.emit('rooms:list', getRoomsList());
       io.emit('presence:updated');
     }
   } catch (_) {}
@@ -370,6 +372,7 @@ app.get('/api/health', async (req, res) => {
   res.json({
     ok: true,
     app: 'Pankhi',
+    appVersion: APP_VERSION,
     freeMode: cfg.freeMode,
     dbConnected: mongoose.connection.readyState === 1
   });
@@ -379,6 +382,7 @@ app.get('/api/config', async (req, res) => {
   const cfg = await getConfig();
   res.json({
     success: true,
+    appVersion: APP_VERSION,
     freeMode: cfg.freeMode,
     adminUpiId: cfg.adminUpiId,
     adminPayeeName: cfg.adminPayeeName,
@@ -460,10 +464,11 @@ app.post('/api/auth/enter', async (req, res) => {
         });
       }
 
-      if (cleanDevice && user.deviceId && user.deviceId !== cleanDevice && !user.deviceApproved) {
+      // Strict device binding: once bound to a deviceId, another device cannot use it without admin reset
+      if (user.deviceId && cleanDevice && user.deviceId !== cleanDevice) {
         return res.status(403).json({
           blockedByDevice: true,
-          error: 'यह ID किसी दूसरे मोबाइल से लॉक है। डिवाइस रीसेट के लिए WhatsApp पर संपर्क करें।',
+          error: 'यह ID किसी दूसरे डिवाइस से लॉक है। रीसेट के लिए WhatsApp पर संपर्क करें।',
           whatsappNumber: waNum
         });
       }
@@ -472,7 +477,9 @@ app.post('/api/auth/enter', async (req, res) => {
       if (avatar) user.avatar = avatar;
       if (language) user.language = language;
       if (preferredLanguage) user.preferredLanguage = String(preferredLanguage).trim();
-      if (cleanDevice) user.deviceId = cleanDevice;
+      if (!user.deviceId && cleanDevice) {
+        user.deviceId = cleanDevice;
+      }
       if (user.gender === 'female') {
         user.femaleApproved = true;
         if (voiceVerified) {
@@ -488,15 +495,22 @@ app.post('/api/auth/enter', async (req, res) => {
         return res.status(400).json({ error: 'नया अकाउंट बनाने के लिए नाम, पासवर्ड और जेंडर चुनें' });
       }
 
-      if (cleanDevice) {
-        const existingOnDevice = await User.findOne({ deviceId: cleanDevice });
-        if (existingOnDevice && !existingOnDevice.deviceApproved) {
-          return res.status(403).json({
-            blockedByDevice: true,
-            error: 'इस मोबाइल में पहले से एक ID बनी हुई है। दूसरी ID बनाने के लिए WhatsApp पर संपर्क करें।',
-            whatsappNumber: waNum
-          });
-        }
+      if (!cleanDevice || cleanDevice.length < 6) {
+        return res.status(403).json({
+          blockedByDevice: true,
+          error: 'वैध डिवाइस पहचान के बिना नया अकाउंट नहीं बन सकता।',
+          whatsappNumber: waNum
+        });
+      }
+
+      // Strict 1 device = 1 account rule
+      const existingOnDevice = await User.findOne({ deviceId: cleanDevice });
+      if (existingOnDevice) {
+        return res.status(403).json({
+          blockedByDevice: true,
+          error: `इस डिवाइस पर पहले से एक अकाउंट (${existingOnDevice.phone}) मौजूद है। एक डिवाइस में एक ही ID बन सकती है।`,
+          whatsappNumber: waNum
+        });
       }
 
       if (gender === 'female' && !voiceVerified) {
@@ -550,6 +564,7 @@ app.post('/api/auth/enter', async (req, res) => {
     io.emit('presence:updated');
     res.json({
       success: true,
+      appVersion: APP_VERSION,
       user: safeUserPayload(user),
       freeMode: cfg.freeMode,
       whatsappNumber: waNum
@@ -637,6 +652,7 @@ app.post('/api/presence/ping', async (req, res) => {
     );
     res.json({
       success: true,
+      appVersion: APP_VERSION,
       coins: u?.coins ?? 0,
       earnedCoins: u?.earnedCoins ?? 0,
       referralBonusRupees: u?.referralBonusRupees ?? 0,
@@ -892,6 +908,7 @@ app.post('/api/billing/seat-minute', async (req, res) => {
       const r = roomsMap[roomId];
       if (r) {
         r.seats = r.seats.map((s) => (s && s.userId === String(userId) ? null : s));
+        cleanupEmptyDynamicRooms();
         io.emit('rooms:list', getRoomsList());
         io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
       }
@@ -1501,12 +1518,16 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:join', ({ roomId }) => {
+  socket.on('room:join', ({ roomId, userId }) => {
     const targetId = roomsMap[roomId] ? roomId : 'pankhi-main-room';
+    const uidStr = String(userId || socket.data.userId || '');
     const prevRoom = socket.data.joinedRoom;
     if (prevRoom && prevRoom !== targetId) {
       socket.leave(prevRoom);
       socket.leave('audio_' + prevRoom);
+    }
+    if (uidStr) {
+      removeUserFromAllRooms(uidStr, targetId);
     }
     socket.data.joinedRoom = targetId;
     socket.join(targetId);
@@ -1558,6 +1579,10 @@ io.on('connection', (socket) => {
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
     const newRoom = makeRoomObject(newId, cleanTitle, userId || null, creatorName, creatorGender, type);
 
+    if (userId) {
+      removeUserFromAllRooms(userId, newId, true);
+    }
+
     if (type === 'rj' && u && u.isRj) {
       newRoom.hostSeats[0] = {
         userId: String(userId),
@@ -1588,6 +1613,7 @@ io.on('connection', (socket) => {
     }
 
     roomsMap[newId] = newRoom;
+    cleanupEmptyDynamicRooms(newId);
 
     const prevRoom = socket.data.joinedRoom;
     if (prevRoom) {
@@ -1621,6 +1647,8 @@ io.on('connection', (socket) => {
     }
 
     const uidStr = String(userId);
+    removeUserFromAllRooms(uidStr, r.roomId, true);
+
     const hostName = (u && u.name) || name || 'Host';
     const hostLang = (u && u.language) || language || 'Hindi';
     const hostAvatar = (u && u.avatar) || '';
@@ -1644,6 +1672,7 @@ io.on('connection', (socket) => {
     }
 
     socket.join(r.roomId);
+    cleanupEmptyDynamicRooms(r.roomId);
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
@@ -1687,6 +1716,8 @@ io.on('connection', (socket) => {
       if (!targetDoc) return;
 
       const targetStr = String(targetDoc._id);
+      removeUserFromAllRooms(targetStr, r.roomId, true);
+
       let slot = Number(seatIndex);
       if (Number.isNaN(slot) || slot < 0 || slot > 5) {
         slot = r.seats.findIndex((s) => !s);
@@ -1725,6 +1756,8 @@ io.on('connection', (socket) => {
       return;
     }
 
+    removeUserFromAllRooms(uidStr, r.roomId, true);
+
     r.seats = r.seats.map((s) => (s && String(s.userId) === uidStr ? null : s));
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uidStr ? null : h));
 
@@ -1738,6 +1771,7 @@ io.on('connection', (socket) => {
     };
 
     socket.join(r.roomId);
+    cleanupEmptyDynamicRooms(r.roomId);
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
@@ -1797,6 +1831,7 @@ io.on('connection', (socket) => {
     if (!r.kickedUsers) r.kickedUsers = {};
     r.kickedUsers[targetStr] = Date.now() + 60000;
 
+    cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:kicked_member', {
       roomId: r.roomId,
@@ -1906,5 +1941,5 @@ app.get('*', (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Pankhi server running on port ${PORT}`);
+  console.log(`🚀 Pankhi server running on port ${PORT} (v${APP_VERSION})`);
 });
