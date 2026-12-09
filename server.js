@@ -21,7 +21,7 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.09.4';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.09.5';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -1736,9 +1736,19 @@ app.post('/api/admin/delete-user', async (req, res) => {
 
 // ================= SOCKET.IO ROOMS, RJ ROOM & CALL RINGING =================
 
+function leaveCurrentAudioChannel(socket) {
+  const prevChannel = socket.data.audioChannel;
+  if (prevChannel) {
+    socket.leave(prevChannel);
+    socket.to(prevChannel).emit('webrtc:peer_left', { socketId: socket.id });
+    socket.data.audioChannel = null;
+  }
+}
+
 io.on('connection', (socket) => {
   socket.data.userId = null;
   socket.data.joinedRoom = null;
+  socket.data.audioChannel = null;
 
   socket.emit('rooms:list', getRoomsList());
 
@@ -1761,7 +1771,7 @@ io.on('connection', (socket) => {
       const botCallee = getBotProfileById(calleeId);
       if (botCallee) {
         const type = callType === 'video' ? 'video' : 'voice';
-        const callKey = getPairKey(callerId, calleeId);
+        const callKey = 'call_' + [String(callerId), String(calleeId)].sort().join('_');
         setTimeout(() => {
           io.to('user_' + String(callerId)).emit('call:accepted', {
             callKey,
@@ -1782,7 +1792,7 @@ io.on('connection', (socket) => {
         return;
       }
       const type = callType === 'video' ? 'video' : 'voice';
-      const callKey = getPairKey(callerId, calleeId);
+      const callKey = 'call_' + [String(callerId), String(calleeId)].sort().join('_');
       activeCallsMap.set(callKey, {
         callerId: String(callerId),
         calleeId: String(calleeId),
@@ -1803,18 +1813,15 @@ io.on('connection', (socket) => {
   });
 
   socket.on('call:accept', ({ callKey, callerId, calleeId, callType }) => {
-    io.to('user_' + String(callerId)).emit('call:accepted', {
-      callKey,
+    const cleanKey = callKey || ('call_' + [String(callerId), String(calleeId)].sort().join('_'));
+    const payload = {
+      callKey: cleanKey,
       callerId: String(callerId),
       calleeId: String(calleeId),
       callType: callType === 'video' ? 'video' : 'voice'
-    });
-    io.to('user_' + String(calleeId)).emit('call:accepted', {
-      callKey,
-      callerId: String(callerId),
-      calleeId: String(calleeId),
-      callType: callType === 'video' ? 'video' : 'voice'
-    });
+    };
+    io.to('user_' + String(callerId)).emit('call:accepted', payload);
+    io.to('user_' + String(calleeId)).emit('call:accepted', payload);
   });
 
   socket.on('call:decline', ({ callKey, callerId, calleeId }) => {
@@ -1825,6 +1832,7 @@ io.on('connection', (socket) => {
 
   socket.on('call:end', ({ callKey, peerUserId }) => {
     if (callKey) activeCallsMap.delete(callKey);
+    leaveCurrentAudioChannel(socket);
     if (peerUserId) {
       io.to('user_' + String(peerUserId)).emit('call:ended', { callKey });
     }
@@ -1836,8 +1844,7 @@ io.on('connection', (socket) => {
     const prevRoom = socket.data.joinedRoom;
     if (prevRoom && prevRoom !== targetId) {
       socket.leave(prevRoom);
-      socket.leave('audio_' + prevRoom);
-      socket.to('audio_' + prevRoom).emit('webrtc:peer_left', { socketId: socket.id });
+      leaveCurrentAudioChannel(socket);
     }
     if (uidStr) {
       removeUserFromAllRooms(uidStr, targetId);
@@ -1860,14 +1867,8 @@ io.on('connection', (socket) => {
     }
     if (r) {
       socket.leave(r.roomId);
-      socket.leave('audio_' + r.roomId);
-      socket.to('audio_' + r.roomId).emit('webrtc:peer_left', { socketId: socket.id });
     }
-    if (socket.data.audioChannel) {
-      socket.leave(socket.data.audioChannel);
-      socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
-      socket.data.audioChannel = null;
-    }
+    leaveCurrentAudioChannel(socket);
     if (socket.data.joinedRoom === r?.roomId) {
       socket.data.joinedRoom = null;
     }
@@ -1918,9 +1919,9 @@ io.on('connection', (socket) => {
     const prevRoom = socket.data.joinedRoom;
     if (prevRoom) {
       socket.leave(prevRoom);
-      socket.leave('audio_' + prevRoom);
-      socket.to('audio_' + prevRoom).emit('webrtc:peer_left', { socketId: socket.id });
     }
+    leaveCurrentAudioChannel(socket);
+
     socket.data.joinedRoom = newId;
     socket.join(newId);
 
@@ -1986,6 +1987,7 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === String(userId) ? null : h));
     enforceHostPresenceInRoom(r);
+    leaveCurrentAudioChannel(socket);
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -2114,6 +2116,7 @@ io.on('connection', (socket) => {
   socket.on('room:leave_seat', ({ roomId, userId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
+    leaveCurrentAudioChannel(socket);
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -2233,49 +2236,57 @@ io.on('connection', (socket) => {
     }
 
     if (socket.data.audioChannel && socket.data.audioChannel !== channel) {
-      socket.leave(socket.data.audioChannel);
-      socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
+      leaveCurrentAudioChannel(socket);
     }
-    socket.data.audioChannel = channel;
-    socket.join(channel);
 
     const roomSockets = io.sockets.adapter.rooms.get(channel);
     const existingPeers = [];
     if (roomSockets) {
       roomSockets.forEach((sid) => {
-        if (sid !== socket.id) existingPeers.push(sid);
+        if (sid === socket.id) return;
+        const peerSocket = io.sockets.sockets.get(sid);
+        if (peerSocket && uidStr && peerSocket.data.userId === uidStr) {
+          peerSocket.leave(channel);
+          return;
+        }
+        existingPeers.push(sid);
       });
     }
+
+    socket.data.audioChannel = channel;
+    socket.join(channel);
+
     socket.emit('webrtc:existing_peers', { peers: existingPeers });
     socket.to(channel).emit('webrtc:peer_joined', { socketId: socket.id, userId: uidStr, name });
   });
 
   socket.on('webrtc:leave_audio', ({ channel }) => {
-    const ch = channel || socket.data.audioChannel;
-    if (ch) {
-      socket.leave(ch);
-      socket.to(ch).emit('webrtc:peer_left', { socketId: socket.id });
-      if (socket.data.audioChannel === ch) socket.data.audioChannel = null;
+    if (channel && socket.data.audioChannel !== channel) {
+      socket.leave(channel);
+      socket.to(channel).emit('webrtc:peer_left', { socketId: socket.id });
+      return;
     }
+    leaveCurrentAudioChannel(socket);
   });
 
   socket.on('webrtc:offer', ({ to, offer, fromName }) => {
+    if (!to || !offer) return;
     io.to(to).emit('webrtc:offer', { from: socket.id, offer, fromName });
   });
 
   socket.on('webrtc:answer', ({ to, answer }) => {
+    if (!to || !answer) return;
     io.to(to).emit('webrtc:answer', { from: socket.id, answer });
   });
 
   socket.on('webrtc:ice', ({ to, candidate }) => {
+    if (!to || !candidate) return;
     io.to(to).emit('webrtc:ice', { from: socket.id, candidate });
   });
 
   socket.on('disconnect', async () => {
     const uid = socket.data.userId;
-    if (socket.data.audioChannel) {
-      socket.to(socket.data.audioChannel).emit('webrtc:peer_left', { socketId: socket.id });
-    }
+    leaveCurrentAudioChannel(socket);
     if (uid) {
       try {
         removeUserFromAllRooms(uid);
