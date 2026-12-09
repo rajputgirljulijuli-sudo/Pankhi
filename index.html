@@ -3,25 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#070913" />
+  <meta name="theme-color" content="#0b0e1d" />
   <title>Pankhi — Live Voice Club & Calls</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
-      --bg-base: #070913;
-      --bg-surface: #0f1326;
-      --card: rgba(255, 255, 255, 0.055);
-      --card-hi: rgba(255, 255, 255, 0.095);
-      --border: rgba(255, 255, 255, 0.12);
-      --accent: #ff3377;
-      --accent-2: #6366f1;
-      --teal: #14b8a6;
-      --sky: #38bdf8;
-      --amber: #f59e0b;
-      --mint: #10b981;
-      --danger: #f43f5e;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --bg-dark: #070914;
+      --bg-mid: #10152b;
+      --glass: rgba(255, 255, 255, 0.055);
+      --glass-strong: rgba(255, 255, 255, 0.1);
+      --line: rgba(255, 255, 255, 0.13);
+      --rose: #ff3377;
+      --violet: #7c5cff;
+      --aqua: #22d3ee;
+      --gold: #fbbf24;
+      --emerald: #10b981;
+      --danger: #ef4444;
+      --ink: #f8fafc;
+      --sub: #94a3b8;
     }
 
     * {
@@ -43,11 +42,11 @@
     body {
       min-height: 100vh;
       background:
-        radial-gradient(circle at 10% 5%, rgba(255, 51, 119, 0.18), transparent 36%),
-        radial-gradient(circle at 90% 12%, rgba(99, 102, 241, 0.22), transparent 40%),
-        radial-gradient(circle at 50% 95%, rgba(20, 184, 166, 0.14), transparent 46%),
-        linear-gradient(180deg, var(--bg-surface), var(--bg-base) 72%);
-      color: var(--text);
+        radial-gradient(circle at 12% 8%, rgba(255, 51, 119, 0.2), transparent 36%),
+        radial-gradient(circle at 88% 16%, rgba(124, 92, 255, 0.22), transparent 40%),
+        radial-gradient(circle at 50% 92%, rgba(34, 211, 238, 0.12), transparent 46%),
+        linear-gradient(175deg, var(--bg-mid), var(--bg-dark) 72%);
+      color: var(--ink);
       padding-bottom: 94px;
     }
 
@@ -61,13 +60,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 14px;
-      border-radius: 22px;
-      background: rgba(15, 19, 38, 0.86);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(18px);
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: var(--glass);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(16px);
       margin-bottom: 14px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
       gap: 8px;
     }
 
@@ -82,7 +81,7 @@
       width: 42px;
       height: 42px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      background: linear-gradient(135deg, var(--rose), var(--violet));
       display: grid;
       place-items: center;
       font-size: 17px;
@@ -102,14 +101,11 @@
       font-size: 17px;
       font-weight: 900;
       letter-spacing: 0.3px;
-      background: linear-gradient(90deg, #fff, #fda4af);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
     }
 
     .app-tag {
       font-size: 11px;
-      color: var(--muted);
+      color: var(--sub);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -123,19 +119,19 @@
     }
 
     .wallet-chip {
-      padding: 6px 11px;
+      padding: 7px 11px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
-      color: var(--mint);
+      color: var(--emerald);
       background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.4);
+      border: 1px solid rgba(16, 185, 129, 0.42);
       white-space: nowrap;
     }
 
     .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
+      background: var(--glass);
+      border: 1px solid var(--line);
       border-radius: 22px;
       padding: 16px;
       margin-bottom: 14px;
@@ -144,7 +140,7 @@
     }
 
     .panel-title {
-      font-size: 15px;
+      font-size: 16px;
       font-weight: 800;
       margin-bottom: 12px;
       display: flex;
@@ -164,35 +160,34 @@
     .hub-card {
       padding: 14px 10px;
       border-radius: 18px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
-      color: var(--text);
+      color: var(--ink);
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
       text-align: center;
-      transition: border-color 0.2s, background 0.2s;
     }
 
     .hub-card.active-mode {
-      border-color: var(--accent);
-      background: linear-gradient(145deg, rgba(255, 51, 119, 0.22), rgba(99, 102, 241, 0.2));
+      border-color: var(--rose);
+      background: linear-gradient(145deg, rgba(255, 51, 119, 0.22), rgba(124, 92, 255, 0.2));
     }
 
     .hub-card.coming-soon {
-      border-color: rgba(245, 158, 11, 0.32);
+      border-color: rgba(251, 191, 36, 0.35);
       opacity: 0.92;
     }
 
     .soon-tag {
       font-size: 9px;
       font-weight: 900;
-      padding: 2px 8px;
+      padding: 2px 7px;
       border-radius: 999px;
-      background: rgba(245, 158, 11, 0.18);
-      color: var(--amber);
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--gold);
     }
 
     .live-rooms-list {
@@ -205,7 +200,7 @@
     .live-room-card {
       padding: 12px 13px;
       border-radius: 16px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
       display: flex;
       align-items: center;
@@ -215,16 +210,16 @@
     }
 
     .live-room-card.current-room {
-      border-color: var(--sky);
-      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--aqua);
+      background: rgba(34, 211, 238, 0.13);
     }
 
     .empty-room-notice {
       padding: 14px;
       border-radius: 16px;
-      border: 1px dashed rgba(245, 158, 11, 0.48);
-      background: rgba(245, 158, 11, 0.08);
-      color: var(--amber);
+      border: 1px dashed rgba(251, 191, 36, 0.5);
+      background: rgba(251, 191, 36, 0.08);
+      color: var(--gold);
       font-size: 12px;
       font-weight: 800;
       line-height: 1.5;
@@ -238,7 +233,7 @@
     .input-label {
       display: block;
       font-size: 12px;
-      color: var(--muted);
+      color: var(--sub);
       margin-bottom: 6px;
       font-weight: 600;
     }
@@ -247,15 +242,11 @@
       width: 100%;
       padding: 12px 14px;
       border-radius: 14px;
-      border: 1px solid var(--border);
-      background: rgba(7, 9, 19, 0.78);
-      color: var(--text);
+      border: 1px solid var(--line);
+      background: rgba(7, 9, 20, 0.78);
+      color: var(--ink);
       font-size: 14px;
       outline: none;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--sky);
     }
 
     .dp-actions {
@@ -273,17 +264,17 @@
     .gender-card {
       padding: 12px;
       border-radius: 15px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.03);
-      color: var(--text);
+      color: var(--ink);
       font-weight: 800;
       font-size: 13px;
       cursor: pointer;
     }
 
     .gender-card.selected {
-      border-color: var(--accent);
-      background: linear-gradient(135deg, rgba(255, 51, 119, 0.26), rgba(99, 102, 241, 0.26));
+      border-color: var(--rose);
+      background: linear-gradient(135deg, rgba(255, 51, 119, 0.25), rgba(124, 92, 255, 0.25));
     }
 
     .cta-btn {
@@ -291,20 +282,19 @@
       padding: 13px;
       border: none;
       border-radius: 15px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      background: linear-gradient(135deg, var(--rose), var(--violet));
       color: #fff;
       font-size: 15px;
       font-weight: 900;
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(255, 51, 119, 0.25);
     }
 
     .pill-btn {
       padding: 7px 11px;
       border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--card-hi);
-      color: var(--text);
+      border: 1px solid var(--line);
+      background: var(--glass-strong);
+      color: var(--ink);
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
@@ -314,22 +304,22 @@
     }
 
     .pill-btn.live-pulse {
-      border-color: var(--mint);
+      border-color: var(--emerald);
       background: rgba(16, 185, 129, 0.16);
-      color: var(--mint);
+      color: var(--emerald);
     }
 
     .pill-btn.muted-state {
-      border-color: var(--danger);
-      background: rgba(244, 63, 94, 0.16);
-      color: #fda4af;
+      border-color: #f87171;
+      background: rgba(248, 113, 113, 0.16);
+      color: #fca5a5;
     }
 
     .voice-verify-box {
       padding: 13px;
       border-radius: 16px;
-      border: 1px solid rgba(56, 189, 248, 0.42);
-      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.42);
+      background: rgba(34, 211, 238, 0.08);
       margin-bottom: 12px;
     }
 
@@ -337,8 +327,8 @@
       margin-top: 12px;
       padding: 13px;
       border-radius: 16px;
-      border: 1px solid rgba(244, 63, 94, 0.6);
-      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      background: rgba(248, 113, 113, 0.14);
       font-size: 12px;
       line-height: 1.5;
     }
@@ -360,7 +350,7 @@
     .stage-box {
       padding: 14px;
       border-radius: 20px;
-      background: linear-gradient(160deg, rgba(255, 51, 119, 0.14), rgba(99, 102, 241, 0.1));
+      background: linear-gradient(160deg, rgba(255, 51, 119, 0.14), rgba(124, 92, 255, 0.1));
       border: 1px solid rgba(255, 51, 119, 0.34);
       margin-bottom: 14px;
     }
@@ -375,7 +365,7 @@
     .host-seat-card {
       padding: 12px 8px;
       border-radius: 16px;
-      border: 1px dashed rgba(245, 158, 11, 0.45);
+      border: 1px dashed rgba(251, 191, 36, 0.45);
       background: rgba(255, 255, 255, 0.03);
       text-align: center;
       cursor: pointer;
@@ -388,15 +378,15 @@
     }
 
     .host-seat-card.filled {
-      border: 1px solid rgba(245, 158, 11, 0.8);
-      background: linear-gradient(145deg, rgba(255, 51, 119, 0.2), rgba(245, 158, 11, 0.12));
+      border: 1px solid rgba(251, 191, 36, 0.8);
+      background: linear-gradient(145deg, rgba(255, 51, 119, 0.2), rgba(251, 191, 36, 0.12));
     }
 
     .mini-avatar {
       width: 42px;
       height: 42px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent), var(--amber));
+      background: linear-gradient(135deg, var(--rose), var(--gold));
       display: grid;
       place-items: center;
       font-size: 16px;
@@ -422,7 +412,7 @@
       min-height: 112px;
       padding: 8px 6px;
       border-radius: 16px;
-      border: 1px dashed rgba(255, 255, 255, 0.2);
+      border: 1px dashed rgba(255, 255, 255, 0.22);
       background: rgba(255, 255, 255, 0.03);
       display: flex;
       flex-direction: column;
@@ -434,8 +424,8 @@
     }
 
     .seat-slot.occupied {
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      background: linear-gradient(145deg, rgba(56, 189, 248, 0.14), rgba(99, 102, 241, 0.12));
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      background: linear-gradient(145deg, rgba(34, 211, 238, 0.14), rgba(124, 92, 255, 0.12));
     }
 
     .seat-title {
@@ -449,14 +439,14 @@
 
     .seat-sub {
       font-size: 10px;
-      color: var(--muted);
+      color: var(--sub);
     }
 
     .timer-badge {
       font-size: 10px;
       font-weight: 800;
-      color: var(--sky);
-      background: rgba(56, 189, 248, 0.12);
+      color: var(--aqua);
+      background: rgba(34, 211, 238, 0.12);
       padding: 1px 6px;
       border-radius: 999px;
     }
@@ -471,9 +461,9 @@
     .gift-btn {
       padding: 8px 4px;
       border-radius: 13px;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      background: rgba(245, 158, 11, 0.08);
-      color: var(--text);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: rgba(251, 191, 36, 0.08);
+      color: var(--ink);
       cursor: pointer;
       display: flex;
       flex-direction: column;
@@ -493,7 +483,7 @@
       flex: 1;
       padding: 7px;
       border-radius: 11px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
       font-size: 16px;
       cursor: pointer;
@@ -536,13 +526,13 @@
     }
 
     .msg-row.mine .chat-bubble {
-      background: linear-gradient(135deg, rgba(255, 51, 119, 0.3), rgba(99, 102, 241, 0.3));
+      background: linear-gradient(135deg, rgba(255, 51, 119, 0.3), rgba(124, 92, 255, 0.3));
       border-color: rgba(255, 51, 119, 0.45);
     }
 
     .msg-meta {
       font-size: 10px;
-      color: var(--muted);
+      color: var(--sub);
       margin-top: 2px;
       padding: 0 4px;
     }
@@ -556,9 +546,9 @@
     .seat-lock-banner {
       padding: 10px 12px;
       border-radius: 13px;
-      background: rgba(245, 158, 11, 0.11);
-      border: 1px dashed rgba(245, 158, 11, 0.45);
-      color: var(--amber);
+      background: rgba(251, 191, 36, 0.11);
+      border: 1px dashed rgba(251, 191, 36, 0.45);
+      color: var(--gold);
       font-size: 12px;
       font-weight: 800;
       text-align: center;
@@ -574,17 +564,17 @@
     .filter-chip {
       padding: 6px 13px;
       border-radius: 999px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
-      color: var(--muted);
+      color: var(--sub);
       font-size: 11px;
       font-weight: 800;
       cursor: pointer;
     }
 
     .filter-chip.active {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--rose);
+      border-color: var(--rose);
       color: #fff;
     }
 
@@ -608,7 +598,7 @@
       justify-content: space-between;
       padding: 11px 12px;
       border-radius: 15px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
       margin-bottom: 9px;
       gap: 8px;
@@ -621,7 +611,7 @@
     }
 
     .status-online {
-      color: var(--mint);
+      color: var(--emerald);
     }
 
     .status-offline {
@@ -633,9 +623,9 @@
       font-weight: 900;
       padding: 2px 8px;
       border-radius: 999px;
-      color: var(--sky);
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--aqua);
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.4);
     }
 
     .pack-item {
@@ -644,22 +634,22 @@
       justify-content: space-between;
       padding: 12px;
       border-radius: 15px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
       margin-bottom: 8px;
       gap: 8px;
     }
 
     .pack-item.selected-pack {
-      border-color: var(--amber);
-      background: rgba(245, 158, 11, 0.14);
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
     }
 
     .upi-copy-box {
       padding: 11px 12px;
       border-radius: 14px;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      background: rgba(34, 211, 238, 0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -691,9 +681,9 @@
     .lang-opt {
       padding: 10px 12px;
       border-radius: 14px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.04);
-      color: var(--text);
+      color: var(--ink);
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
@@ -701,16 +691,16 @@
     }
 
     .lang-opt.active-lang {
-      border-color: var(--sky);
-      background: rgba(56, 189, 248, 0.16);
-      color: var(--sky);
+      border-color: var(--aqua);
+      background: rgba(34, 211, 238, 0.16);
+      color: var(--aqua);
     }
 
     .ring-modal {
       position: fixed;
       inset: 0;
-      background: rgba(5, 7, 15, 0.86);
-      backdrop-filter: blur(12px);
+      background: rgba(6, 3, 15, 0.85);
+      backdrop-filter: blur(10px);
       z-index: 60;
       display: flex;
       align-items: center;
@@ -721,8 +711,8 @@
     .ring-card {
       width: 100%;
       max-width: 360px;
-      background: linear-gradient(160deg, #161b36, #090c1a);
-      border: 1px solid rgba(255, 51, 119, 0.45);
+      background: linear-gradient(160deg, #1b1138, #090614);
+      border: 1px solid rgba(255, 51, 119, 0.5);
       border-radius: 24px;
       padding: 22px 18px;
       text-align: center;
@@ -734,9 +724,9 @@
       inset: 0;
       z-index: 80;
       background:
-        radial-gradient(circle at 20% 15%, rgba(255, 51, 119, 0.28), transparent 45%),
-        radial-gradient(circle at 85% 80%, rgba(20, 184, 166, 0.22), transparent 50%),
-        linear-gradient(175deg, #11162e, #050711 78%);
+        radial-gradient(circle at 20% 15%, rgba(255, 51, 119, 0.3), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(34, 211, 238, 0.22), transparent 50%),
+        linear-gradient(175deg, #150d2e, #06040e 75%);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -754,7 +744,7 @@
       border-radius: 24px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.2);
-      background: #04050a;
+      background: #05030b;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -774,18 +764,18 @@
       height: 144px;
       border-radius: 16px;
       object-fit: cover;
-      border: 2px solid var(--sky);
-      background: #0b0f21;
+      border: 2px solid var(--aqua);
+      background: #0f0820;
       z-index: 4;
     }
 
     .call-pulse-ring {
-      width: 106px;
-      height: 106px;
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       padding: 5px;
-      background: linear-gradient(135deg, var(--accent), var(--teal));
-      box-shadow: 0 0 0 14px rgba(255, 51, 119, 0.14);
+      background: linear-gradient(135deg, var(--rose), var(--aqua));
+      box-shadow: 0 0 0 12px rgba(255, 51, 119, 0.14);
       margin: 0 auto 16px;
     }
 
@@ -793,7 +783,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 20px;
+      gap: 18px;
       width: 100%;
       max-width: 360px;
     }
@@ -815,13 +805,13 @@
       width: 66px;
       height: 66px;
       border: none;
-      background: linear-gradient(135deg, #f43f5e, #dc2626);
-      box-shadow: 0 10px 26px rgba(244, 63, 94, 0.45);
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      box-shadow: 0 10px 26px rgba(239, 68, 68, 0.45);
     }
 
     .call-circle-btn.muted {
-      background: rgba(244, 63, 94, 0.28);
-      border-color: #fb7185;
+      background: rgba(248, 113, 113, 0.28);
+      border-color: #f87171;
     }
 
     .dock {
@@ -829,9 +819,9 @@
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgba(7, 9, 19, 0.95);
-      border-top: 1px solid var(--border);
-      backdrop-filter: blur(18px);
+      background: rgba(8, 10, 22, 0.95);
+      border-top: 1px solid var(--line);
+      backdrop-filter: blur(16px);
       display: flex;
       justify-content: space-around;
       padding: 9px 6px;
@@ -841,7 +831,7 @@
     .dock-btn {
       background: none;
       border: none;
-      color: var(--muted);
+      color: var(--sub);
       font-size: 10px;
       font-weight: 800;
       display: flex;
@@ -852,7 +842,7 @@
     }
 
     .dock-btn.active {
-      color: var(--accent);
+      color: var(--rose);
     }
 
     .hidden {
@@ -864,9 +854,9 @@
       top: 14px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 19, 38, 0.96);
-      border: 1px solid var(--sky);
-      color: var(--text);
+      background: rgba(16, 21, 43, 0.96);
+      border: 1px solid var(--aqua);
+      color: var(--ink);
       padding: 9px 16px;
       border-radius: 999px;
       font-size: 12px;
@@ -881,7 +871,7 @@
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
   <div id="remoteMediaContainer" style="display:none;">
-    <audio id="primaryRemoteAudio" autoplay playsinline></audio>
+    <audio id="directCallAudio" autoplay playsinline></audio>
   </div>
 
   <!-- Browser Room Link Gate -->
@@ -889,7 +879,7 @@
     <div class="panel" style="text-align:center; margin-top:24px;">
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
       <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Pankhi APK Required</div>
-      <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
+      <div style="font-size:13px; color:var(--sub); line-height:1.5; margin-bottom:16px;">
         Room links open inside the Pankhi Android app. Download Pankhi-Latest.apk below to continue.
       </div>
       <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px;" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
@@ -900,29 +890,29 @@
   <!-- Full-Page Outgoing / Active Voice & Video Call Screen -->
   <div id="fullCallOverlay" class="full-call-overlay hidden">
     <div style="width:100%; max-width:420px;">
-      <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--sky); margin-bottom:8px;">
+      <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--aqua); margin-bottom:8px;">
         📞 VOICE CALL
       </div>
       <div id="fullCallPeerName" style="font-size:24px; font-weight:900; margin-bottom:4px;">User</div>
-      <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:var(--amber);">Ringing...</div>
-      <div id="callDiagStatus" style="font-size:11px; color:var(--teal); margin-top:4px;">RTC: ready</div>
+      <div id="fullCallStatusLabel" style="font-size:14px; font-weight:800; color:var(--gold);">Ringing...</div>
+      <div id="callDiagStatus" style="font-size:11px; color:var(--aqua); margin-top:4px;">RTC: idle</div>
     </div>
 
     <div id="fullVoiceAvatarStage" style="margin:auto 0;">
       <div class="call-pulse-ring">
         <div class="mini-avatar" id="fullCallAvatarBox" style="width:100%; height:100%; font-size:36px;">P</div>
       </div>
-      <div id="fullCallTimerText" style="font-size:15px; font-weight:800; color:var(--muted);">Connecting...</div>
+      <div id="fullCallTimerText" style="font-size:15px; font-weight:800; color:var(--sub);">Connecting...</div>
     </div>
 
     <div id="fullVideoStage" class="full-call-video-stage hidden">
       <video id="remoteVideoPlayer" autoplay playsinline></video>
-      <div id="videoWaitingOverlay" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(7,9,19,0.85); padding:16px;">
+      <div id="videoWaitingOverlay" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(7,9,20,0.84); padding:16px;">
         <div class="call-pulse-ring" style="width:84px; height:84px;">
           <div class="mini-avatar" id="fullVideoWaitAvatar" style="width:100%; height:100%; font-size:28px;">P</div>
         </div>
-        <div id="fullVideoWaitStatus" style="font-size:15px; font-weight:900; color:var(--amber);">Ringing...</div>
-        <div style="font-size:12px; color:var(--muted); margin-top:4px;">Connecting video...</div>
+        <div id="fullVideoWaitStatus" style="font-size:15px; font-weight:900; color:var(--gold);">Ringing...</div>
+        <div style="font-size:12px; color:var(--sub); margin-top:4px;">Connecting video...</div>
       </div>
       <video id="localVideoPreview" autoplay muted playsinline></video>
     </div>
@@ -936,16 +926,16 @@
   <!-- Incoming Call Ringing Full-Screen Modal -->
   <div id="incomingCallModal" class="full-call-overlay hidden" style="z-index:85;">
     <div style="margin-top:24px;">
-      <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--sky); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
+      <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:var(--aqua); margin-bottom:10px;" id="ringCallKindText">INCOMING VOICE CALL</div>
       <div style="font-size:24px; font-weight:900; margin-bottom:6px;" id="ringCallerName">Caller</div>
-      <div style="font-size:14px; font-weight:800; color:var(--amber);" id="ringSubText">Ringing...</div>
+      <div style="font-size:14px; font-weight:800; color:var(--gold);" id="ringSubText">Ringing...</div>
     </div>
 
     <div style="margin:auto 0;">
       <div class="call-pulse-ring">
         <div class="mini-avatar" style="width:100%; height:100%; font-size:36px;" id="ringCallerAvatar">P</div>
       </div>
-      <div style="font-size:12px; color:var(--muted);" id="ringTapHint">Tap Accept to connect</div>
+      <div style="font-size:12px; color:var(--sub);" id="ringTapHint">Tap Accept to connect</div>
     </div>
 
     <div style="display:flex; gap:28px; justify-content:center; margin-bottom:16px;">
@@ -957,9 +947,9 @@
   <!-- Post-Signup Language Picker Modal -->
   <div id="postSignupLangModal" class="ring-modal hidden">
     <div class="ring-card" style="max-width:410px;">
-      <div style="font-size:12px; font-weight:900; color:var(--sky); margin-bottom:6px;">🌐 LANGUAGE / भाषा</div>
+      <div style="font-size:12px; font-weight:900; color:var(--aqua); margin-bottom:6px;">🌐 LANGUAGE / भाषा</div>
       <div style="font-size:17px; font-weight:900; margin-bottom:4px;" id="langModalTitle">Choose Your App Language</div>
-      <div style="font-size:12px; color:var(--muted); margin-bottom:14px;" id="langModalSub">Default is English. Pick your preferred language:</div>
+      <div style="font-size:12px; color:var(--sub); margin-bottom:14px;" id="langModalSub">Default is English. Pick your preferred language:</div>
       <div class="lang-grid" id="postSignupLangGrid"></div>
       <button type="button" class="cta-btn" id="btnLangContinue" onclick="confirmPostSignupLanguage()">Continue</button>
     </div>
@@ -984,7 +974,7 @@
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span id="authTitleText">Join or Login to Pankhi</span>
-        <span style="font-size:11px; color:var(--amber);" id="freeCoinsPill">🎁 50 Coins Free</span>
+        <span style="font-size:11px; color:var(--gold);" id="freeCoinsPill">🎁 50 Coins Free</span>
       </div>
       <div class="input-group">
         <label class="input-label" id="lblName">Name (for new account)</label>
@@ -1018,22 +1008,22 @@
       </div>
 
       <div class="voice-verify-box hidden" id="femaleVoiceVerifyBox">
-        <div style="font-size:13px; font-weight:800; color:var(--sky); margin-bottom:5px;" id="voiceTestTitle">
+        <div style="font-size:13px; font-weight:800; color:var(--aqua); margin-bottom:5px;" id="voiceTestTitle">
           🎙️ Auto Female Voice Check
         </div>
-        <div style="font-size:12px; color:var(--muted); margin-bottom:9px;" id="voiceTestDesc">
+        <div style="font-size:12px; color:var(--sub); margin-bottom:9px;" id="voiceTestDesc">
           Speak for 3 seconds—pass to continue.
         </div>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <button type="button" class="pill-btn" id="runVoiceTestBtn" onclick="runAutoFemaleVoiceTest()">🎤 Start Voice Test</button>
-          <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--amber);">Pending</span>
+          <span id="voiceTestStatus" style="font-size:12px; font-weight:800; color:var(--gold);">Pending</span>
         </div>
       </div>
 
       <button type="button" class="cta-btn" id="btnAuthSubmit" onclick="startSession()">Login / Sign Up</button>
 
       <div class="lock-alert hidden" id="deviceLockBox">
-        <div id="deviceLockMsg" style="font-weight:800; color:#fda4af; margin-bottom:8px;"></div>
+        <div id="deviceLockMsg" style="font-weight:800; color:#fca5a5; margin-bottom:8px;"></div>
         <div id="adminContactAction" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
       </div>
 
@@ -1048,20 +1038,20 @@
       <div class="panel">
         <div class="panel-title">
           <span id="dashTitle">Pankhi Dashboard</span>
-          <span style="font-size:11px; color:var(--muted);" id="audioStateText">Mic Off</span>
+          <span style="font-size:11px; color:var(--sub);" id="audioStateText">Mic Off</span>
         </div>
 
         <div class="hub-grid">
           <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
             <span style="font-size:20px;">🎙️</span>
             <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Chat</span>
-            <span style="font-size:10px; color:var(--mint);" id="modeVoiceSub">Available Rooms</span>
+            <span style="font-size:10px; color:var(--emerald);" id="modeVoiceSub">Available Rooms</span>
           </button>
 
           <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
             <span style="font-size:20px;">🎧</span>
             <span style="font-size:12px; font-weight:900;" id="modeRjTitle">RJ Room</span>
-            <span style="font-size:10px; color:var(--sky);" id="modeRjSub">RJ & Requests</span>
+            <span style="font-size:10px; color:var(--aqua);" id="modeRjSub">RJ & Requests</span>
           </button>
 
           <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
@@ -1077,15 +1067,15 @@
           </button>
         </div>
 
-        <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(245,158,11,0.55); background:rgba(245,158,11,0.12); margin-bottom:12px;">
-          <div id="comingSoonTitle" style="font-weight:900; color:var(--amber); font-size:14px;">Coming Soon</div>
-          <div id="comingSoonDesc" style="color:var(--muted); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
+        <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(251,191,36,0.55); background:rgba(251,191,36,0.12); margin-bottom:12px;">
+          <div id="comingSoonTitle" style="font-weight:900; color:var(--gold); font-size:14px;">Coming Soon</div>
+          <div id="comingSoonDesc" style="color:var(--sub); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
         </div>
 
         <div id="voiceRoomsSection" class="hidden">
           <div class="panel-title" style="font-size:14px; margin-bottom:8px;">
             <span id="roomsListHeading">Available Rooms</span>
-            <span style="font-size:11px; color:var(--sky);" id="activeRoomsCount">0 Rooms</span>
+            <span style="font-size:11px; color:var(--aqua);" id="activeRoomsCount">0 Rooms</span>
           </div>
 
           <div class="live-rooms-list" id="liveRoomsList"></div>
@@ -1109,8 +1099,8 @@
 
         <div class="stage-box">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:var(--amber); font-weight:800;" id="hostStageLabel">HOST SEATS</span>
-            <span style="font-size:11px; color:var(--muted);" id="hostSeatCount">0/2 Host</span>
+            <span style="font-size:11px; color:var(--gold); font-weight:800;" id="hostStageLabel">HOST SEATS</span>
+            <span style="font-size:11px; color:var(--sub);" id="hostSeatCount">0/2 Host</span>
           </div>
 
           <div class="host-2-grid" id="hostSeatsGrid"></div>
@@ -1120,9 +1110,9 @@
           </div>
         </div>
 
-        <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid rgba(56,189,248,0.35); background:rgba(56,189,248,0.06);">
+        <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid rgba(34,211,238,0.35); background:rgba(34,211,238,0.06);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; font-weight:900; color:var(--sky);" id="rjReqHeading">🎧 RJ Seat Requests</span>
+            <span style="font-size:12px; font-weight:900; color:var(--aqua);" id="rjReqHeading">🎧 RJ Seat Requests</span>
             <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Request Seat</button>
           </div>
           <div id="rjRequestsListBox"></div>
@@ -1130,11 +1120,11 @@
 
         <div class="panel-title" style="font-size:14px;">
           <span id="seatsLabel">Seats</span>
-          <span style="font-size:11px; color:var(--sky);" id="seatCountText">0/6 Seated</span>
+          <span style="font-size:11px; color:var(--aqua);" id="seatCountText">0/6 Seated</span>
         </div>
         <div class="seats-6" id="seatsGrid"></div>
 
-        <div style="font-size:11px; font-weight:800; color:var(--amber); margin-bottom:6px;" id="giftTitleLabel">
+        <div style="font-size:11px; font-weight:800; color:var(--gold); margin-bottom:6px;" id="giftTitleLabel">
           🎁 Send Gift
         </div>
         <div class="gifts-grid">
@@ -1169,10 +1159,10 @@
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
           <span style="font-size:18px; font-weight:900;" id="chatsHeading">Online & Chats</span>
-          <span style="font-size:11px; color:var(--mint); font-weight:800;" id="onlineBadgeText">● Online</span>
+          <span style="font-size:11px; color:var(--emerald); font-weight:800;" id="onlineBadgeText">● Online</span>
         </div>
 
-        <div style="font-size:11px; color:var(--muted); margin-bottom:10px;" id="chatHintBanner">
+        <div style="font-size:11px; color:var(--sub); margin-bottom:10px;" id="chatHintBanner">
           Tap any online user to view profile & chat. 4 messages each way = Friends!
         </div>
 
@@ -1194,19 +1184,19 @@
             <div>
               <div id="dmPartnerTitle" style="font-size:14px; font-weight:900;">User</div>
               <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
-                <span id="dmPartnerSubMeta" style="font-size:10px; color:var(--muted);">Online</span>
+                <span id="dmPartnerSubMeta" style="font-size:10px; color:var(--sub);">Online</span>
                 <span id="dmFriendBadge" class="friend-badge hidden">🤝 Friend</span>
               </div>
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="pill-btn live-pulse" id="dmVoiceCallBtn" onclick="initiatePrivateCall('voice')">📞 Call</button>
-            <button type="button" class="pill-btn" id="dmVideoCallBtn" style="border-color:var(--sky); color:var(--sky);" onclick="initiatePrivateCall('video')">📹 Video</button>
+            <button type="button" class="pill-btn" id="dmVideoCallBtn" style="border-color:var(--aqua); color:var(--aqua);" onclick="initiatePrivateCall('video')">📹 Video</button>
             <button type="button" class="pill-btn muted-state" id="dmBlockQuickBtn" onclick="blockCurrentDmPartner()">Block</button>
           </div>
         </div>
 
-        <div style="font-size:11px; color:var(--muted); margin-bottom:8px;" id="dmRateNote">
+        <div style="font-size:11px; color:var(--sub); margin-bottom:8px;" id="dmRateNote">
           Photo: 100c • Voice Note: 10c
         </div>
 
@@ -1223,7 +1213,7 @@
       <div class="panel">
         <div class="panel-title">
           <span id="blockedHeading">Blocked Users</span>
-          <span style="font-size:11px; color:#fda4af;" id="blockedCountBadge">0</span>
+          <span style="font-size:11px; color:#fca5a5;" id="blockedCountBadge">0</span>
         </div>
         <div id="blockedListBox"></div>
       </div>
@@ -1234,12 +1224,12 @@
       <div class="panel">
         <div class="panel-title">
           <span id="refHeading">Refer & Download</span>
-          <span style="font-size:11px; color:var(--amber);" id="referralRewardLabel">50 Coins</span>
+          <span style="font-size:11px; color:var(--gold);" id="referralRewardLabel">50 Coins</span>
         </div>
-        <div style="font-size:12px; color:var(--muted); margin-bottom:6px;" id="referralRuleText">
+        <div style="font-size:12px; color:var(--sub); margin-bottom:6px;" id="referralRuleText">
           Share the app link below to invite friends.
         </div>
-        <div style="font-size:12px; font-weight:800; color:var(--sky); margin-bottom:8px;">
+        <div style="font-size:12px; font-weight:800; color:var(--aqua); margin-bottom:8px;">
           <span id="refCountLabel">Total Referrals</span>: <span id="referredCountDisplay">0</span>
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
@@ -1251,12 +1241,12 @@
       <div class="panel hidden" id="maleDepositPanel">
         <div class="panel-title">
           <span id="depositHeading">Buy Coins (Deposit)</span>
-          <span style="font-size:11px; color:var(--amber);">From ₹50</span>
+          <span style="font-size:11px; color:var(--gold);">From ₹50</span>
         </div>
 
         <div class="upi-copy-box">
           <div>
-            <div style="font-size:10px; color:var(--sky); font-weight:800;" id="adminUpiLabel">ADMIN UPI ID</div>
+            <div style="font-size:10px; color:var(--aqua); font-weight:800;" id="adminUpiLabel">ADMIN UPI ID</div>
             <div id="displayAdminUpiText" style="font-size:13px; font-weight:900; color:#fff;">Not set</div>
           </div>
           <button type="button" class="pill-btn live-pulse" id="btnCopyUpi" onclick="copyAdminUpi()">📋 Copy UPI</button>
@@ -1279,11 +1269,11 @@
       <div class="panel hidden" id="femaleWithdrawPanel">
         <div class="panel-title">
           <span id="hostEarnHeading">Host Earnings & Withdrawal</span>
-          <span style="font-size:11px; color:var(--mint);">2 Coins = ₹1</span>
+          <span style="font-size:11px; color:var(--emerald);">2 Coins = ₹1</span>
         </div>
         <div style="font-size:14px; margin-bottom:12px;">
-          <span id="earnedCoinsLbl">Earned Coins</span>: <strong id="femaleEarnedCoinsText" style="color:var(--amber); font-size:17px;">0</strong>
-          (<span id="femaleEarnedRupeesText" style="color:var(--mint); font-weight:800;">₹0</span>)
+          <span id="earnedCoinsLbl">Earned Coins</span>: <strong id="femaleEarnedCoinsText" style="color:var(--gold); font-size:17px;">0</strong>
+          (<span id="femaleEarnedRupeesText" style="color:var(--emerald); font-weight:800;">₹0</span>)
         </div>
         <div class="input-group">
           <label class="input-label" id="yourUpiLbl">Your UPI ID</label>
@@ -1306,7 +1296,7 @@
       <div class="panel">
         <div class="panel-title">
           <span id="waSupportTitle">WhatsApp Support</span>
-          <span style="font-size:11px; color:var(--mint);">24x7</span>
+          <span style="font-size:11px; color:var(--emerald);">24x7</span>
         </div>
         <a class="cta-btn" style="display:block; text-align:center; text-decoration:none;" id="insideWaLink" target="_blank" href="https://wa.me/919756790689?text=Hello%2C%20I%20need%20help%20on%20Pankhi%20app.">💬 WhatsApp: 9756790689</a>
       </div>
@@ -1317,13 +1307,13 @@
       <div class="panel">
         <div class="panel-title">
           <span id="profileHeading">My Profile</span>
-          <span style="font-size:11px; color:var(--sky);" id="profileRoleBadge">User</span>
+          <span style="font-size:11px; color:var(--aqua);" id="profileRoleBadge">User</span>
         </div>
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
           <div class="dp-circle" style="width:58px;height:58px;font-size:22px;" id="profilePageDp">P</div>
           <div>
             <div style="font-size:16px; font-weight:900;" id="profilePageName">User</div>
-            <div style="font-size:12px; color:var(--muted);" id="profilePagePhone"></div>
+            <div style="font-size:12px; color:var(--sub);" id="profilePagePhone"></div>
           </div>
         </div>
         <div class="dp-actions" style="margin-bottom:12px;">
@@ -1334,15 +1324,15 @@
         <input type="file" id="profileDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, true)" />
 
         <div style="display:flex; gap:14px; font-size:13px; font-weight:800;">
-          <span><span id="lblFriendsCount">Friends</span>: <strong style="color:var(--sky);" id="profileFriendsCount">0</strong></span>
-          <span><span id="lblFollowersCount">Followers</span>: <strong style="color:var(--mint);" id="profileFollowersCount">0</strong></span>
+          <span><span id="lblFriendsCount">Friends</span>: <strong style="color:var(--aqua);" id="profileFriendsCount">0</strong></span>
+          <span><span id="lblFollowersCount">Followers</span>: <strong style="color:var(--emerald);" id="profileFollowersCount">0</strong></span>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-title">
           <span id="langChangeHeading">App Language</span>
-          <span style="font-size:11px; color:var(--sky);" id="currentLangBadge">English</span>
+          <span style="font-size:11px; color:var(--aqua);" id="currentLangBadge">English</span>
         </div>
         <div class="lang-grid" id="profileLangGrid"></div>
       </div>
@@ -1358,7 +1348,7 @@
       <div class="panel">
         <div class="panel-title">
           <span>Admin Panel</span>
-          <span style="font-size:11px; color:var(--amber);">Full Control</span>
+          <span style="font-size:11px; color:var(--gold);">Full Control</span>
         </div>
         <div class="input-group">
           <label class="input-label">Admin PIN</label>
@@ -1370,7 +1360,7 @@
       <div class="panel hidden" id="adminControlsBox">
         <div class="panel-title">
           <span>System Savings & Mode</span>
-          <span style="font-size:11px; color:var(--amber);" id="systemSavingsBadge">Savings: 0 Coins</span>
+          <span style="font-size:11px; color:var(--gold);" id="systemSavingsBadge">Savings: 0 Coins</span>
         </div>
 
         <div class="input-group">
@@ -1406,7 +1396,7 @@
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
             <span>UTR Deposit Requests</span>
-            <span style="font-size:11px; color:var(--amber);" id="adminRechargeCount">0</span>
+            <span style="font-size:11px; color:var(--gold);" id="adminRechargeCount">0</span>
           </div>
           <div id="adminRechargesList"></div>
         </div>
@@ -1414,7 +1404,7 @@
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
             <span>Female Withdrawal Requests</span>
-            <span style="font-size:11px; color:var(--mint);" id="adminWdCount">0</span>
+            <span style="font-size:11px; color:var(--emerald);" id="adminWdCount">0</span>
           </div>
           <div id="adminWithdrawalsList"></div>
         </div>
@@ -1424,7 +1414,7 @@
             <span>Users, RJ Role & Device Locks</span>
             <div style="display:flex; gap:6px; align-items:center;">
               <button type="button" class="pill-btn" onclick="resetAllOffline()">All Offline</button>
-              <span style="font-size:11px; color:var(--sky);" id="adminUserCount">0</span>
+              <span style="font-size:11px; color:var(--aqua);" id="adminUserCount">0</span>
             </div>
           </div>
           <div id="adminUsersList"></div>
@@ -1852,33 +1842,16 @@
     let localMediaStream = null;
     let currentAudioChannel = null;
     const peerConnections = {};
-    const pendingIceCandidates = {};
+    const iceQueue = {};
 
+    // Clean STUN-only config (no TURN)
     const rtcConfig = {
       iceServers: [
-        { urls: 'stun:stun.relay.metered.ca:80' },
-        {
-          urls: 'turn:global.relay.metered.ca:80',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        },
-        {
-          urls: 'turn:global.relay.metered.ca:443',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        },
-        {
-          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-          username: '9212882b4a224592eed97811',
-          credential: 'WOi/dFNv8LBNXQai'
-        }
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' }
       ],
-      iceCandidatePoolSize: 4
+      iceCandidatePoolSize: 2
     };
 
     function setDiag(msg) {
@@ -2040,9 +2013,6 @@
     }
 
     function unlockRemoteAudioElements() {
-      if (window.PankhiAndroid && typeof window.PankhiAndroid.forceSpeakerAudio === 'function') {
-        try { window.PankhiAndroid.forceSpeakerAudio(); } catch (_) {}
-      }
       document.querySelectorAll('#remoteMediaContainer audio, #remoteMediaContainer video').forEach((el) => {
         el.muted = false;
         el.volume = 1.0;
@@ -2080,8 +2050,8 @@
       if (localVid) localVid.srcObject = null;
       const remoteVid = document.getElementById('remoteVideoPlayer');
       if (remoteVid) remoteVid.srcObject = null;
-      const primAud = document.getElementById('primaryRemoteAudio');
-      if (primAud) primAud.srcObject = null;
+      const callAud = document.getElementById('directCallAudio');
+      if (callAud) callAud.srcObject = null;
     }
 
     async function ensureLocalMedia(withVideo = false) {
@@ -2107,7 +2077,6 @@
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showToast('Media not supported');
-        setDiag('Mic API unsupported');
         return null;
       }
 
@@ -2125,17 +2094,15 @@
           const localVid = document.getElementById('localVideoPreview');
           if (localVid) localVid.srcObject = localMediaStream;
         }
-        setDiag(`Mic ready (${localMediaStream.getAudioTracks().length} tr)`);
         return localMediaStream;
-      } catch (e) {
+      } catch (_) {
         showToast('Please allow mic permission');
-        setDiag('Mic err: ' + (e?.message || 'denied'));
         return null;
       }
     }
 
     function closeSinglePeer(peerSocketId) {
-      delete pendingIceCandidates[peerSocketId];
+      delete iceQueue[peerSocketId];
       if (peerConnections[peerSocketId]) {
         try {
           peerConnections[peerSocketId].ontrack = null;
@@ -2157,26 +2124,28 @@
       Object.keys(peerConnections).forEach((id) => closeSinglePeer(id));
     }
 
-    async function flushQueuedIceCandidates(peerSocketId, pc) {
-      const queued = pendingIceCandidates[peerSocketId] || [];
-      pendingIceCandidates[peerSocketId] = [];
-      for (const cand of queued) {
+    async function flushIceQueue(peerSocketId, pc) {
+      const list = iceQueue[peerSocketId] || [];
+      iceQueue[peerSocketId] = [];
+      for (const c of list) {
         try {
-          await pc.addIceCandidate(new RTCIceCandidate(cand));
+          await pc.addIceCandidate(new RTCIceCandidate(c));
         } catch (_) {}
       }
     }
 
-    function attachRemoteAudioStream(peerSocketId, stream) {
-      const primAud = document.getElementById('primaryRemoteAudio');
-      if (primAud && activeCallSession) {
-        primAud.srcObject = stream;
-        primAud.muted = false;
-        primAud.volume = 1.0;
-        primAud.play()
-          .then(() => setDiag('Audio: PLAYING ✅'))
-          .catch((e) => setDiag('Tap screen to unmute: ' + (e?.message || '')));
-        return;
+    function playRemoteStream(peerSocketId, stream) {
+      if (activeCallSession) {
+        const callAud = document.getElementById('directCallAudio');
+        if (callAud) {
+          callAud.srcObject = stream;
+          callAud.muted = false;
+          callAud.volume = 1.0;
+          callAud.play()
+            .then(() => setDiag('Audio: PLAYING ✅'))
+            .catch(() => setDiag('Tap screen for audio'));
+          return;
+        }
       }
 
       let mediaEl = document.getElementById('media_' + peerSocketId);
@@ -2192,18 +2161,16 @@
       mediaEl.srcObject = stream;
       mediaEl.muted = false;
       mediaEl.volume = 1.0;
-      mediaEl.play()
-        .then(() => setDiag('Room Audio: PLAYING ✅'))
-        .catch(() => {});
+      mediaEl.play().catch(() => {});
     }
 
     function createPeerConnection(peerSocketId, isVideoCall = false) {
       closeSinglePeer(peerSocketId);
-      pendingIceCandidates[peerSocketId] = [];
+      iceQueue[peerSocketId] = [];
 
       const pc = new RTCPeerConnection(rtcConfig);
       peerConnections[peerSocketId] = pc;
-      setDiag('RTC: peer created');
+      setDiag('RTC: connecting');
 
       if (localMediaStream) {
         localMediaStream.getTracks().forEach((track) => {
@@ -2219,26 +2186,14 @@
       };
 
       pc.onconnectionstatechange = () => {
-        setDiag(`PC: ${pc.connectionState} | ICE: ${pc.iceConnectionState}`);
+        setDiag(`RTC: ${pc.connectionState}`);
       };
 
-      pc.oniceconnectionstatechange = async () => {
-        const st = pc.iceConnectionState;
-        setDiag(`PC: ${pc.connectionState} | ICE: ${st}`);
-        if (st === 'failed' || st === 'disconnected') {
-          try {
-            if (typeof pc.restartIce === 'function') {
-              pc.restartIce();
-            }
-            const offer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true });
-            await pc.setLocalDescription(offer);
-            socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
-          } catch (_) {}
-        }
+      pc.oniceconnectionstatechange = () => {
+        setDiag(`ICE: ${pc.iceConnectionState}`);
       };
 
       pc.ontrack = (event) => {
-        setDiag(`Track: ${event.track.kind} | ICE: ${pc.iceConnectionState}`);
         if (currentAudioChannel && currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
           return;
         }
@@ -2251,11 +2206,11 @@
             vid.srcObject = remoteStream;
             vid.muted = false;
             vid.volume = 1.0;
-            vid.play().then(() => setDiag('Video: playing')).catch((e) => setDiag('Video play err: ' + e.message));
+            vid.play().then(() => setDiag('Video: playing')).catch(() => {});
           }
           return;
         }
-        attachRemoteAudioStream(peerSocketId, remoteStream);
+        playRemoteStream(peerSocketId, remoteStream);
       };
 
       return pc;
@@ -2275,7 +2230,6 @@
       }
 
       joiningAudioChannel = channel;
-      setDiag('Joining audio...');
       try {
         const stream = await ensureLocalMedia(isVideoCall);
         if (!stream) return false;
@@ -2291,7 +2245,6 @@
           userId: me?._id,
           name: me?.name || 'User'
         });
-        setDiag('Joined channel, waiting peer');
         unlockRemoteAudioElements();
         setAudioBadge(isVideoCall ? 'Video Live' : (micEnabled ? 'Mic Live' : 'Mic Muted'), true);
         return true;
@@ -2585,7 +2538,7 @@
 
       try {
         btn.disabled = true;
-        statusEl.style.color = '#38bdf8';
+        statusEl.style.color = '#22d3ee';
         statusEl.textContent = '3s...';
 
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -2642,7 +2595,7 @@
 
         if (voicedFrames < 5 || pitches.length < 4) {
           femaleVoiceVerified = false;
-          statusEl.style.color = '#f43f5e';
+          statusEl.style.color = '#f87171';
           statusEl.textContent = 'Failed';
           return;
         }
@@ -2657,12 +2610,12 @@
           statusEl.textContent = `OK (${femaleVoiceScore} Hz)`;
         } else {
           femaleVoiceVerified = false;
-          statusEl.style.color = '#f43f5e';
+          statusEl.style.color = '#f87171';
           statusEl.textContent = `Failed (${femaleVoiceScore} Hz)`;
         }
       } catch (_) {
         btn.disabled = false;
-        statusEl.style.color = '#f43f5e';
+        statusEl.style.color = '#f87171';
         statusEl.textContent = 'Mic Denied';
       }
     }
@@ -2723,8 +2676,8 @@
         return `
           <div class="pack-item ${isSel ? 'selected-pack' : ''}" onclick="selectPack('${p.id}')" style="cursor:pointer;">
             <div>
-              <div style="font-weight:900; font-size:14px;">${p.coins} Coins <span style="font-size:10px; color:var(--amber);">${p.tag || ''}</span></div>
-              <div style="font-size:11px; color:var(--muted);">₹${p.rupees}</div>
+              <div style="font-weight:900; font-size:14px;">${p.coins} Coins <span style="font-size:10px; color:var(--gold);">${p.tag || ''}</span></div>
+              <div style="font-size:11px; color:var(--sub);">₹${p.rupees}</div>
             </div>
             <button type="button" class="pill-btn ${isSel ? 'live-pulse' : ''}">₹${p.rupees}</button>
           </div>
@@ -2764,7 +2717,6 @@
             if (data.appVersion) await checkAndApplyAutoUpdate(data.appVersion);
             me.coins = data.coins;
             me.earnedCoins = data.earnedCoins;
-            me.referralBonusRupees = data.referralBonusRupees;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
             refreshHeader();
@@ -3012,7 +2964,7 @@
         document.getElementById('profileFriendsCount').textContent = `${frnds.length}`;
 
         document.getElementById('profileFriendsList').innerHTML = !frnds.length
-          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
+          ? '<div style="font-size:12px; color:var(--sub);">—</div>'
           : frnds.map((p) => `
             <div class="person-card" onclick='openDmWith(${JSON.stringify(p)})' style="cursor:pointer;">
               <div style="display:flex; align-items:center; gap:9px;">
@@ -3111,8 +3063,8 @@
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
               <div style="font-weight:900; font-size:13px;">${r.roomType === 'rj' ? '🎧' : '🎙️'} ${r.title || ownerBadge}</div>
-              <div style="font-size:11px; color:var(--muted); margin-top:2px;">
-                <strong style="color:var(--amber);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
+              <div style="font-size:11px; color:var(--sub); margin-top:2px;">
+                <strong style="color:var(--gold);">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
               </div>
             </div>
             <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'Inside' : 'Join'}</span>
@@ -3361,13 +3313,13 @@
       if (isRjRoom) {
         const reqs = room.seatRequests || [];
         document.getElementById('rjRequestsListBox').innerHTML = !reqs.length
-          ? '<div style="font-size:11px; color:var(--muted);">—</div>'
+          ? '<div style="font-size:11px; color:var(--sub);">—</div>'
           : reqs.map((rq) => `
             <div class="user-row">
               <span><strong>${rq.name}</strong></span>
               ${isHostMe && me?.isRj
                 ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">Seat</button>`
-                : `<span style="font-size:11px; color:var(--amber);">•</span>`}
+                : `<span style="font-size:11px; color:var(--gold);">•</span>`}
             </div>
           `).join('');
       }
@@ -3560,7 +3512,7 @@
       }
 
       if (!list.length) {
-        box.innerHTML = '<div style="font-size:12px; color:var(--muted); padding:10px 0;">—</div>';
+        box.innerHTML = '<div style="font-size:12px; color:var(--sub); padding:10px 0;">—</div>';
       } else {
         box.innerHTML = list.map((p) => `
           <div class="inbox-row" onclick='openDmWith(${JSON.stringify(p)})'>
@@ -3570,8 +3522,8 @@
                 <div style="font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${p.name}
                 </div>
-                <div style="font-size:11px; color:var(--muted);">
-                  ${p.language || 'Hindi'} ${p.isFriend ? '• <span style="color:var(--sky); font-weight:800;">Friend</span>' : ''}
+                <div style="font-size:11px; color:var(--sub);">
+                  ${p.language || 'Hindi'} ${p.isFriend ? '• <span style="color:var(--aqua); font-weight:800;">Friend</span>' : ''}
                 </div>
               </div>
             </div>
@@ -3584,7 +3536,7 @@
       }
 
       if (!blockedPeople.length) {
-        bBox.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
+        bBox.innerHTML = '<div style="font-size:12px; color:var(--sub);">—</div>';
       } else {
         bBox.innerHTML = blockedPeople.map((p) => `
           <div class="person-card">
@@ -3900,7 +3852,7 @@
         const box = document.getElementById('maleRechargeHistoryBox');
         if (!box) return;
         if (!data.recharges || !data.recharges.length) {
-          box.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
+          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">—</div>';
           return;
         }
         box.innerHTML = data.recharges.map((r) => `
@@ -3908,7 +3860,7 @@
             <div>
               <strong>₹${r.rupees}</strong> (${r.coins}) • <strong>${r.utrRef}</strong>
             </div>
-            <span style="font-weight:800; color:${r.status === 'approved' ? '#10b981' : r.status === 'rejected' ? '#f43f5e' : '#f59e0b'};">
+            <span style="font-weight:800; color:${r.status === 'approved' ? '#10b981' : r.status === 'rejected' ? '#ef4444' : '#fbbf24'};">
               ${r.status.toUpperCase()}
             </span>
           </div>
@@ -3960,7 +3912,7 @@
         const box = document.getElementById('femaleWithdrawHistoryBox');
         if (!box) return;
         if (!data.withdrawals || !data.withdrawals.length) {
-          box.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
+          box.innerHTML = '<div style="font-size:12px; color:var(--sub);">—</div>';
           return;
         }
         box.innerHTML = data.withdrawals.map((w) => `
@@ -3968,7 +3920,7 @@
             <div>
               <strong>₹${w.rupeesAmount}</strong> (${w.coinsAmount}) • ${w.upiId}
             </div>
-            <span style="font-weight:800; color:${w.status === 'paid' ? '#10b981' : w.status === 'rejected' ? '#f43f5e' : '#f59e0b'};">
+            <span style="font-weight:800; color:${w.status === 'paid' ? '#10b981' : w.status === 'rejected' ? '#ef4444' : '#fbbf24'};">
               ${w.status.toUpperCase()}
             </span>
           </div>
@@ -4000,12 +3952,12 @@
         const recs = data.recharges || [];
         document.getElementById('adminRechargeCount').textContent = `${recs.length}`;
         document.getElementById('adminRechargesList').innerHTML = !recs.length
-          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
+          ? '<div style="font-size:12px; color:var(--sub);">—</div>'
           : recs.map((r) => `
             <div class="user-row">
               <div>
                 <strong>${r.userName}</strong> (${r.phone}) • <strong>₹${r.rupees} (${r.coins} Coins)</strong>
-                <div style="color:var(--sky); font-size:11px;">UTR: <strong>${r.utrRef}</strong> • ${r.status}</div>
+                <div style="color:var(--aqua); font-size:11px;">UTR: <strong>${r.utrRef}</strong> • ${r.status}</div>
               </div>
               ${r.status === 'pending' ? `
                 <div style="display:flex; gap:5px;">
@@ -4019,12 +3971,12 @@
         const wds = data.withdrawals || [];
         document.getElementById('adminWdCount').textContent = `${wds.length}`;
         document.getElementById('adminWithdrawalsList').innerHTML = !wds.length
-          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
+          ? '<div style="font-size:12px; color:var(--sub);">—</div>'
           : wds.map((w) => `
             <div class="user-row">
               <div>
                 <strong>${w.userName}</strong> (${w.phone}) • <strong>₹${w.rupeesAmount}</strong>
-                <div style="color:var(--sky); font-size:11px;">UPI: ${w.upiId} • ${w.status}</div>
+                <div style="color:var(--aqua); font-size:11px;">UPI: ${w.upiId} • ${w.status}</div>
               </div>
               ${w.status === 'pending' ? `
                 <div style="display:flex; gap:5px;">
@@ -4041,7 +3993,7 @@
           <div class="user-row">
             <div>
               <strong>${u.name}</strong> (${u.gender}${u.isRj ? ' • RJ' : ''}) • ${u.phone}
-              <div style="color:var(--muted); font-size:11px;">
+              <div style="color:var(--sub); font-size:11px;">
                 ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
               </div>
             </div>
@@ -4137,6 +4089,8 @@
       showToast('Saved');
     }
 
+    // ================= SOCKET & WEBRTC EVENTS =================
+
     socket.on('call:incoming', (data) => {
       if (!me || String(data.calleeId) !== String(me._id)) return;
       showIncomingRingModal(data);
@@ -4211,7 +4165,6 @@
     socket.on('webrtc:existing_peers', async ({ peers }) => {
       if (!currentAudioChannel || !Array.isArray(peers)) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      setDiag(`Peers found: ${peers.length}`);
       const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
       if (!localMediaStream) await ensureLocalMedia(isVid);
       for (const peerSocketId of peers) {
@@ -4219,44 +4172,38 @@
         const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: isVid });
         await pc.setLocalDescription(offer);
         socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
-        setDiag('Offer sent');
       }
     });
 
     socket.on('webrtc:peer_joined', async ({ socketId }) => {
       if (!currentAudioChannel || !socketId || socketId === socket.id) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      setDiag('Peer joined');
       const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
       if (!localMediaStream) await ensureLocalMedia(isVid);
       const pc = createPeerConnection(socketId, isVid);
       const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: isVid });
       await pc.setLocalDescription(offer);
       socket.emit('webrtc:offer', { to: socketId, offer, fromName: me?.name || 'User' });
-      setDiag('Offer sent');
     });
 
     socket.on('webrtc:offer', async ({ from, offer }) => {
       if (!currentAudioChannel || !from || !offer) return;
       if (currentAudioChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) return;
-      setDiag('Offer received');
       const isVid = Boolean(activeCallSession && activeCallSession.callType === 'video');
       if (!localMediaStream) await ensureLocalMedia(isVid);
       const pc = createPeerConnection(from, isVid);
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
-      await flushQueuedIceCandidates(from, pc);
+      await flushIceQueue(from, pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       socket.emit('webrtc:answer', { to: from, answer });
-      setDiag('Answer sent');
     });
 
     socket.on('webrtc:answer', async ({ from, answer }) => {
       const pc = peerConnections[from];
       if (pc && answer) {
-        setDiag('Answer received');
         await pc.setRemoteDescription(new RTCSessionDescription(answer));
-        await flushQueuedIceCandidates(from, pc);
+        await flushIceQueue(from, pc);
       }
     });
 
@@ -4268,8 +4215,8 @@
           await pc.addIceCandidate(new RTCIceCandidate(candidate));
         } catch (_) {}
       } else {
-        if (!pendingIceCandidates[from]) pendingIceCandidates[from] = [];
-        pendingIceCandidates[from].push(candidate);
+        if (!iceQueue[from]) iceQueue[from] = [];
+        iceQueue[from].push(candidate);
       }
     });
 
