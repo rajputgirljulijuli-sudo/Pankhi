@@ -752,6 +752,19 @@
   <div id="toastBanner" class="toast-banner hidden"></div>
   <div id="remoteMediaContainer" style="display:none;"></div>
 
+  <!-- Browser Room Link Gate (Blocks room/chat/call on regular mobile browser; requires APK) -->
+  <div id="browserApkGatePanel" class="wrap hidden">
+    <div class="panel" style="text-align:center; margin-top:24px;">
+      <div style="font-size:36px; margin-bottom:10px;">📲</div>
+      <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Pankhi APK Required</div>
+      <div style="font-size:13px; color:var(--sub); line-height:1.5; margin-bottom:16px;">
+        Room links open inside the Pankhi Android app. If you already have the APK installed, open the link in Pankhi app; otherwise download the APK below.
+      </div>
+      <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px;" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
+      <button type="button" class="pill-btn" onclick="copyApkDownloadLink()">📋 Copy APK Link</button>
+    </div>
+  </div>
+
   <!-- Incoming Call Ringing Modal -->
   <div id="incomingCallModal" class="ring-modal hidden">
     <div class="ring-card">
@@ -777,7 +790,7 @@
     </div>
   </div>
 
-  <div class="wrap">
+  <div class="wrap" id="mainAppContainer">
     <div class="header">
       <div class="logo-group">
         <div class="dp-circle" id="headerDpBox">P</div>
@@ -1040,11 +1053,11 @@
       </div>
     </div>
 
-    <!-- Screen 3: Wallet, Referrals & Direct APK Link -->
+    <!-- Screen 3: Wallet & Single Download Link -->
     <div id="screenWallet" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span id="refHeading">Refer & Earn</span>
+          <span id="refHeading">Refer & Download</span>
           <span style="font-size:11px; color:var(--gold);" id="referralRewardLabel">50 Coins / ₹50</span>
         </div>
         <div style="font-size:12px; color:var(--sub); margin-bottom:6px;" id="referralRuleText">
@@ -1053,18 +1066,9 @@
         <div style="font-size:12px; font-weight:800; color:var(--aqua); margin-bottom:8px;">
           <span id="refCountLabel">Total Referrals</span>: <span id="referredCountDisplay">0</span>
         </div>
-        <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <input type="text" id="myReferralLinkField" readonly />
-          <button type="button" class="pill-btn live-pulse" onclick="copyReferralLink()">📋 Copy</button>
-        </div>
-
-        <div style="font-size:12px; font-weight:800; color:var(--gold); margin-bottom:6px;">
-          Direct APK Download Link (Pankhi-Latest.apk)
-        </div>
         <div style="display:flex; gap:6px; align-items:center;">
-          <input type="text" id="directApkLinkField" readonly value="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk" />
-          <button type="button" class="pill-btn" onclick="copyApkDownloadLink()">📋 Copy</button>
-          <a class="pill-btn live-pulse" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ APK</a>
+          <input type="text" id="myReferralLinkField" readonly value="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk" />
+          <button type="button" class="pill-btn live-pulse" onclick="copyApkDownloadLink()">📋 Copy</button>
         </div>
       </div>
 
@@ -1268,6 +1272,49 @@
 
   <script>
     const DIRECT_APK_URL = 'https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk';
+    const CLIENT_VERSION_KEY = 'pankhi_client_ver';
+    const DEFAULT_REF_ID = '6b190e70512bdef8cfe3e0d1';
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const isSecretAdminUrl = urlParams.get('admin') === '1';
+    const incomingRoomParam = urlParams.get('room') || '';
+    const incomingRefParam = urlParams.get('ref') || '';
+
+    // Detect if opened inside Android WebView / APK wrapper vs normal mobile browser
+    const uaStr = String(navigator.userAgent || '');
+    const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
+    const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
+
+    if (incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl) {
+      document.getElementById('mainAppContainer').classList.add('hidden');
+      document.getElementById('browserApkGatePanel').classList.remove('hidden');
+    }
+
+    if (incomingRefParam) {
+      localStorage.setItem('pankhi_ref_by', incomingRefParam);
+    } else if (!localStorage.getItem('pankhi_ref_by')) {
+      localStorage.setItem('pankhi_ref_by', DEFAULT_REF_ID);
+    }
+    const activeReferrerId = incomingRefParam || localStorage.getItem('pankhi_ref_by') || DEFAULT_REF_ID;
+
+    async function checkAndApplyAutoUpdate(serverVersion) {
+      if (!serverVersion) return;
+      const savedVer = localStorage.getItem(CLIENT_VERSION_KEY);
+      if (!savedVer) {
+        localStorage.setItem(CLIENT_VERSION_KEY, serverVersion);
+        return;
+      }
+      if (savedVer !== serverVersion) {
+        localStorage.setItem(CLIENT_VERSION_KEY, serverVersion);
+        if ('caches' in window) {
+          try {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          } catch (_) {}
+        }
+        window.location.replace(window.location.pathname + window.location.search);
+      }
+    }
 
     const SUPPORTED_LANGUAGES = [
       { code: 'en', label: 'English' },
@@ -1491,15 +1538,6 @@
     ];
 
     const socket = io({ reconnection: true, reconnectionAttempts: Infinity, reconnectionDelay: 600 });
-    const urlParams = new URLSearchParams(window.location.search);
-    const isSecretAdminUrl = urlParams.get('admin') === '1';
-    const incomingRoomParam = urlParams.get('room') || '';
-    const incomingRefParam = urlParams.get('ref') || '';
-
-    if (incomingRefParam) {
-      localStorage.setItem('pankhi_ref_by', incomingRefParam);
-    }
-    const activeReferrerId = incomingRefParam || localStorage.getItem('pankhi_ref_by') || '';
 
     function getOrCreateDeviceId() {
       let id = localStorage.getItem('pankhi_device_id');
@@ -1524,7 +1562,7 @@
     let currentHubTab = 'voice';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
-    let activeRoomOpened = Boolean(incomingRoomParam);
+    let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl);
     let room = {
       roomId: 'pankhi-main-room',
       roomType: 'voice',
@@ -1575,6 +1613,21 @@
     const rtcConfig = {
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
     };
+
+    function resetRoomClientState(nextRoomId = '') {
+      currentRoomId = nextRoomId;
+      room = {
+        roomId: nextRoomId || 'pankhi-main-room',
+        roomType: 'voice',
+        title: '',
+        hostSeats: [null, null],
+        seats: Array(6).fill(null),
+        seatRequests: [],
+        messages: []
+      };
+      const streamEl = document.getElementById('chatStream');
+      if (streamEl) streamEl.innerHTML = '';
+    }
 
     function showToast(text) {
       const el = document.getElementById('toastBanner');
@@ -2146,14 +2199,8 @@
       copyTextToClipboard(upi, 'UPI ID');
     }
 
-    function copyReferralLink() {
-      const field = document.getElementById('myReferralLinkField');
-      if (!field || !field.value) return;
-      copyTextToClipboard(field.value, 'Referral link');
-    }
-
     function copyApkDownloadLink() {
-      copyTextToClipboard(DIRECT_APK_URL, 'APK link');
+      copyTextToClipboard(DIRECT_APK_URL, 'Download link');
     }
 
     function shareCurrentRoomLink() {
@@ -2189,6 +2236,7 @@
         const res = await fetch('/api/config');
         const data = await res.json();
         if (data.success) {
+          if (data.appVersion) await checkAndApplyAutoUpdate(data.appVersion);
           appConfig = data;
           freeMode = Boolean(data.freeMode);
           renderPacksUI();
@@ -2212,6 +2260,7 @@
           });
           const data = await res.json();
           if (data.success && me) {
+            if (data.appVersion) await checkAndApplyAutoUpdate(data.appVersion);
             me.coins = data.coins;
             me.earnedCoins = data.earnedCoins;
             me.referralBonusRupees = data.referralBonusRupees;
@@ -2240,7 +2289,7 @@
 
       const refInp = document.getElementById('myReferralLinkField');
       if (refInp) {
-        refInp.value = `${window.location.origin}/?ref=${encodeURIComponent(me._id)}`;
+        refInp.value = DIRECT_APK_URL;
       }
       const refCntEl = document.getElementById('referredCountDisplay');
       if (refCntEl) refCntEl.textContent = `${me.referredCount || 0}`;
@@ -2299,15 +2348,15 @@
       refreshHeader();
       renderPacksUI();
 
-      if (incomingRoomParam) {
+      if (incomingRoomParam && !(isNormalMobileBrowser && !isSecretAdminUrl)) {
         activeRoomOpened = true;
-        currentRoomId = incomingRoomParam;
+        resetRoomClientState(incomingRoomParam);
         document.getElementById('voiceRoomsSection').classList.remove('hidden');
         document.getElementById('activeRoomStagePanel').classList.remove('hidden');
-        socket.emit('room:join', { roomId: currentRoomId });
+        socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
       } else {
         activeRoomOpened = false;
-        currentRoomId = '';
+        resetRoomClientState('');
         document.getElementById('voiceRoomsSection').classList.add('hidden');
         document.getElementById('activeRoomStagePanel').classList.add('hidden');
       }
@@ -2411,7 +2460,7 @@
       localStorage.removeItem(SESSION_KEY);
       me = null;
       activeRoomOpened = false;
-      currentRoomId = '';
+      resetRoomClientState('');
       document.getElementById('logoutBtn').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'none';
       ['screenRoom', 'screenPeople', 'screenWallet', 'screenProfile'].forEach((id) => {
@@ -2597,12 +2646,14 @@
         leaveAudioChannel();
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
       }
-      currentRoomId = roomId;
+      stopAllBillingTimers();
+      leaveAudioChannel();
+      resetRoomClientState(roomId);
       activeRoomOpened = true;
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
+      drawRoom();
       renderLiveRoomsList();
-      socket.emit('room:join', { roomId });
-      showToast('Opening room...');
+      socket.emit('room:join', { roomId, userId: me?._id });
     }
 
     function exitCurrentRoom() {
@@ -2612,7 +2663,7 @@
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
       }
       activeRoomOpened = false;
-      currentRoomId = '';
+      resetRoomClientState('');
       document.getElementById('activeRoomStagePanel').classList.add('hidden');
       renderLiveRoomsList();
       showToast('Exited room');
@@ -2629,6 +2680,7 @@
       const finalTitle = customName || (isRjMode ? `${me.name} RJ Show` : `${me.name} Room`);
       stopAllBillingTimers();
       leaveAudioChannel();
+      resetRoomClientState('');
       activeRoomOpened = true;
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       socket.emit('room:create', {
@@ -2757,7 +2809,7 @@
       drawRoom();
       showToast(`Seated on Host #${hIdx + 1}`);
 
-      socket.emit('room:join', { roomId: currentRoomId });
+      socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
       socket.emit('room:become_host', {
         roomId: currentRoomId,
         hostSeatIndex: hIdx,
@@ -2795,7 +2847,7 @@
       drawRoom();
       showToast(`Seated on #${i + 1}`);
 
-      socket.emit('room:join', { roomId: currentRoomId });
+      socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
       socket.emit('room:take_seat', {
         roomId: currentRoomId,
         seatIndex: i,
@@ -3717,7 +3769,7 @@
       if (me?._id) {
         socket.emit('user:online', { userId: me._id });
         if (activeRoomOpened && currentRoomId) {
-          socket.emit('room:join', { roomId: currentRoomId });
+          socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
         }
         if (currentAudioChannel && (!currentAudioChannel.startsWith('audio_') || amISeatedInCurrentRoom())) {
           socket.emit('webrtc:join_audio', { channel: currentAudioChannel, userId: me._id, name: me.name });
@@ -3771,8 +3823,8 @@
     });
 
     socket.on('room:switched', (newRoom) => {
+      if (!newRoom || !activeRoomOpened) return;
       currentRoomId = newRoom.roomId;
-      activeRoomOpened = true;
       room = newRoom;
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
@@ -3870,7 +3922,8 @@
       }
     });
 
-    socket.on('config:updated', (cfg) => {
+    socket.on('config:updated', async (cfg) => {
+      if (cfg?.appVersion) await checkAndApplyAutoUpdate(cfg.appVersion);
       freeMode = Boolean(cfg.freeMode);
       appConfig = {
         ...appConfig,
@@ -3889,7 +3942,9 @@
 
     (async () => {
       await fetchPublicConfig();
-      await tryAutoLoginOnLoad();
+      if (!(incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl)) {
+        await tryAutoLoginOnLoad();
+      }
     })();
   </script>
 </body>
