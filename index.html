@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b0e1d" />
+  <meta name="theme-color" content="#090d1e" />
   <title>Pankhi — Live Voice Club & Calls</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
-      --bg-dark: #070914;
-      --bg-mid: #10152b;
+      --bg-dark: #060813;
+      --bg-mid: #10162f;
       --glass: rgba(255, 255, 255, 0.055);
       --glass-strong: rgba(255, 255, 255, 0.1);
       --line: rgba(255, 255, 255, 0.13);
@@ -244,7 +244,7 @@
       border-radius: 14px;
       border: 1px solid var(--line);
       background: rgba(7, 9, 20, 0.78);
-      color: var(--ink);
+      color: var(--text);
       font-size: 14px;
       outline: none;
     }
@@ -871,7 +871,7 @@
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
   <div id="remoteMediaContainer" style="display:none;">
-    <audio id="directCallAudio" autoplay playsinline></audio>
+    <audio id="callRemoteAudio" autoplay playsinline></audio>
   </div>
 
   <!-- Browser Room Link Gate -->
@@ -1844,14 +1844,32 @@
     const peerConnections = {};
     const iceQueue = {};
 
-    // Clean STUN-only config (no TURN)
     const rtcConfig = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        {
+          urls: 'turn:global.relay.metered.ca:80',
+          username: '9212882b4a224592eed97811',
+          credential: 'WOi/dFNv8LBNXQai'
+        },
+        {
+          urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+          username: '9212882b4a224592eed97811',
+          credential: 'WOi/dFNv8LBNXQai'
+        },
+        {
+          urls: 'turn:global.relay.metered.ca:443',
+          username: '9212882b4a224592eed97811',
+          credential: 'WOi/dFNv8LBNXQai'
+        },
+        {
+          urls: 'turns:global.relay.metered.ca:443?transport=tcp',
+          username: '9212882b4a224592eed97811',
+          credential: 'WOi/dFNv8LBNXQai'
+        }
       ],
-      iceCandidatePoolSize: 2
+      iceCandidatePoolSize: 4
     };
 
     function setDiag(msg) {
@@ -2013,11 +2031,14 @@
     }
 
     function unlockRemoteAudioElements() {
+      if (window.PankhiAndroid && typeof window.PankhiAndroid.forceSpeakerAudio === 'function') {
+        try { window.PankhiAndroid.forceSpeakerAudio(); } catch (_) {}
+      }
       document.querySelectorAll('#remoteMediaContainer audio, #remoteMediaContainer video').forEach((el) => {
         el.muted = false;
         el.volume = 1.0;
         if (el.srcObject) {
-          el.play().catch(() => {});
+          el.play().then(() => setDiag('Audio: PLAYING ✅')).catch(() => {});
         }
       });
     }
@@ -2050,7 +2071,7 @@
       if (localVid) localVid.srcObject = null;
       const remoteVid = document.getElementById('remoteVideoPlayer');
       if (remoteVid) remoteVid.srcObject = null;
-      const callAud = document.getElementById('directCallAudio');
+      const callAud = document.getElementById('callRemoteAudio');
       if (callAud) callAud.srcObject = null;
     }
 
@@ -2095,8 +2116,9 @@
           if (localVid) localVid.srcObject = localMediaStream;
         }
         return localMediaStream;
-      } catch (_) {
+      } catch (e) {
         showToast('Please allow mic permission');
+        setDiag('Mic err: ' + (e?.message || 'denied'));
         return null;
       }
     }
@@ -2134,17 +2156,16 @@
       }
     }
 
-    function playRemoteStream(peerSocketId, stream) {
+    function attachRemoteAudio(peerSocketId, stream) {
       if (activeCallSession) {
-        const callAud = document.getElementById('directCallAudio');
+        const callAud = document.getElementById('callRemoteAudio');
         if (callAud) {
           callAud.srcObject = stream;
           callAud.muted = false;
           callAud.volume = 1.0;
           callAud.play()
             .then(() => setDiag('Audio: PLAYING ✅'))
-            .catch(() => setDiag('Tap screen for audio'));
-          return;
+            .catch(() => setDiag('Tap screen to play audio'));
         }
       }
 
@@ -2161,7 +2182,9 @@
       mediaEl.srcObject = stream;
       mediaEl.muted = false;
       mediaEl.volume = 1.0;
-      mediaEl.play().catch(() => {});
+      mediaEl.play()
+        .then(() => { if (!activeCallSession) setDiag('Room Audio: PLAYING ✅'); })
+        .catch(() => {});
     }
 
     function createPeerConnection(peerSocketId, isVideoCall = false) {
@@ -2186,11 +2209,22 @@
       };
 
       pc.onconnectionstatechange = () => {
-        setDiag(`RTC: ${pc.connectionState}`);
+        setDiag(`PC: ${pc.connectionState} | ICE: ${pc.iceConnectionState}`);
       };
 
-      pc.oniceconnectionstatechange = () => {
-        setDiag(`ICE: ${pc.iceConnectionState}`);
+      pc.oniceconnectionstatechange = async () => {
+        const st = pc.iceConnectionState;
+        setDiag(`PC: ${pc.connectionState} | ICE: ${st}`);
+        if (st === 'failed' || st === 'disconnected') {
+          try {
+            if (typeof pc.restartIce === 'function') {
+              pc.restartIce();
+            }
+            const offer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true });
+            await pc.setLocalDescription(offer);
+            socket.emit('webrtc:offer', { to: peerSocketId, offer, fromName: me?.name || 'User' });
+          } catch (_) {}
+        }
       };
 
       pc.ontrack = (event) => {
@@ -2210,7 +2244,7 @@
           }
           return;
         }
-        playRemoteStream(peerSocketId, remoteStream);
+        attachRemoteAudio(peerSocketId, remoteStream);
       };
 
       return pc;
@@ -4088,8 +4122,6 @@
       refreshHeader();
       showToast('Saved');
     }
-
-    // ================= SOCKET & WEBRTC EVENTS =================
 
     socket.on('call:incoming', (data) => {
       if (!me || String(data.calleeId) !== String(me._id)) return;
