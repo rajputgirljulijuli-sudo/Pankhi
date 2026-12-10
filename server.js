@@ -7,6 +7,13 @@ const cors = require('cors');
 const crypto = require('crypto');
 const path = require('path');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
+const {
+  DEFAULT_GATEWAY_URL,
+  normalizeIndianPhone,
+  generateSixDigitOtp,
+  hashOtpCode,
+  sendOtpWithRetry
+} = require('./smsGateway');
 
 const app = express();
 const server = http.createServer(app);
@@ -24,10 +31,19 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.4';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.5';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
+
+const SMS_GATEWAY_URL = process.env.SMS_GATEWAY_URL || DEFAULT_GATEWAY_URL;
+const SMS_GATEWAY_API_KEY = process.env.SMS_GATEWAY_API_KEY || '';
+const OTP_SECRET = process.env.OTP_SECRET || process.env.AGORA_APP_CERTIFICATE || 'pankhi-otp-secret';
+const OTP_EXPIRY_MS = Number(process.env.OTP_EXPIRY_MS || 5 * 60 * 1000);
+const OTP_RESEND_COOLDOWN_MS = Number(process.env.OTP_RESEND_COOLDOWN_MS || 45 * 1000);
+const OTP_MAX_SENDS_PER_HOUR = Number(process.env.OTP_MAX_SENDS_PER_HOUR || 5);
+const OTP_MAX_VERIFY_ATTEMPTS = Number(process.env.OTP_MAX_VERIFY_ATTEMPTS || 5);
+const REQUIRE_OTP_FOR_SIGNUP = String(process.env.REQUIRE_OTP_FOR_SIGNUP || 'true').toLowerCase() !== 'false';
 
 if (!MONGO_URI) {
   console.error('❌ MONGO_URI missing in environment variables');
@@ -129,6 +145,8 @@ function getBotProfileById(id) {
 }
 
 const botReplyCountMap = new Map();
+const memOtpStore = new Map();
+const memSmsLogs = [];
 
 // ================= MONGOOSE MODELS =================
 
@@ -223,6 +241,126 @@ const configSchema = new mongoose.Schema({
 
 const AppConfig = mongoose.model('AppConfig', configSchema);
 
+const otpChallengeSchema = new mongoose.Schema({
+  phone: { type: String, required: true, unique: true, index: true },
+  deviceId: { type: String, default: '' },
+  otpHash: { type: String, default: '' },
+  expiresAt: { type: Number, default: 0 },
+  attempts: { type: Number, default: 0 },
+  verified: { type: Boolean, default: false },
+  verifiedAt: { type: Number, default: 0 },
+  consumed: { type: Boolean, default: false },
+  lastSentAt: { type: Number, default: 0 },
+  sendHistory: [{ type: Number }],
+  lastGatewaySmsId: { type: String, default: '' },
+  lastStatus: { type: String, default: 'none' }
+}, { timestamps: true });
+
+const OtpChallenge = mongoose.model('OtpChallenge', otpChallengeSchema);
+
+const smsLogSchema = new mongoose.Schema({
+  phone: { type: String, required: true, index: true },
+  deviceId: { type: String, default: '' },
+  gatewaySmsId: { type: String, default: '' },
+  status: { type: String, required: true }, // queued | sent | failed | blocked | verified
+  attempts: { type: Number, default: 1 },
+  error: { type: String, default: '' }
+}, { timestamps: true });
+
+const SmsLog = mongoose.model('SmsLog', smsLogSchema);
+
+// ================= OTP & SMS LOG HELPERS =================
+
+function isDbReady() {
+  return mongoose.connection.readyState === 1;
+}
+
+async function recordSmsLog(entry) {
+  const doc = {
+    phone: String(entry.phone || ''),
+    deviceId: String(entry.deviceId || ''),
+    gatewaySmsId: String(entry.gatewaySmsId || ''),
+    status: String(entry.status || 'unknown'),
+    attempts: Number(entry.attempts || 1),
+    error: String(entry.error || ''),
+    createdAt: new Date()
+  };
+
+  memSmsLogs.unshift(doc);
+  if (memSmsLogs.length > 200) memSmsLogs.length = 200;
+
+  if (isDbReady()) {
+    try {
+      await SmsLog.create(doc);
+    } catch (_) {}
+  }
+}
+
+async function getOrInitOtpChallenge(phone, deviceId = '') {
+  if (isDbReady()) {
+    let ch = await OtpChallenge.findOne({ phone });
+    if (!ch) {
+      ch = await OtpChallenge.create({ phone, deviceId: String(deviceId || ''), sendHistory: [] });
+    }
+    return ch;
+  }
+
+  let ch = memOtpStore.get(phone);
+  if (!ch) {
+    ch = {
+      phone,
+      deviceId: String(deviceId || ''),
+      otpHash: '',
+      expiresAt: 0,
+      attempts: 0,
+      verified: false,
+      verifiedAt: 0,
+      consumed: false,
+      lastSentAt: 0,
+      sendHistory: [],
+      lastGatewaySmsId: '',
+      lastStatus: 'none'
+    };
+    memOtpStore.set(phone, ch);
+  }
+  return ch;
+}
+
+async function saveOtpChallenge(ch) {
+  if (isDbReady() && typeof ch.save === 'function') {
+    await ch.save();
+  }
+}
+
+async function checkIsOtpVerifiedForSignup(rawPhone, rawDeviceId = '') {
+  if (!REQUIRE_OTP_FOR_SIGNUP) return true;
+  const phone = normalizeIndianPhone(rawPhone);
+  if (!phone) return false;
+
+  const ch = isDbReady()
+    ? await OtpChallenge.findOne({ phone })
+    : memOtpStore.get(phone);
+
+  if (!ch || !ch.verified || ch.consumed) return false;
+  if (Date.now() > Number(ch.expiresAt || 0) + 10 * 60 * 1000) return false;
+  if (ch.deviceId && rawDeviceId && String(ch.deviceId) !== String(rawDeviceId)) return false;
+  return true;
+}
+
+async function markOtpConsumed(rawPhone) {
+  const phone = normalizeIndianPhone(rawPhone);
+  if (!phone) return;
+  if (isDbReady()) {
+    await OtpChallenge.findOneAndUpdate({ phone }, { $set: { consumed: true, verified: false } });
+  } else {
+    const ch = memOtpStore.get(phone);
+    if (ch) {
+      ch.consumed = true;
+      ch.verified = false;
+    }
+  }
+}
+
 // ================= HELPERS =================
 
 function safeUserPayload(u) {
@@ -232,7 +370,7 @@ function safeUserPayload(u) {
 }
 
 async function getConfig() {
-  if (mongoose.connection.readyState !== 1) {
+  if (!isDbReady()) {
     return {
       freeMode: false,
       adminUpiId: '',
@@ -250,7 +388,7 @@ async function getConfig() {
 }
 
 async function addSystemSavings(coins) {
-  if (!coins || coins <= 0 || mongoose.connection.readyState !== 1) return;
+  if (!coins || coins <= 0 || !isDbReady()) return;
   await AppConfig.findOneAndUpdate(
     { key: 'main' },
     { $inc: { systemSavedCoins: coins } },
@@ -447,7 +585,7 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipEmit = false) {
 
 async function pruneStaleUsers() {
   cleanupEmptyDynamicRooms();
-  if (mongoose.connection.readyState !== 1) return;
+  if (!isDbReady()) return;
   const cutoff = new Date(Date.now() - 25000);
   try {
     const stale = await User.find({ isOnline: true, lastSeen: { $lt: cutoff } }).select('_id');
@@ -462,7 +600,7 @@ async function pruneStaleUsers() {
 setInterval(pruneStaleUsers, 12000);
 
 setInterval(async () => {
-  if (mongoose.connection.readyState !== 1) return;
+  if (!isDbReady()) return;
   try {
     const cfg = await getConfig();
     if (cfg.freeMode) return;
@@ -528,7 +666,9 @@ app.get('/api/health', async (req, res) => {
     app: 'Pankhi',
     appVersion: APP_VERSION,
     freeMode: cfg.freeMode,
-    dbConnected: mongoose.connection.readyState === 1
+    otpRequiredForSignup: REQUIRE_OTP_FOR_SIGNUP,
+    smsGatewayConfigured: Boolean(SMS_GATEWAY_API_KEY),
+    dbConnected: isDbReady()
   });
 });
 
@@ -540,6 +680,7 @@ app.get('/api/config', async (req, res) => {
     agoraAppId: AGORA_APP_ID,
     initialFreeCoins: INITIAL_FREE_COINS,
     freeMode: cfg.freeMode,
+    otpRequiredForSignup: REQUIRE_OTP_FOR_SIGNUP,
     adminUpiId: cfg.adminUpiId,
     adminPayeeName: cfg.adminPayeeName,
     paymentNote: cfg.paymentNote,
@@ -567,6 +708,185 @@ app.post('/api/agora/token', (req, res) => {
   }
 });
 
+// ================= OTP SEND & VERIFY ROUTES =================
+
+app.post('/api/auth/send-otp', async (req, res) => {
+  try {
+    const phone = normalizeIndianPhone(req.body?.phone);
+    const deviceId = String(req.body?.deviceId || '').trim();
+
+    if (!phone) {
+      return res.status(400).json({ success: false, error: 'सही 10 अंकों का मोबाइल नंबर डालें' });
+    }
+
+    const existingUser = await User.findOne({ phone });
+    if (existingUser && existingUser.isBanned) {
+      return res.status(403).json({ success: false, error: 'यह अकाउंट सस्पेंड है।' });
+    }
+
+    const now = Date.now();
+    const ch = await getOrInitOtpChallenge(phone, deviceId);
+
+    if (ch.lastSentAt && now - Number(ch.lastSentAt) < OTP_RESEND_COOLDOWN_MS) {
+      const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - (now - Number(ch.lastSentAt))) / 1000);
+      return res.status(429).json({
+        success: false,
+        retryAfterSec: waitSec,
+        error: `कृपया ${waitSec} सेकंड बाद दोबारा OTP भेजें`
+      });
+    }
+
+    const oneHourAgo = now - 60 * 60 * 1000;
+    const recentSends = (ch.sendHistory || []).filter((ts) => Number(ts) >= oneHourAgo);
+    if (recentSends.length >= OTP_MAX_SENDS_PER_HOUR) {
+      await recordSmsLog({
+        phone,
+        deviceId,
+        status: 'blocked',
+        error: 'Hourly OTP rate limit exceeded'
+      });
+      return res.status(429).json({
+        success: false,
+        error: 'इस नंबर पर 1 घंटे की OTP सीमा पूरी हो गई है'
+      });
+    }
+
+    const otpCode = generateSixDigitOtp();
+    const message = `Your Pankhi OTP is ${otpCode}. Valid for 5 minutes.`;
+
+    const sendRes = await sendOtpWithRetry({
+      phone,
+      message,
+      gatewayUrl: SMS_GATEWAY_URL,
+      apiKey: SMS_GATEWAY_API_KEY
+    }, 2);
+
+    if (!sendRes.ok) {
+      ch.lastStatus = 'failed';
+      await saveOtpChallenge(ch);
+      await recordSmsLog({
+        phone,
+        deviceId,
+        status: 'failed',
+        attempts: sendRes.attempts,
+        error: sendRes.error
+      });
+      return res.status(502).json({
+        success: false,
+        error: 'OTP भेजने में समस्या आई, कृपया थोड़ी देर बाद फिर प्रयास करें'
+      });
+    }
+
+    ch.deviceId = deviceId || ch.deviceId || '';
+    ch.otpHash = hashOtpCode(phone, otpCode, OTP_SECRET);
+    ch.expiresAt = now + OTP_EXPIRY_MS;
+    ch.attempts = 0;
+    ch.verified = false;
+    ch.verifiedAt = 0;
+    ch.consumed = false;
+    ch.lastSentAt = now;
+    ch.sendHistory = [...recentSends, now];
+    ch.lastGatewaySmsId = sendRes.gatewaySmsId || '';
+    ch.lastStatus = sendRes.status || 'pending';
+    await saveOtpChallenge(ch);
+
+    await recordSmsLog({
+      phone,
+      deviceId,
+      gatewaySmsId: sendRes.gatewaySmsId || '',
+      status: sendRes.status || 'pending',
+      attempts: sendRes.attempts
+    });
+
+    return res.json({
+      success: true,
+      phone,
+      expiresInSec: Math.floor(OTP_EXPIRY_MS / 1000),
+      resendAfterSec: Math.floor(OTP_RESEND_COOLDOWN_MS / 1000),
+      message: 'OTP आपके मोबाइल नंबर पर भेज दिया गया है'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'OTP send failed' });
+  }
+});
+
+app.post('/api/auth/verify-otp', async (req, res) => {
+  try {
+    const phone = normalizeIndianPhone(req.body?.phone);
+    const otp = String(req.body?.otp || '').trim();
+    const deviceId = String(req.body?.deviceId || '').trim();
+
+    if (!phone || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ success: false, error: '6 अंकों का सही OTP डालें' });
+    }
+
+    const ch = isDbReady()
+      ? await OtpChallenge.findOne({ phone })
+      : memOtpStore.get(phone);
+
+    if (!ch || !ch.otpHash || !ch.expiresAt) {
+      return res.status(400).json({ success: false, error: 'पहले इस नंबर पर OTP मँगवाएं' });
+    }
+
+    const now = Date.now();
+    if (now > Number(ch.expiresAt)) {
+      ch.otpHash = '';
+      ch.lastStatus = 'expired';
+      await saveOtpChallenge(ch);
+      return res.status(400).json({ success: false, error: 'OTP एक्सपायर हो गया है, कृपया Resend करें' });
+    }
+
+    if ((ch.attempts || 0) >= OTP_MAX_VERIFY_ATTEMPTS) {
+      ch.otpHash = '';
+      ch.lastStatus = 'locked';
+      await saveOtpChallenge(ch);
+      return res.status(429).json({ success: false, error: 'बहुत बार गलत OTP डाला गया, नया OTP मँगवाएं' });
+    }
+
+    const expectedHash = String(ch.otpHash);
+    const actualHash = hashOtpCode(phone, otp, OTP_SECRET);
+    const matched =
+      expectedHash.length === actualHash.length &&
+      crypto.timingSafeEqual(Buffer.from(expectedHash, 'hex'), Buffer.from(actualHash, 'hex'));
+
+    if (!matched) {
+      ch.attempts = (ch.attempts || 0) + 1;
+      await saveOtpChallenge(ch);
+      const remaining = Math.max(0, OTP_MAX_VERIFY_ATTEMPTS - ch.attempts);
+      return res.status(400).json({
+        success: false,
+        error: `गलत OTP है (${remaining} प्रयास शेष)`
+      });
+    }
+
+    ch.verified = true;
+    ch.verifiedAt = now;
+    ch.consumed = false;
+    ch.otpHash = '';
+    if (deviceId) ch.deviceId = deviceId;
+    ch.lastStatus = 'verified';
+    await saveOtpChallenge(ch);
+
+    await recordSmsLog({
+      phone,
+      deviceId: ch.deviceId || deviceId,
+      gatewaySmsId: ch.lastGatewaySmsId || '',
+      status: 'verified'
+    });
+
+    return res.json({
+      success: true,
+      phone,
+      verified: true,
+      message: 'OTP सफलतापूर्वक वेरिफ़ाई हो गया'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message || 'OTP verification failed' });
+  }
+});
+
+// ================= AUTH ENTER =================
+
 app.post('/api/auth/enter', async (req, res) => {
   try {
     const {
@@ -574,7 +894,8 @@ app.post('/api/auth/enter', async (req, res) => {
       preferredLanguage, deviceId, voiceVerified, voiceScore, referredBy
     } = req.body;
 
-    const cleanPhone = String(phone || '').trim();
+    const rawPhoneStr = String(phone || '').trim();
+    const cleanPhone = normalizeIndianPhone(rawPhoneStr) || rawPhoneStr;
     const cleanPass = String(password || '').trim();
     if (!cleanPhone || cleanPass.length < 4) {
       return res.status(400).json({ error: 'मोबाइल नंबर और कम से कम 4 अक्षर का पासवर्ड ज़रूरी है' });
@@ -647,6 +968,13 @@ app.post('/api/auth/enter', async (req, res) => {
       if (!name || !String(name).trim() || !['male', 'female'].includes(gender)) {
         return res.status(400).json({ error: 'नया अकाउंट बनाने के लिए नाम, पासवर्ड और जेंडर चुनें' });
       }
+      const otpOk = await checkIsOtpVerifiedForSignup(cleanPhone, cleanDevice);
+      if (!otpOk) {
+        return res.status(400).json({
+          otpRequired: true,
+          error: 'नया अकाउंट बनाने से पहले मोबाइल नंबर पर OTP वेरिफ़ाई करें।'
+        });
+      }
       if (!cleanDevice || cleanDevice.length < 6) {
         return res.status(403).json({
           blockedByDevice: true,
@@ -699,6 +1027,8 @@ app.post('/api/auth/enter', async (req, res) => {
         isOnline: true,
         lastSeen: new Date()
       });
+
+      await markOtpConsumed(cleanPhone);
     }
 
     io.emit('presence:updated');
@@ -1246,9 +1576,27 @@ app.post('/api/admin/dashboard', async (req, res) => {
     const recharges = await RechargeRequest.find({}).sort({ createdAt: -1 }).limit(50);
     const users = await User.find({}).select('-passwordHash').sort({ createdAt: -1 }).limit(100);
     const withdrawals = await Withdrawal.find({}).sort({ createdAt: -1 }).limit(50);
-    res.json({ success: true, config: cfg, recharges, users, withdrawals });
+    const smsLogs = isDbReady()
+      ? await SmsLog.find({}).sort({ createdAt: -1 }).limit(60)
+      : memSmsLogs.slice(0, 60);
+    res.json({ success: true, config: cfg, recharges, users, withdrawals, smsLogs });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/sms-logs', async (req, res) => {
+  try {
+    const pin = String(req.query.pin || req.headers['x-admin-pin'] || '').trim();
+    if (pin !== String(ADMIN_PIN)) {
+      return res.status(401).json({ success: false, error: 'Invalid Admin PIN' });
+    }
+    const logs = isDbReady()
+      ? await SmsLog.find({}).sort({ createdAt: -1 }).limit(80)
+      : memSmsLogs.slice(0, 80);
+    res.json({ success: true, logs });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
