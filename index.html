@@ -507,6 +507,26 @@
       color: #fca5a5;
     }
 
+    .music-player-box {
+      padding: 11px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(12, 29, 36, 0.85);
+      margin-bottom: 12px;
+    }
+
+    .music-track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      margin-bottom: 6px;
+    }
+
     .dp-expression-overlay {
       position: absolute;
       inset: 0;
@@ -1059,6 +1079,7 @@
 </head>
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
+  <audio id="roomMusicAudioEl" preload="metadata" style="display:none;"></audio>
 
   <div id="browserApkGatePanel" class="wrap hidden">
     <div class="panel" style="text-align:center; margin-top:24px;">
@@ -1288,8 +1309,8 @@
             <span class="friend-badge" id="roomCategoryBadge">🤝 Friend Making</span>
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
-            <button type="button" class="pill-btn" id="btnRoomLink" onclick="shareCurrentRoomLink()">🔗 Room Link</button>
-            <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()">🚪 Exit</button>
+            <button type="button" class="pill-btn" id="btnRoomLink" onclick="shareCurrentRoomLink()">🔗 Link</button>
+            <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()" title="Exit Room">⏻</button>
           </div>
         </div>
 
@@ -1305,6 +1326,34 @@
 
           <div id="seatedMicControls" class="hidden" style="margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
             <button type="button" class="pill-btn" id="micBtn" onclick="toggleSelfMic()">🎤 Mic On</button>
+            <button type="button" class="pill-btn" id="btnToggleMusicDrawer" onclick="toggleMusicDrawer()">🎵 Music</button>
+          </div>
+        </div>
+
+        <!-- No-Copyright Music Player & Search -->
+        <div class="music-player-box" id="roomMusicBox">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:12px; font-weight:900; color:#5eead4;">🎵 No-Copyright Music</div>
+              <div style="font-size:11px; color:var(--ink);" id="musicNowPlayingText">No track playing</div>
+            </div>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button type="button" class="pill-btn live-pulse" id="btnMusicPlayPause" onclick="toggleRoomMusicPlay()">▶ Play</button>
+              <button type="button" class="pill-btn" id="btnMusicNext" onclick="nextRoomMusic()">⏭</button>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:11px; color:var(--muted);">
+            <span>🔊 Vol</span>
+            <input type="range" id="musicVolumeSlider" min="0" max="100" value="35" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
+            <span id="musicVolValue">35%</span>
+          </div>
+
+          <div id="musicSearchControls" class="hidden">
+            <div style="display:flex; gap:6px; margin-bottom:8px;">
+              <input type="text" id="musicSearchInp" placeholder="Search song or mood (love, lofi, rain)..." oninput="searchNoCopyrightMusic()" style="padding:8px 11px; font-size:12px;" />
+            </div>
+            <div id="musicSearchResultsBox" style="max-height:145px; overflow-y:auto;"></div>
           </div>
         </div>
 
@@ -2091,8 +2140,13 @@
       hostSeats: [null, null],
       seats: Array(6).fill(null),
       seatRequests: [],
-      messages: []
+      messages: [],
+      music: { currentTrack: null, isPlaying: false, startedAt: 0, pausedAtSec: 0, queue: [] }
     };
+
+    let musicDrawerOpen = false;
+    let musicSearchTracks = [];
+    let musicVolumeLevel = 0.35;
 
     let chatFilterMode = 'all';
     let friendIds = [];
@@ -2136,6 +2190,166 @@
       whatsappNumber: '919756790689',
       packs: FALLBACK_PACKS
     };
+
+    function stopRoomMusicAudio() {
+      const audioEl = document.getElementById('roomMusicAudioEl');
+      if (!audioEl) return;
+      try {
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+      } catch (_) {}
+    }
+
+    function syncRoomMusicPlayer() {
+      const audioEl = document.getElementById('roomMusicAudioEl');
+      const nowTxt = document.getElementById('musicNowPlayingText');
+      const btnPlay = document.getElementById('btnMusicPlayPause');
+      if (!audioEl) return;
+
+      const m = room?.music || {};
+      const tr = m.currentTrack;
+
+      if (nowTxt) {
+        if (!tr) {
+          nowTxt.textContent = 'No track playing';
+        } else {
+          nowTxt.textContent = `${m.isPlaying ? '▶' : '⏸'} ${tr.title} • ${tr.artist || 'No-Copyright'}`;
+        }
+      }
+
+      if (btnPlay) {
+        btnPlay.textContent = m.isPlaying ? '⏸ Pause' : '▶ Play';
+        btnPlay.classList.toggle('live-pulse', !m.isPlaying);
+      }
+
+      if (!activeRoomOpened || !tr || !tr.audioUrl) {
+        stopRoomMusicAudio();
+        return;
+      }
+
+      audioEl.volume = musicVolumeLevel;
+      const targetSrc = String(tr.audioUrl);
+      if (audioEl.src !== targetSrc) {
+        audioEl.src = targetSrc;
+      }
+
+      let expectedSec = Number(m.pausedAtSec || 0);
+      if (m.isPlaying && m.startedAt) {
+        expectedSec = Math.max(0, (Date.now() - Number(m.startedAt)) / 1000);
+      }
+
+      const applySeekAndPlay = () => {
+        if (Math.abs((audioEl.currentTime || 0) - expectedSec) > 1.8) {
+          try {
+            if (audioEl.duration && isFinite(audioEl.duration)) {
+              audioEl.currentTime = expectedSec % audioEl.duration;
+            } else {
+              audioEl.currentTime = expectedSec;
+            }
+          } catch (_) {}
+        }
+        if (m.isPlaying) {
+          audioEl.play().catch(() => {});
+        } else {
+          audioEl.pause();
+        }
+      };
+
+      if (audioEl.readyState >= 1) {
+        applySeekAndPlay();
+      } else {
+        audioEl.onloadedmetadata = () => {
+          audioEl.onloadedmetadata = null;
+          applySeekAndPlay();
+        };
+      }
+    }
+
+    function setMusicVolume(val) {
+      const pct = Math.max(0, Math.min(100, Number(val) || 0));
+      musicVolumeLevel = pct / 100;
+      const lbl = document.getElementById('musicVolValue');
+      if (lbl) lbl.textContent = `${pct}%`;
+      const audioEl = document.getElementById('roomMusicAudioEl');
+      if (audioEl) audioEl.volume = musicVolumeLevel;
+    }
+
+    function toggleMusicDrawer() {
+      musicDrawerOpen = !musicDrawerOpen;
+      const box = document.getElementById('musicSearchControls');
+      if (box) box.classList.toggle('hidden', !musicDrawerOpen);
+      if (musicDrawerOpen && !musicSearchTracks.length) {
+        searchNoCopyrightMusic();
+      }
+    }
+
+    async function searchNoCopyrightMusic() {
+      const q = String(document.getElementById('musicSearchInp')?.value || '').trim();
+      const mood = room?.roomType || '';
+      try {
+        const url = `/api/music/search?q=${encodeURIComponent(q)}&mood=${encodeURIComponent(mood)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        musicSearchTracks = data.tracks || [];
+        renderMusicSearchResults();
+      } catch (_) {}
+    }
+
+    function renderMusicSearchResults() {
+      const box = document.getElementById('musicSearchResultsBox');
+      if (!box) return;
+      if (!musicSearchTracks.length) {
+        box.innerHTML = '<div style="font-size:11px; color:var(--muted);">No matching track</div>';
+        return;
+      }
+      box.innerHTML = musicSearchTracks.map((tr) => `
+        <div class="music-track-row">
+          <div style="min-width:0;">
+            <div style="font-size:12px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tr.title}</div>
+            <div style="font-size:10px; color:var(--muted);">${tr.artist} • ${tr.duration || ''}</div>
+          </div>
+          <div style="display:flex; gap:4px; flex-shrink:0;">
+            <button type="button" class="pill-btn live-pulse" onclick="playRoomTrack('${tr.id}')">▶ Play</button>
+            <button type="button" class="pill-btn" onclick="queueRoomTrack('${tr.id}')">+ Queue</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function playRoomTrack(trackId) {
+      if (!me || !currentRoomId) return;
+      socket.emit('room:music_play', { roomId: currentRoomId, userId: me._id, trackId });
+    }
+
+    function queueRoomTrack(trackId) {
+      if (!me || !currentRoomId) return;
+      socket.emit('room:music_queue_add', { roomId: currentRoomId, userId: me._id, trackId });
+      showToast('Added to queue');
+    }
+
+    function toggleRoomMusicPlay() {
+      if (!me || !currentRoomId) return;
+      const audioEl = document.getElementById('roomMusicAudioEl');
+      if (room?.music?.isPlaying && room?.music?.currentTrack) {
+        socket.emit('room:music_pause', {
+          roomId: currentRoomId,
+          userId: me._id,
+          currentSec: Number(audioEl?.currentTime || 0)
+        });
+      } else {
+        socket.emit('room:music_play', {
+          roomId: currentRoomId,
+          userId: me._id,
+          trackId: room?.music?.currentTrack?.id || ''
+        });
+      }
+    }
+
+    function nextRoomMusic() {
+      if (!me || !currentRoomId) return;
+      socket.emit('room:music_next', { roomId: currentRoomId, userId: me._id });
+    }
 
     function setOtpStatus(msg, mode = '') {
       const el = document.getElementById('otpStatusBox');
@@ -2280,6 +2494,7 @@
     }
 
     function resetRoomClientState(nextRoomId = '') {
+      stopRoomMusicAudio();
       currentRoomId = nextRoomId;
       activeSpeakersMap.clear();
       lastBroadcastSpeaking = false;
@@ -2290,12 +2505,15 @@
         hostSeats: [null, null],
         seats: Array(6).fill(null),
         seatRequests: [],
-        messages: []
+        messages: [],
+        music: { currentTrack: null, isPlaying: false, startedAt: 0, pausedAtSec: 0, queue: [] }
       };
       const streamEl = document.getElementById('chatStream');
       if (streamEl) streamEl.innerHTML = '';
       const bannerEl = document.getElementById('roomLiveGiftBanner');
       if (bannerEl) bannerEl.classList.add('hidden');
+      const nowTxt = document.getElementById('musicNowPlayingText');
+      if (nowTxt) nowTxt.textContent = 'No track playing';
     }
 
     function showToast(text) {
@@ -2683,6 +2901,7 @@
     }
 
     window.addEventListener('pagehide', () => {
+      stopRoomMusicAudio();
       leaveAudioChannel();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
@@ -3526,12 +3745,13 @@
         const isCur = activeRoomOpened && r.roomId === currentRoomId;
         const ownerBadge = r.ownerName || r.title;
         const typeMeta = getRoomTypeMeta(r.roomType);
+        const musicTag = r.musicPlaying ? ` • 🎵 ${r.currentTrackTitle || 'Music'}` : '';
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
               <div style="font-weight:900; font-size:13px;">${r.title || ownerBadge} <span class="friend-badge" style="margin-left:4px;">${typeMeta.label}</span></div>
               <div style="font-size:11px; color:var(--muted); margin-top:2px;">
-                <strong style="color:#fcd34d;">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
+                <strong style="color:#fcd34d;">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6${musicTag}
               </div>
             </div>
             <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'Inside' : 'Join'}</span>
@@ -4077,6 +4297,7 @@
 
       document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
       syncGiftRecipientDropdown();
+      syncRoomMusicPlayer();
 
       const stream = document.getElementById('chatStream');
       stream.innerHTML = '';
