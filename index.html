@@ -245,6 +245,33 @@
       outline: none;
     }
 
+    .otp-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .otp-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .otp-status-msg {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #5eead4;
+      min-height: 16px;
+    }
+
+    .otp-status-msg.err {
+      color: #fca5a5;
+    }
+
+    .otp-status-msg.ok {
+      color: #86efac;
+    }
+
     .dp-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -297,6 +324,12 @@
       text-decoration: none;
       display: inline-block;
       text-align: center;
+      white-space: nowrap;
+    }
+
+    .pill-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     .pill-btn.live-pulse {
@@ -910,7 +943,7 @@
       </div>
     </div>
 
-    <!-- Signup / Password Login Panel -->
+    <!-- Signup / OTP + Password Login Panel -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span id="authTitleText">Join or Login to Pankhi</span>
@@ -921,9 +954,22 @@
         <input type="text" id="inpName" placeholder="Enter your name" />
       </div>
       <div class="input-group">
-        <label class="input-label" id="lblPhone">Mobile Number</label>
-        <input type="tel" id="inpPhone" placeholder="10-digit mobile number" />
+        <label class="input-label" id="lblPhone">Mobile Number & OTP</label>
+        <div class="otp-row">
+          <input type="tel" id="inpPhone" placeholder="10-digit mobile number" maxlength="13" oninput="onPhoneInputChanged()" />
+          <button type="button" class="pill-btn live-pulse" id="btnSendOtp" onclick="sendSignupOtp()">Send OTP</button>
+        </div>
+        <div id="otpStatusBox" class="otp-status-msg"></div>
       </div>
+
+      <div class="input-group" id="otpVerifyGroup">
+        <label class="input-label" id="lblOtpCode">6-Digit OTP (New Sign Up)</label>
+        <div class="otp-row">
+          <input type="tel" id="inpOtp" placeholder="6-digit OTP" maxlength="6" />
+          <button type="button" class="pill-btn" id="btnVerifyOtp" onclick="verifySignupOtp()">Verify OTP</button>
+        </div>
+      </div>
+
       <div class="input-group">
         <label class="input-label" id="lblPassword">Password (for login)</label>
         <input type="password" id="inpPassword" placeholder="At least 4 characters" />
@@ -1350,6 +1396,14 @@
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
+            <span>SMS Gateway Logs</span>
+            <span style="font-size:11px; color:#5eead4;" id="adminSmsLogCount">0</span>
+          </div>
+          <div id="adminSmsLogsList"></div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="panel-title" style="font-size:14px;">
             <span>Users, RJ Role & Device Locks</span>
             <div style="display:flex; gap:6px; align-items:center;">
               <button type="button" class="pill-btn" onclick="resetAllOffline()">All Offline</button>
@@ -1434,7 +1488,7 @@
       en: {
         authTitle: 'Join or Login to Pankhi',
         lblName: 'Name (for new account)',
-        lblPhone: 'Mobile Number',
+        lblPhone: 'Mobile Number & OTP',
         lblPassword: 'Password (for login)',
         lblDp: 'Profile Photo / DP (Camera or File)',
         btnMale: 'Male',
@@ -1471,7 +1525,7 @@
       hi: {
         authTitle: 'Pankhi में जुड़ें / लॉगिन करें',
         lblName: 'नाम (नए अकाउंट के लिए)',
-        lblPhone: 'मोबाइल नंबर',
+        lblPhone: 'मोबाइल नंबर व OTP',
         lblPassword: 'पासवर्ड (लॉगिन के लिए)',
         lblDp: 'प्रोफ़ाइल फ़ोटो / DP (कैमरा या फ़ाइल)',
         btnMale: 'लड़का',
@@ -1508,7 +1562,7 @@
       bho: {
         authTitle: 'Pankhi में जुड़ीं / लॉगिन करीं',
         lblName: 'नाम (नया खाता खातिर)',
-        lblPhone: 'मोबाइल नंबर',
+        lblPhone: 'मोबाइल नंबर आ OTP',
         lblPassword: 'पासवर्ड',
         lblDp: 'प्रोफ़ाइल फ़ोटो / DP',
         btnMale: 'लइका',
@@ -1545,7 +1599,7 @@
       hinglish: {
         authTitle: 'Pankhi Join ya Login Karein',
         lblName: 'Naam (new account ke liye)',
-        lblPhone: 'Mobile Number',
+        lblPhone: 'Mobile Number & OTP',
         lblPassword: 'Password',
         lblDp: 'Profile Photo / DP',
         btnMale: 'Male',
@@ -1730,6 +1784,11 @@
     let freeMode = false;
     let agoraAppId = DEFAULT_AGORA_APP_ID;
 
+    // OTP Client State
+    let otpVerifiedPhone = '';
+    let otpCooldownTimer = null;
+    let otpCooldownLeft = 0;
+
     let currentHubTab = 'voice';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
@@ -1783,6 +1842,143 @@
       whatsappNumber: '919756790689',
       packs: FALLBACK_PACKS
     };
+
+    function setOtpStatus(msg, mode = '') {
+      const el = document.getElementById('otpStatusBox');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.classList.remove('err', 'ok');
+      if (mode) el.classList.add(mode);
+    }
+
+    function normalizeClientPhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+      if (digits.length === 10) return digits;
+      return '';
+    }
+
+    function onPhoneInputChanged() {
+      const curPhone = normalizeClientPhone(document.getElementById('inpPhone').value);
+      if (otpVerifiedPhone && curPhone !== otpVerifiedPhone) {
+        otpVerifiedPhone = '';
+        const vBtn = document.getElementById('btnVerifyOtp');
+        if (vBtn) {
+          vBtn.textContent = 'Verify OTP';
+          vBtn.classList.remove('live-pulse');
+        }
+        setOtpStatus('नंबर बदला है, कृपया नया OTP भेजें', '');
+      }
+    }
+
+    function startOtpResendCooldown(sec) {
+      otpCooldownLeft = Math.max(1, Number(sec) || 45);
+      const sendBtn = document.getElementById('btnSendOtp');
+      if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+
+      const tick = () => {
+        if (!sendBtn) return;
+        if (otpCooldownLeft > 0) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = `${otpCooldownLeft}s`;
+          otpCooldownLeft -= 1;
+        } else {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Resend';
+          clearInterval(otpCooldownTimer);
+          otpCooldownTimer = null;
+        }
+      };
+
+      tick();
+      otpCooldownTimer = setInterval(tick, 1000);
+    }
+
+    async function sendSignupOtp() {
+      const phone = normalizeClientPhone(document.getElementById('inpPhone').value);
+      if (!phone) {
+        setOtpStatus('सही 10 अंकों का मोबाइल नंबर डालें', 'err');
+        return;
+      }
+
+      const sendBtn = document.getElementById('btnSendOtp');
+      sendBtn.disabled = true;
+      setOtpStatus('OTP भेजा जा रहा है...', '');
+
+      try {
+        const res = await fetch('/api/auth/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, deviceId: myDeviceId })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          if (data.retryAfterSec) {
+            startOtpResendCooldown(data.retryAfterSec);
+          } else {
+            sendBtn.disabled = false;
+          }
+          setOtpStatus(data.error || 'OTP भेजने में त्रुटि आई', 'err');
+          return;
+        }
+
+        otpVerifiedPhone = '';
+        const vBtn = document.getElementById('btnVerifyOtp');
+        if (vBtn) {
+          vBtn.textContent = 'Verify OTP';
+          vBtn.classList.remove('live-pulse');
+        }
+        startOtpResendCooldown(data.resendAfterSec || 45);
+        setOtpStatus('OTP भेज दिया गया है (5 मिनट तक वैध)', 'ok');
+        showToast('OTP Sent');
+      } catch (_) {
+        sendBtn.disabled = false;
+        setOtpStatus('नेटवर्क त्रुटि, फिर प्रयास करें', 'err');
+      }
+    }
+
+    async function verifySignupOtp() {
+      const phone = normalizeClientPhone(document.getElementById('inpPhone').value);
+      const otp = String(document.getElementById('inpOtp').value || '').trim();
+
+      if (!phone) {
+        setOtpStatus('पहले मोबाइल नंबर डालें', 'err');
+        return;
+      }
+      if (!/^\d{6}$/.test(otp)) {
+        setOtpStatus('6 अंकों का OTP डालें', 'err');
+        return;
+      }
+
+      const vBtn = document.getElementById('btnVerifyOtp');
+      vBtn.disabled = true;
+
+      try {
+        const res = await fetch('/api/auth/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, otp, deviceId: myDeviceId })
+        });
+        const data = await res.json();
+        vBtn.disabled = false;
+
+        if (!data.success) {
+          otpVerifiedPhone = '';
+          vBtn.classList.remove('live-pulse');
+          setOtpStatus(data.error || 'OTP वेरिफ़िकेशन असफल', 'err');
+          return;
+        }
+
+        otpVerifiedPhone = phone;
+        vBtn.textContent = 'Verified ✅';
+        vBtn.classList.add('live-pulse');
+        setOtpStatus('OTP वेरिफ़ाई हो गया ✅', 'ok');
+        showToast('OTP Verified');
+      } catch (_) {
+        vBtn.disabled = false;
+        setOtpStatus('OTP जाँचने में त्रुटि आई', 'err');
+      }
+    }
 
     function setDiag(msg) {
       const diagEl = document.getElementById('callDiagStatus');
@@ -2625,11 +2821,20 @@
 
     async function startSession() {
       const name = document.getElementById('inpName').value.trim();
-      const phone = document.getElementById('inpPhone').value.trim();
+      const rawPhone = document.getElementById('inpPhone').value.trim();
+      const phone = normalizeClientPhone(rawPhone) || rawPhone;
       const password = document.getElementById('inpPassword').value.trim();
 
       if (!phone || password.length < 4) {
         return showToast('4+ chars password required');
+      }
+
+      const isNewSignupAttempt = Boolean(name);
+      if (isNewSignupAttempt && appConfig.otpRequiredForSignup !== false) {
+        if (!otpVerifiedPhone || otpVerifiedPhone !== phone) {
+          setOtpStatus('नए साइन-अप के लिए पहले OTP भेजें और Verify करें', 'err');
+          return showToast('OTP verify required');
+        }
       }
 
       if (chosenGender === 'female' && !femaleVoiceVerified) {
@@ -2661,6 +2866,9 @@
           if (data.blockedByDevice) {
             showDeviceLockAlert(data.error, data.whatsappNumber);
             return;
+          }
+          if (data.otpRequired) {
+            setOtpStatus(data.error, 'err');
           }
           return showToast(data.error || 'Error');
         }
@@ -3781,6 +3989,21 @@
                   <button type="button" class="pill-btn muted-state" onclick="handleWithdrawal('${w._id}', 'rejected')">Reject</button>
                 </div>
               ` : `<span>${w.status.toUpperCase()}</span>`}
+            </div>
+          `).join('');
+
+        const smsLogs = data.smsLogs || [];
+        document.getElementById('adminSmsLogCount').textContent = `${smsLogs.length}`;
+        document.getElementById('adminSmsLogsList').innerHTML = !smsLogs.length
+          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
+          : smsLogs.map((l) => `
+            <div class="user-row">
+              <div>
+                <strong>${l.phone}</strong> • <span style="color:${l.status === 'failed' || l.status === 'blocked' ? '#fca5a5' : '#86efac'}; font-weight:800;">${String(l.status || '').toUpperCase()}</span>
+                <div style="color:var(--muted); font-size:11px;">
+                  ${l.gatewaySmsId ? 'ID: ' + l.gatewaySmsId + ' • ' : ''}Tries: ${l.attempts || 1}${l.error ? ' • ' + l.error : ''}
+                </div>
+              </div>
             </div>
           `).join('');
 
