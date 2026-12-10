@@ -187,7 +187,6 @@
       color: var(--accent);
     }
 
-    /* 7-Day Check-In UI */
     .checkin-box {
       padding: 13px;
       border-radius: 18px;
@@ -487,12 +486,12 @@
     .video-live-stage {
       position: relative;
       width: 100%;
-      height: 290px;
+      height: 300px;
       border-radius: 18px;
       background: #030a0d;
       border: 1px solid var(--border);
       overflow: hidden;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .video-main-player {
@@ -520,10 +519,10 @@
       left: 10px;
       top: 10px;
       z-index: 6;
-      padding: 4px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(6, 16, 21, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(6, 16, 21, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       font-size: 11px;
       font-weight: 800;
       color: #fff;
@@ -1240,7 +1239,6 @@
   <div id="toastBanner" class="toast-banner hidden"></div>
   <audio id="roomMusicAudioEl" preload="auto" playsinline style="display:none;"></audio>
 
-  <!-- User Profile Modal on DP Click -->
   <div id="userProfileModal" class="user-profile-modal hidden" onclick="if(event.target===this) closeUserProfileModal()">
     <div class="user-profile-sheet">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -1441,7 +1439,7 @@
     </div>
 
     <div id="screenRoom" class="hidden">
-      <!-- Dashboard / Lobby (Hidden when inside an active room) -->
+      <!-- Homepage / Lobby (Hidden when inside a room) -->
       <div id="roomLobbyContainer">
         <div class="panel">
           <div class="panel-title">
@@ -1449,7 +1447,6 @@
             <span style="font-size:11px; color:var(--muted);" id="audioStateText">Mic Off</span>
           </div>
 
-          <!-- 7-Day Daily Check-In Card -->
           <div class="checkin-box" id="dailyCheckinBox">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <div>
@@ -1525,7 +1522,7 @@
         </div>
       </div>
 
-      <!-- Active Room Stage (Shown exclusively when inside a room) -->
+      <!-- Active Room Stage (Only this is visible inside a room) -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -1540,84 +1537,96 @@
 
         <div id="roomLiveGiftBanner" class="room-gift-banner hidden"></div>
 
-        <!-- Video Room Live Stage + Guest PiP -->
+        <!-- Video Room Live Stage + Side Guest PiP (Only for Video Room) -->
         <div id="videoRoomSection" class="hidden">
           <div class="video-live-stage" id="videoLiveStageBox">
             <div class="video-overlay-tag" id="videoHostOverlayLabel">📹 Waiting for Host / RJ</div>
-            <video id="mainHostVideoEl" class="video-main-player" autoplay playsinline></video>
+            <div id="agoraRemoteMainVideo" class="video-main-player"></div>
+            <video id="localHostVideoEl" class="video-main-player hidden" autoplay playsinline muted></video>
             <div class="video-guest-pip hidden" id="guestPipBox">
-              <video id="guestPipVideoEl" class="video-main-player" autoplay playsinline></video>
+              <div class="video-overlay-tag" style="font-size:9px; padding:2px 6px;" id="guestPipNameTag">Guest</div>
+              <div id="agoraRemoteGuestVideo" class="video-main-player"></div>
+              <video id="localGuestVideoEl" class="video-main-player hidden" autoplay playsinline muted></video>
             </div>
           </div>
 
           <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:10px; justify-content:center;">
-            <button type="button" class="pill-btn live-pulse" id="btnGoLiveVideo" onclick="startVideoHostStream()">📹 Go Live (Host/RJ)</button>
+            <button type="button" class="pill-btn live-pulse" id="btnGoLiveVideo" onclick="startVideoHostLive()">📹 Go Live (Host/RJ)</button>
             <button type="button" class="pill-btn" id="btnSwitchCam" onclick="switchVideoCamera()">🔄 Flip Cam</button>
             <button type="button" class="pill-btn" id="btnReqVideoJoin" onclick="requestVideoGuestJoin()">✋ Request Join</button>
-            <button type="button" class="pill-btn muted-state" id="btnStopVideoStream" onclick="stopVideoMedia()">⏹ Stop Cam</button>
+            <button type="button" class="pill-btn muted-state" id="btnStopVideoStream" onclick="stopVideoRoomSession()">⏹ Stop Cam</button>
           </div>
 
           <div id="videoJoinRequestsBox" style="margin-bottom:12px;"></div>
         </div>
 
-        <div class="stage-box" id="roomStageBox">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:#fcd34d; font-weight:800;" id="hostStageLabel">HOST SEATS</span>
-            <span style="font-size:11px; color:var(--muted);" id="hostSeatCount">0/2 Host</span>
-          </div>
-
-          <div class="host-2-grid" id="hostSeatsGrid"></div>
-
-          <div id="seatedMicControls" class="hidden" style="margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
-            <button type="button" class="pill-btn" id="micBtn" onclick="toggleSelfMic()">🎤 Mic On</button>
-            <button type="button" class="pill-btn" id="btnToggleMusicDrawer" onclick="toggleMusicDrawer()">🎵 Music</button>
-          </div>
-        </div>
-
-        <div class="music-player-box" id="roomMusicBox">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <div style="font-size:12px; font-weight:900; color:#5eead4;">🎵 Music</div>
-              <div style="font-size:11px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="musicNowPlayingText">No track selected</div>
+        <!-- Audio / RJ Room Seats & Music (Only for Voice / RJ Rooms) -->
+        <div id="audioRoomSection">
+          <div class="stage-box" id="roomStageBox">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11px; color:#fcd34d; font-weight:800;" id="hostStageLabel">HOST SEATS</span>
+              <span style="font-size:11px; color:var(--muted);" id="hostSeatCount">0/2 Host</span>
             </div>
-            <div style="display:flex; gap:5px; align-items:center;">
-              <button type="button" class="pill-btn live-pulse" id="btnMusicPlayPause" onclick="toggleRoomMusicPlay()">▶ Play</button>
-              <button type="button" class="pill-btn" id="btnMusicNext" onclick="nextRoomMusic()">⏭</button>
+
+            <div class="host-2-grid" id="hostSeatsGrid"></div>
+
+            <div id="seatedMicControls" class="hidden" style="margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+              <button type="button" class="pill-btn" id="micBtn" onclick="toggleSelfMic()">🎤 Mic On</button>
+              <button type="button" class="pill-btn" id="btnToggleMusicDrawer" onclick="toggleMusicDrawer()">🎵 Music</button>
             </div>
           </div>
 
-          <div style="display:flex; align-items:center; justify-content:space-between; font-size:10px; color:#5eead4; font-weight:800; margin-bottom:6px;">
-            <span id="musicTimeReadout">00:00 / 00:00</span>
-            <span id="musicAudioStatus" style="color:var(--muted);">Ready</span>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:11px; color:var(--muted);">
-            <span>🔊 Vol</span>
-            <input type="range" id="musicVolumeSlider" min="0" max="100" value="65" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
-            <span id="musicVolValue">65%</span>
-          </div>
-
-          <div id="musicSearchControls" class="hidden">
-            <div style="display:flex; gap:6px; margin-bottom:8px;">
-              <input type="text" id="musicSearchInp" placeholder="Search song or artist (Arijit, Hindi, love)..." oninput="searchMusicCatalogClient()" style="padding:8px 11px; font-size:12px;" />
+          <div class="music-player-box" id="roomMusicBox">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+              <div style="min-width:0;">
+                <div style="font-size:12px; font-weight:900; color:#5eead4;">🎵 Music</div>
+                <div style="font-size:11px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="musicNowPlayingText">No track selected</div>
+              </div>
+              <div style="display:flex; gap:5px; align-items:center;">
+                <button type="button" class="pill-btn live-pulse" id="btnMusicPlayPause" onclick="toggleRoomMusicPlay()">▶ Play</button>
+                <button type="button" class="pill-btn" id="btnMusicNext" onclick="nextRoomMusic()">⏭</button>
+              </div>
             </div>
-            <div id="musicSearchResultsBox" style="max-height:155px; overflow-y:auto;"></div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; font-size:10px; color:#5eead4; font-weight:800; margin-bottom:6px;">
+              <span id="musicTimeReadout">00:00 / 00:00</span>
+              <span id="musicAudioStatus" style="color:var(--muted);">Ready</span>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:11px; color:var(--muted);">
+              <span>🔊 Vol</span>
+              <input type="range" id="musicVolumeSlider" min="0" max="100" value="65" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
+              <span id="musicVolValue">65%</span>
+            </div>
+
+            <div id="musicSearchControls" class="hidden">
+              <div style="display:flex; gap:6px; margin-bottom:8px;">
+                <input type="text" id="musicSearchInp" placeholder="Search song or artist (Arijit, Hindi, love)..." oninput="searchMusicCatalogClient()" style="padding:8px 11px; font-size:12px;" />
+              </div>
+              <div id="musicSearchResultsBox" style="max-height:155px; overflow-y:auto;"></div>
+            </div>
           </div>
+
+          <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid var(--border); background:rgba(20,184,166,0.06);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:900; color:#5eead4;" id="rjReqHeading">🎧 RJ Seat Requests</span>
+              <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Request Seat</button>
+            </div>
+            <div id="rjRequestsListBox"></div>
+          </div>
+
+          <div class="panel-title" style="font-size:14px;">
+            <span id="seatsLabel">Member Seats</span>
+            <span style="font-size:11px; color:#5eead4;" id="seatCountText">0/6 Seated</span>
+          </div>
+          <div class="seats-6" id="seatsGrid"></div>
         </div>
 
-        <div id="rjSeatRequestsPanel" class="hidden" style="margin-bottom:14px; padding:12px; border-radius:16px; border:1px solid var(--border); background:rgba(20,184,166,0.06);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; font-weight:900; color:#5eead4;" id="rjReqHeading">🎧 RJ Seat Requests</span>
-            <button type="button" class="pill-btn live-pulse" id="btnRequestRjSeat" onclick="requestSeatInRjRoom()">✋ Request Seat</button>
-          </div>
-          <div id="rjRequestsListBox"></div>
+        <!-- Host Kick / Remove Users List in Video Room -->
+        <div id="videoParticipantsPanel" class="hidden" style="margin-bottom:12px; padding:10px; border-radius:15px; border:1px solid var(--border); background:rgba(255,255,255,0.03);">
+          <div style="font-size:12px; font-weight:900; color:#5eead4; margin-bottom:6px;">👥 Room Participants</div>
+          <div id="videoParticipantsList"></div>
         </div>
-
-        <div class="panel-title" style="font-size:14px;">
-          <span id="seatsLabel">Member Seats</span>
-          <span style="font-size:11px; color:#5eead4;" id="seatCountText">0/6 Seated</span>
-        </div>
-        <div class="seats-6" id="seatsGrid"></div>
 
         <div class="recipient-bar">
           <span style="font-size:11px; font-weight:800; color:#fcd34d;" id="giftTargetLabel">🎯 किसको भेजें:</span>
@@ -2411,8 +2420,15 @@
       music: { currentTrack: null, isPlaying: false, startedAt: 0, pausedAtSec: 0, queue: [] }
     };
 
-    let localVideoStream = null;
+    // Separate Video Room Agora Client & Tracks (Never mixed with Voice Room audio)
+    let videoAgoraClient = null;
+    let localVideoCamTrack = null;
+    let localVideoMicTrack = null;
+    let activeVideoChannel = null;
+    let joiningVideoChannel = null;
     let videoFacingMode = 'user';
+
+    let checkinServerState = null;
 
     let musicDrawerOpen = false;
     let musicSearchTracks = [];
@@ -2468,43 +2484,16 @@
 
     // ================= 7-DAY DAILY CHECK-IN SYSTEM =================
 
-    function getDayKeyIST(offsetDays = 0) {
-      const now = new Date(Date.now() + offsetDays * 86400000);
-      return now.toISOString().slice(0, 10);
-    }
-
-    function getCheckinState() {
-      const uid = me?._id ? String(me._id) : 'guest';
-      const storageKey = `pankhi_checkin_${uid}`;
-      let state = { streakDayIndex: 0, lastClaimDate: '' };
+    async function fetchCheckinStatus() {
+      if (!me?._id) return;
       try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw) state = JSON.parse(raw);
+        const res = await fetch('/api/checkin/status?userId=' + encodeURIComponent(me._id));
+        const data = await res.json();
+        if (data.success && data.checkin) {
+          checkinServerState = data.checkin;
+          renderCheckinUI();
+        }
       } catch (_) {}
-
-      const todayKey = getDayKeyIST(0);
-      const yesterdayKey = getDayKeyIST(-1);
-
-      let streakDayIndex = Number(state.streakDayIndex || 0);
-      const lastClaimDate = String(state.lastClaimDate || '');
-
-      // If missed yesterday and didn't claim today, reset streak back to Day 1 (index 0)
-      if (lastClaimDate && lastClaimDate !== todayKey && lastClaimDate !== yesterdayKey) {
-        streakDayIndex = 0;
-      }
-
-      const claimedToday = lastClaimDate === todayKey;
-      const activeDayIndex = claimedToday
-        ? Math.max(0, Math.min(6, streakDayIndex - 1))
-        : Math.max(0, Math.min(6, streakDayIndex));
-
-      return {
-        storageKey,
-        streakDayIndex,
-        activeDayIndex,
-        claimedToday,
-        todayKey
-      };
     }
 
     function renderCheckinUI() {
@@ -2514,12 +2503,20 @@
       const subEl = document.getElementById('checkinSubStatus');
       if (!gridEl || !btnEl || !badgeEl) return;
 
-      const st = getCheckinState();
-      badgeEl.textContent = `Day ${st.activeDayIndex + 1}/7`;
+      const st = checkinServerState || {
+        activeDayIndex: 0,
+        claimedToday: false,
+        rewardToday: 10,
+        rewards: WEEKLY_CHECKIN_REWARDS
+      };
 
-      gridEl.innerHTML = WEEKLY_CHECKIN_REWARDS.map((coins, idx) => {
-        const isDone = st.claimedToday ? idx <= st.activeDayIndex : idx < st.activeDayIndex;
-        const isToday = !st.claimedToday && idx === st.activeDayIndex;
+      const rewards = st.rewards || WEEKLY_CHECKIN_REWARDS;
+      const activeIdx = Math.max(0, Math.min(6, Number(st.activeDayIndex || 0)));
+      badgeEl.textContent = `Day ${activeIdx + 1}/7`;
+
+      gridEl.innerHTML = rewards.map((coins, idx) => {
+        const isDone = st.claimedToday ? idx <= activeIdx : idx < activeIdx;
+        const isToday = !st.claimedToday && idx === activeIdx;
         const cls = isDone ? 'done' : (isToday ? 'today' : '');
         return `
           <div class="checkin-day ${cls}">
@@ -2530,39 +2527,39 @@
         `;
       }).join('');
 
-      const rewardToday = WEEKLY_CHECKIN_REWARDS[st.activeDayIndex] || 10;
+      const rewardToday = rewards[activeIdx] || 10;
       if (st.claimedToday) {
         btnEl.disabled = true;
-        btnEl.textContent = `✅ Claimed Today (+${WEEKLY_CHECKIN_REWARDS[st.activeDayIndex]}c)`;
-        if (subEl) subEl.textContent = 'Come back tomorrow to continue streak';
+        btnEl.textContent = `✅ Claimed Today (+${rewardToday}c)`;
+        if (subEl) subEl.textContent = 'Come back tomorrow to keep streak';
       } else {
         btnEl.disabled = false;
-        btnEl.textContent = `🎁 Claim Day ${st.activeDayIndex + 1} (+${rewardToday} Coins)`;
+        btnEl.textContent = `🎁 Claim Day ${activeIdx + 1} (+${rewardToday} Coins)`;
         if (subEl) subEl.textContent = 'Miss a day = resets to Day 1 (10c)';
       }
     }
 
     async function claimDailyCheckin() {
       if (!me?._id) return;
-      const st = getCheckinState();
-      if (st.claimedToday) return showToast('Already claimed today');
-
-      const rewardCoins = WEEKLY_CHECKIN_REWARDS[st.activeDayIndex] || 10;
-      const nextStreak = (st.activeDayIndex + 1) >= 7 ? 0 : (st.activeDayIndex + 1);
-
-      localStorage.setItem(st.storageKey, JSON.stringify({
-        streakDayIndex: nextStreak,
-        lastClaimDate: st.todayKey
-      }));
-
-      if (me.gender === 'female') {
-        me.earnedCoins = Number(me.earnedCoins || 0) + rewardCoins;
-      } else {
-        me.coins = Number(me.coins || 0) + rewardCoins;
+      try {
+        const res = await fetch('/api/checkin/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: me._id })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          return showToast(data.error || 'Already claimed');
+        }
+        if (typeof data.coins === 'number') me.coins = data.coins;
+        if (typeof data.earnedCoins === 'number') me.earnedCoins = data.earnedCoins;
+        checkinServerState = data.checkin;
+        refreshHeader();
+        renderCheckinUI();
+        showToast(`+${data.rewardCoins} Coins Claimed ✅`);
+      } catch (_) {
+        showToast('Network error');
       }
-      refreshHeader();
-      renderCheckinUI();
-      showToast(`+${rewardCoins} Coins Claimed ✅`);
     }
 
     // ================= GIFT BREAKDOWN RENDERER =================
@@ -2580,47 +2577,157 @@
       }).join('');
     }
 
-    // ================= VIDEO ROOM MEDIA & GUEST PiP =================
+    // ================= VIDEO ROOM AGORA ENGINE (STRICTLY ISOLATED FROM VOICE) =================
 
-    function stopVideoMedia() {
-      if (localVideoStream) {
-        localVideoStream.getTracks().forEach((tr) => {
-          try { tr.stop(); } catch (_) {}
-        });
-        localVideoStream = null;
-      }
-      const mainVid = document.getElementById('mainHostVideoEl');
-      const pipVid = document.getElementById('guestPipVideoEl');
+    async function leaveVideoAgoraRoom() {
+      joiningVideoChannel = null;
+      activeVideoChannel = null;
+      try {
+        if (localVideoCamTrack) {
+          localVideoCamTrack.stop();
+          localVideoCamTrack.close();
+          localVideoCamTrack = null;
+        }
+      } catch (_) {}
+      try {
+        if (localVideoMicTrack) {
+          localVideoMicTrack.stop();
+          localVideoMicTrack.close();
+          localVideoMicTrack = null;
+        }
+      } catch (_) {}
+      try {
+        if (videoAgoraClient && videoAgoraClient.connectionState !== 'DISCONNECTED') {
+          await videoAgoraClient.leave();
+        }
+      } catch (_) {}
+
+      const localHostVid = document.getElementById('localHostVideoEl');
+      const localGuestVid = document.getElementById('localGuestVideoEl');
+      const mainRemoteBox = document.getElementById('agoraRemoteMainVideo');
+      const guestRemoteBox = document.getElementById('agoraRemoteGuestVideo');
       const pipBox = document.getElementById('guestPipBox');
-      if (mainVid) mainVid.srcObject = null;
-      if (pipVid) pipVid.srcObject = null;
+      if (localHostVid) { localHostVid.srcObject = null; localHostVid.classList.add('hidden'); }
+      if (localGuestVid) { localGuestVid.srcObject = null; localGuestVid.classList.add('hidden'); }
+      if (mainRemoteBox) mainRemoteBox.innerHTML = '';
+      if (guestRemoteBox) guestRemoteBox.innerHTML = '';
       if (pipBox) pipBox.classList.add('hidden');
     }
 
-    async function startVideoHostStream() {
-      if (!me) return;
+    async function ensureVideoAgoraClient() {
+      if (typeof AgoraRTC === 'undefined') return null;
+      if (!videoAgoraClient) {
+        videoAgoraClient = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
+        try {
+          await videoAgoraClient.setClientRole('audience');
+        } catch (_) {}
+
+        videoAgoraClient.on('user-published', async (user, mediaType) => {
+          if (!videoAgoraClient) return;
+          try {
+            await videoAgoraClient.subscribe(user, mediaType);
+            if (mediaType === 'audio' && user.audioTrack) {
+              user.audioTrack.play();
+            }
+            if (mediaType === 'video' && user.videoTrack) {
+              const uidStr = String(user.uid || '');
+              const isGuestUid = room.videoGuestId && uidStr === String(room.videoGuestId);
+              if (isGuestUid) {
+                const pipBox = document.getElementById('guestPipBox');
+                const guestBox = document.getElementById('agoraRemoteGuestVideo');
+                if (pipBox) pipBox.classList.remove('hidden');
+                if (guestBox) {
+                  guestBox.innerHTML = '';
+                  user.videoTrack.play(guestBox);
+                }
+              } else {
+                const mainBox = document.getElementById('agoraRemoteMainVideo');
+                if (mainBox) {
+                  mainBox.innerHTML = '';
+                  user.videoTrack.play(mainBox);
+                }
+              }
+            }
+          } catch (_) {}
+        });
+
+        videoAgoraClient.on('user-unpublished', (user, mediaType) => {
+          if (mediaType === 'audio' && user.audioTrack) {
+            try { user.audioTrack.stop(); } catch (_) {}
+          }
+        });
+      }
+      return videoAgoraClient;
+    }
+
+    async function joinVideoRoomAsViewer(rId) {
+      if (!rId) return;
+      // Ensure voice room audio is not active in video room
+      await leaveAudioChannel();
+      const chName = sanitizeAgoraChannelName('video_' + rId);
+      if (joiningVideoChannel === chName || activeVideoChannel === chName) return;
+      joiningVideoChannel = chName;
+      try {
+        const client = await ensureVideoAgoraClient();
+        if (!client) return;
+        const tokenInfo = await fetchAgoraTokenForChannel(chName);
+        agoraAppId = tokenInfo.appId;
+        await client.setClientRole('audience');
+        await client.join(tokenInfo.appId, tokenInfo.channelName, tokenInfo.token, null);
+        activeVideoChannel = tokenInfo.channelName;
+      } catch (_) {}
+      finally {
+        if (joiningVideoChannel === chName) joiningVideoChannel = null;
+      }
+    }
+
+    async function startVideoHostLive() {
+      if (!me || room.roomType !== 'video') return;
       if (me.gender !== 'female' && !me.isRj) {
         return showToast('Live Video Host sirf Female Host ya RJ ban sakte hain');
       }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return showToast('Camera not supported');
+      if (typeof AgoraRTC === 'undefined') {
+        return showToast('Agora SDK not loaded');
       }
 
       try {
-        if (localVideoStream) {
-          localVideoStream.getTracks().forEach((t) => t.stop());
+        await leaveAudioChannel();
+        const client = await ensureVideoAgoraClient();
+        if (!client) return;
+        const chName = sanitizeAgoraChannelName('video_' + currentRoomId);
+        const tokenInfo = await fetchAgoraTokenForChannel(chName);
+        agoraAppId = tokenInfo.appId;
+
+        if (activeVideoChannel !== tokenInfo.channelName) {
+          if (client.connectionState !== 'DISCONNECTED') await client.leave();
+          await client.setClientRole('host');
+          await client.join(tokenInfo.appId, tokenInfo.channelName, tokenInfo.token, null);
+          activeVideoChannel = tokenInfo.channelName;
+        } else {
+          await client.setClientRole('host');
         }
-        localVideoStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: videoFacingMode },
-          audio: true
-        });
-        const mainVid = document.getElementById('mainHostVideoEl');
-        if (mainVid) {
-          mainVid.srcObject = localVideoStream;
-          mainVid.muted = true;
-          mainVid.play().catch(() => {});
+
+        if (localVideoCamTrack) {
+          localVideoCamTrack.stop();
+          localVideoCamTrack.close();
+          localVideoCamTrack = null;
         }
-        document.getElementById('videoHostOverlayLabel').textContent = `📹 LIVE: ${me.name}`;
+        if (localVideoMicTrack) {
+          localVideoMicTrack.stop();
+          localVideoMicTrack.close();
+          localVideoMicTrack = null;
+        }
+
+        localVideoCamTrack = await AgoraRTC.createCameraVideoTrack({ facingMode: videoFacingMode });
+        localVideoMicTrack = await AgoraRTC.createMicrophoneAudioTrack({ AEC: true, ANS: true, AGC: true });
+
+        const mainBox = document.getElementById('agoraRemoteMainVideo');
+        if (mainBox) {
+          mainBox.innerHTML = '';
+          localVideoCamTrack.play(mainBox);
+        }
+
+        await client.publish([localVideoCamTrack, localVideoMicTrack]);
         socket.emit('video:host_live', {
           roomId: currentRoomId,
           hostUserId: me._id,
@@ -2628,21 +2735,25 @@
         });
         showToast('Video Live Started ✅');
       } catch (_) {
-        showToast('Camera permission denied');
+        showToast('Camera / Mic permission required');
       }
     }
 
     async function switchVideoCamera() {
       videoFacingMode = videoFacingMode === 'user' ? 'environment' : 'user';
-      if (localVideoStream) {
-        await startVideoHostStream();
+      if (localVideoCamTrack) {
+        try {
+          await localVideoCamTrack.setDevice(videoFacingMode);
+        } catch (_) {
+          await startVideoHostLive();
+        }
       } else {
         showToast(`Camera: ${videoFacingMode === 'user' ? 'Front' : 'Back'}`);
       }
     }
 
     function requestVideoGuestJoin() {
-      if (!me || !currentRoomId) return;
+      if (!me || !currentRoomId || room.roomType !== 'video') return;
       socket.emit('video:request_join', {
         roomId: currentRoomId,
         userId: me._id,
@@ -2652,7 +2763,7 @@
     }
 
     function approveVideoGuest(targetUserId, targetName) {
-      if (!me || !currentRoomId) return;
+      if (!me || !currentRoomId || room.roomType !== 'video') return;
       socket.emit('video:approve_guest', {
         roomId: currentRoomId,
         hostUserId: me._id,
@@ -2662,11 +2773,18 @@
     }
 
     function removeVideoGuest() {
-      if (!me || !currentRoomId) return;
+      if (!me || !currentRoomId || room.roomType !== 'video') return;
       socket.emit('video:remove_guest', {
         roomId: currentRoomId,
         hostUserId: me._id
       });
+    }
+
+    async function stopVideoRoomSession() {
+      await leaveVideoAgoraRoom();
+      if (room.roomType === 'video' && me?._id && currentRoomId) {
+        socket.emit('room:leave_host', { roomId: currentRoomId, userId: me._id });
+      }
     }
 
     // ================= USER PROFILE MODAL ON DP CLICK =================
@@ -2822,7 +2940,7 @@
 
       const m = room?.music || {};
       const tr = m.currentTrack;
-      if (!tr) {
+      if (!tr || room.roomType === 'video') {
         timeEl.textContent = '00:00 / 00:00';
         return;
       }
@@ -2861,14 +2979,14 @@
         setMusicAudioStatus('Buffering...', '#fcd34d');
       });
       audioEl.addEventListener('pause', () => {
-        if (room?.music?.isPlaying) {
+        if (room?.music?.isPlaying && room.roomType !== 'video') {
           setMusicAudioStatus('Tap Play for Sound', '#fcd34d');
         } else {
           setMusicAudioStatus('Paused', '#94a3b8');
         }
       });
       audioEl.addEventListener('ended', () => {
-        if (room?.music?.isPlaying && me && currentRoomId) {
+        if (room?.music?.isPlaying && room.roomType !== 'video' && me && currentRoomId) {
           socket.emit('room:music_next', { roomId: currentRoomId, userId: me._id });
         }
       });
@@ -2883,6 +3001,12 @@
       const nowTxt = document.getElementById('musicNowPlayingText');
       const btnPlay = document.getElementById('btnMusicPlayPause');
       if (!audioEl) return;
+
+      if (!activeRoomOpened || room.roomType === 'video') {
+        stopRoomMusicAudio();
+        updateMusicTimeReadout();
+        return;
+      }
 
       const m = room?.music || {};
       const tr = m.currentTrack;
@@ -2902,7 +3026,7 @@
 
       updateMusicTimeReadout();
 
-      if (!activeRoomOpened || !tr || !tr.audioUrl) {
+      if (!tr || !tr.audioUrl) {
         stopRoomMusicAudio();
         return;
       }
@@ -3201,7 +3325,7 @@
 
     function resetRoomClientState(nextRoomId = '') {
       stopRoomMusicAudio();
-      stopVideoMedia();
+      leaveVideoAgoraRoom();
       applyMusicDuckingState(false);
       currentRoomId = nextRoomId;
       activeSpeakersMap.clear();
@@ -3434,7 +3558,7 @@
     function startLocalSpeakerMonitor() {
       if (speakerLevelPollTimer) clearInterval(speakerLevelPollTimer);
       speakerLevelPollTimer = setInterval(() => {
-        if (!me || !currentRoomId || !activeRoomOpened || !amISeatedInCurrentRoom()) {
+        if (!me || !currentRoomId || !activeRoomOpened || room.roomType === 'video' || !amISeatedInCurrentRoom()) {
           if (lastBroadcastSpeaking && me?._id) {
             lastBroadcastSpeaking = false;
             socket.emit('room:speaking', { roomId: currentRoomId, userId: me._id, speaking: false });
@@ -3512,7 +3636,7 @@
         } catch (_) {}
 
         agoraClient.on('user-published', async (user, mediaType) => {
-          if (!agoraClient) return;
+          if (!agoraClient || room.roomType === 'video') return;
           if (activeAgoraChannel && activeAgoraChannel.startsWith('audio_') && !amISeatedInCurrentRoom()) {
             return;
           }
@@ -3535,8 +3659,10 @@
     }
 
     async function joinAudioChannel(channel) {
-      if (!channel) return false;
+      if (!channel || room.roomType === 'video') return false;
       if (channel.startsWith('audio_') && !amISeatedInCurrentRoom()) return false;
+
+      await leaveVideoAgoraRoom();
 
       const chName = sanitizeAgoraChannelName(channel);
       if (joiningAgoraChannel === chName) return true;
@@ -3609,7 +3735,7 @@
 
     window.addEventListener('pagehide', () => {
       stopRoomMusicAudio();
-      stopVideoMedia();
+      leaveVideoAgoraRoom();
       leaveAudioChannel();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
@@ -4089,6 +4215,7 @@
             me.earnedCoins = data.earnedCoins;
             me.giftsSentCount = data.giftsSentCount;
             me.giftsReceivedCount = data.giftsReceivedCount;
+            me.giftCountsReceived = data.giftCountsReceived || me.giftCountsReceived;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
             refreshHeader();
@@ -4171,7 +4298,7 @@
       startPresenceHeartbeat();
       startRoomClock();
       startMusicTicker();
-      renderCheckinUI();
+      await fetchCheckinStatus();
 
       document.getElementById('loginPanel').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'flex';
@@ -4295,7 +4422,7 @@
     async function logoutUser() {
       await hangupPrivateCall();
       stopAllBillingTimers();
-      stopVideoMedia();
+      await leaveVideoAgoraRoom();
       await leaveAudioChannel();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (roomClockTimer) clearInterval(roomClockTimer);
@@ -4335,6 +4462,9 @@
       });
       if (name === 'people') fetchSocialPeople();
       if (name === 'profile') loadProfileSummary();
+      if (name === 'room' && me?._id && !activeRoomOpened) {
+        fetchCheckinStatus();
+      }
       if (name === 'wallet') {
         renderPacksUI();
         if (me?.gender === 'male') loadMaleRecharges();
@@ -4468,7 +4598,7 @@
         const isCur = activeRoomOpened && r.roomId === currentRoomId;
         const ownerBadge = r.ownerName || r.title;
         const typeMeta = getRoomTypeMeta(r.roomType);
-        const musicTag = r.musicPlaying ? ` • 🎵 ${r.currentTrackTitle || 'Music'}` : '';
+        const musicTag = (r.roomType !== 'video' && r.musicPlaying) ? ` • 🎵 ${r.currentTrackTitle || 'Music'}` : '';
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
@@ -4486,16 +4616,16 @@
     async function selectRoom(roomId) {
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
-        stopVideoMedia();
+        await leaveVideoAgoraRoom();
         await leaveAudioChannel();
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
       }
       stopAllBillingTimers();
-      stopVideoMedia();
+      await leaveVideoAgoraRoom();
       await leaveAudioChannel();
       resetRoomClientState(roomId);
       activeRoomOpened = true;
-      document.getElementById('roomLobbyContainer').classList.add('hidden');
+      document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       drawRoom();
       renderLiveRoomsList();
@@ -4504,7 +4634,7 @@
 
     async function exitCurrentRoom() {
       stopAllBillingTimers();
-      stopVideoMedia();
+      await leaveVideoAgoraRoom();
       await leaveAudioChannel();
       if (currentRoomId) {
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
@@ -4529,7 +4659,7 @@
       const meta = getRoomTypeMeta(selType);
       const finalTitle = customName || `${me.name} ${meta.short}`;
       stopAllBillingTimers();
-      stopVideoMedia();
+      await leaveVideoAgoraRoom();
       await leaveAudioChannel();
       resetRoomClientState('');
       activeRoomOpened = true;
@@ -4678,8 +4808,8 @@
     }
 
     function launchFlyingGiftAnimation({ emoji, label, fromSeatType, fromSeatIndex, fromUserId, toSeatType, toSeatIndex, toUserId }) {
-      const fromEl = getSeatDomElement(fromSeatType, fromSeatIndex, fromUserId) || document.getElementById('roomStageBox');
-      const toEl = getSeatDomElement(toSeatType, toSeatIndex, toUserId) || document.getElementById('roomStageBox');
+      const fromEl = getSeatDomElement(fromSeatType, fromSeatIndex, fromUserId) || document.getElementById('roomStageBox') || document.getElementById('videoLiveStageBox');
+      const toEl = getSeatDomElement(toSeatType, toSeatIndex, toUserId) || document.getElementById('roomStageBox') || document.getElementById('videoLiveStageBox');
       if (!fromEl || !toEl) return;
 
       const fRect = fromEl.getBoundingClientRect();
@@ -4875,214 +5005,241 @@
       document.getElementById('seatsLabel').textContent = 'Member Seats';
 
       const videoSec = document.getElementById('videoRoomSection');
-      if (videoSec) {
-        videoSec.classList.toggle('hidden', !isVideoRoom);
-        if (isVideoRoom) {
-          const activeHost = (room.hostSeats || []).find(Boolean);
-          document.getElementById('videoHostOverlayLabel').textContent = activeHost
-            ? `📹 LIVE: ${activeHost.name}`
-            : '📹 Waiting for Female / RJ Host';
+      const audioSec = document.getElementById('audioRoomSection');
+      const vidPartPanel = document.getElementById('videoParticipantsPanel');
 
-          const pipBox = document.getElementById('guestPipBox');
-          if (pipBox) {
-            pipBox.classList.toggle('hidden', !room.videoGuestId);
-          }
-
-          const isHostMe = amIHostInCurrentRoom();
-          const reqs = room.videoJoinRequests || [];
-          const reqBox = document.getElementById('videoJoinRequestsBox');
-          if (reqBox) {
-            const guestRemoveBtn = room.videoGuestId && isHostMe
-              ? `<button type="button" class="pill-btn muted-state" onclick="removeVideoGuest()">Remove PiP (${room.videoGuestName || 'Guest'})</button>`
-              : '';
-
-            const itemsHtml = reqs.map((rq) => `
-              <div class="user-row">
-                <span><strong>${rq.name}</strong></span>
-                ${isHostMe
-                  ? `<button type="button" class="pill-btn live-pulse" onclick='approveVideoGuest("${rq.userId}", ${JSON.stringify(rq.name)})'>Add to Screen</button>`
-                  : `<span style="font-size:11px; color:#fcd34d;">Requested</span>`}
-              </div>
-            `).join('');
-
-            reqBox.innerHTML = `${guestRemoveBtn}${itemsHtml}`;
-          }
-        }
-      }
+      if (videoSec) videoSec.classList.toggle('hidden', !isVideoRoom);
+      if (audioSec) audioSec.classList.toggle('hidden', isVideoRoom);
+      if (vidPartPanel) vidPartPanel.classList.toggle('hidden', !isVideoRoom);
 
       const isSeatedMe = amISeatedInCurrentRoom();
       const isHostMe = amIHostInCurrentRoom();
 
-      document.getElementById('seatedMicControls').classList.toggle('hidden', !isSeatedMe);
-      document.getElementById('roomSeatLockNotice').classList.toggle('hidden', isSeatedMe);
-      document.getElementById('roomChatFormBox').classList.toggle('hidden', !isSeatedMe);
+      if (isVideoRoom) {
+        stopRoomMusicAudio();
+        leaveAudioChannel();
+        joinVideoRoomAsViewer(currentRoomId);
 
-      const rjBox = document.getElementById('rjSeatRequestsPanel');
-      rjBox.classList.toggle('hidden', !isRjRoom);
-      if (isRjRoom) {
-        const reqs = room.seatRequests || [];
-        document.getElementById('rjRequestsListBox').innerHTML = !reqs.length
-          ? '<div style="font-size:11px; color:var(--muted);">—</div>'
-          : reqs.map((rq) => `
+        const activeHost = (room.hostSeats || []).find(Boolean);
+        document.getElementById('videoHostOverlayLabel').textContent = activeHost
+          ? `📹 LIVE: ${activeHost.name}`
+          : '📹 Waiting for Female / RJ Host';
+
+        const pipBox = document.getElementById('guestPipBox');
+        const pipTag = document.getElementById('guestPipNameTag');
+        if (pipBox) pipBox.classList.toggle('hidden', !room.videoGuestId);
+        if (pipTag) pipTag.textContent = room.videoGuestName || 'Guest';
+
+        const reqs = room.videoJoinRequests || [];
+        const reqBox = document.getElementById('videoJoinRequestsBox');
+        if (reqBox) {
+          const guestRemoveBtn = room.videoGuestId && isHostMe
+            ? `<button type="button" class="pill-btn muted-state" style="margin-bottom:6px;" onclick="removeVideoGuest()">Remove Side Video (${room.videoGuestName || 'Guest'})</button>`
+            : '';
+
+          const itemsHtml = reqs.map((rq) => `
             <div class="user-row">
               <span><strong>${rq.name}</strong></span>
-              ${isHostMe && me?.isRj
-                ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">Seat</button>`
-                : `<span style="font-size:11px; color:#fcd34d;">•</span>`}
+              ${isHostMe
+                ? `<button type="button" class="pill-btn live-pulse" onclick='approveVideoGuest("${rq.userId}", ${JSON.stringify(rq.name)})'>Add to Screen</button>`
+                : `<span style="font-size:11px; color:#fcd34d;">Requested</span>`}
             </div>
           `).join('');
-      }
 
-      if (!isSeatedMe && !activeCallSession && !joiningAgoraChannel && activeAgoraChannel) {
-        leaveAudioChannel();
-      }
+          reqBox.innerHTML = `${guestRemoveBtn}${itemsHtml}`;
+        }
 
-      const hSeats = room.hostSeats || [null, null];
-      const hostGrid = document.getElementById('hostSeatsGrid');
-      hostGrid.innerHTML = '';
+        // In Video Room, anyone can comment/chat
+        document.getElementById('roomSeatLockNotice').classList.add('hidden');
+        document.getElementById('roomChatFormBox').classList.remove('hidden');
 
-      let hostCount = 0;
-      for (let hIdx = 0; hIdx < 2; hIdx++) {
-        const h = hSeats[hIdx];
-        if (h) hostCount++;
-        const card = document.createElement('div');
-        const isSpeaking = h ? Boolean(activeSpeakersMap.get(String(h.userId))) : false;
-        card.className = 'host-seat-card ' + (h ? 'filled' : '') + (isSpeaking ? ' speaking-active' : '');
-        card.setAttribute('data-host-slot', String(hIdx));
-        if (h) {
-          card.setAttribute('data-uid-slot', String(h.userId));
-          const micLabel = !h.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
-          const micCls = !h.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
-          card.innerHTML = `
-            <div class="mini-avatar" data-dp-click="${h.userId}">${renderAvatarHtml(h.avatar, h.name)}</div>
-            <div class="seat-title">${h.name}</div>
-            <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
-            <span class="timer-badge" data-joined-at="${h.joinedAt || 0}">⏱️ ${formatStayTimer(h.joinedAt)}</span>
-            <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'Exit Host' : 'Host #' + (hIdx + 1)}</div>
-          `;
-          const dpNode = card.querySelector('[data-dp-click]');
-          if (dpNode) {
-            dpNode.onclick = (ev) => {
-              ev.stopPropagation();
-              openUserProfileModal(h.userId);
-            };
-          }
-          card.onclick = async () => {
-            if (String(h.userId) === String(me?._id)) {
-              socket.emit('room:leave_host', { roomId: currentRoomId, userId: me._id });
-              stopAllBillingTimers();
-              await leaveAudioChannel();
-            } else {
-              selectedGiftTargetId = String(h.userId);
-              syncGiftRecipientDropdown();
-              showToast(`Selected ${h.name}`);
+        // Host can kick any guest/member from video room
+        const partListEl = document.getElementById('videoParticipantsList');
+        if (partListEl) {
+          const allP = getAllRoomParticipants().filter((p) => String(p.userId) !== String(me?._id));
+          partListEl.innerHTML = !allP.length
+            ? '<div style="font-size:11px; color:var(--muted);">No other participants</div>'
+            : allP.map((p) => `
+              <div class="user-row">
+                <span onclick='openUserProfileModal("${p.userId}")' style="cursor:pointer;"><strong>${p.name}</strong> (${p.role})</span>
+                ${isHostMe ? `<button type="button" class="pill-btn muted-state" onclick="hostKickMember('${p.userId}')">Kick</button>` : ''}
+              </div>
+            `).join('');
+        }
+      } else {
+        leaveVideoAgoraRoom();
+        document.getElementById('seatedMicControls').classList.toggle('hidden', !isSeatedMe);
+        document.getElementById('roomSeatLockNotice').classList.toggle('hidden', isSeatedMe);
+        document.getElementById('roomChatFormBox').classList.toggle('hidden', !isSeatedMe);
+
+        const rjBox = document.getElementById('rjSeatRequestsPanel');
+        rjBox.classList.toggle('hidden', !isRjRoom);
+        if (isRjRoom) {
+          const reqs = room.seatRequests || [];
+          document.getElementById('rjRequestsListBox').innerHTML = !reqs.length
+            ? '<div style="font-size:11px; color:var(--muted);">—</div>'
+            : reqs.map((rq) => `
+              <div class="user-row">
+                <span><strong>${rq.name}</strong></span>
+                ${isHostMe && me?.isRj
+                  ? `<button type="button" class="pill-btn live-pulse" onclick="rjAssignSeat('${rq.userId}')">Seat</button>`
+                  : `<span style="font-size:11px; color:#fcd34d;">•</span>`}
+              </div>
+            `).join('');
+        }
+
+        if (!isSeatedMe && !activeCallSession && !joiningAgoraChannel && activeAgoraChannel) {
+          leaveAudioChannel();
+        }
+
+        const hSeats = room.hostSeats || [null, null];
+        const hostGrid = document.getElementById('hostSeatsGrid');
+        hostGrid.innerHTML = '';
+
+        let hostCount = 0;
+        for (let hIdx = 0; hIdx < 2; hIdx++) {
+          const h = hSeats[hIdx];
+          if (h) hostCount++;
+          const card = document.createElement('div');
+          const isSpeaking = h ? Boolean(activeSpeakersMap.get(String(h.userId))) : false;
+          card.className = 'host-seat-card ' + (h ? 'filled' : '') + (isSpeaking ? ' speaking-active' : '');
+          card.setAttribute('data-host-slot', String(hIdx));
+          if (h) {
+            card.setAttribute('data-uid-slot', String(h.userId));
+            const micLabel = !h.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
+            const micCls = !h.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
+            card.innerHTML = `
+              <div class="mini-avatar" data-dp-click="${h.userId}">${renderAvatarHtml(h.avatar, h.name)}</div>
+              <div class="seat-title">${h.name}</div>
+              <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
+              <span class="timer-badge" data-joined-at="${h.joinedAt || 0}">⏱️ ${formatStayTimer(h.joinedAt)}</span>
+              <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'Exit Host' : 'Host #' + (hIdx + 1)}</div>
+            `;
+            const dpNode = card.querySelector('[data-dp-click]');
+            if (dpNode) {
+              dpNode.onclick = (ev) => {
+                ev.stopPropagation();
+                openUserProfileModal(h.userId);
+              };
             }
-          };
-        } else {
-          card.innerHTML = `
-            <div style="font-size:16px;">${isRjRoom ? '🎧' : '🎙️'}</div>
-            <div class="seat-title">Host #${hIdx + 1}</div>
-            <div class="seat-sub">${me?.gender === 'female' || me?.isRj ? 'Host' : '—'}</div>
-          `;
-          card.onclick = () => seatSelfOnHostOptimistic(hIdx);
+            card.onclick = async () => {
+              if (String(h.userId) === String(me?._id)) {
+                socket.emit('room:leave_host', { roomId: currentRoomId, userId: me._id });
+                stopAllBillingTimers();
+                await leaveAudioChannel();
+              } else {
+                selectedGiftTargetId = String(h.userId);
+                syncGiftRecipientDropdown();
+                showToast(`Selected ${h.name}`);
+              }
+            };
+          } else {
+            card.innerHTML = `
+              <div style="font-size:16px;">${isRjRoom ? '🎧' : '🎙️'}</div>
+              <div class="seat-title">Host #${hIdx + 1}</div>
+              <div class="seat-sub">${me?.gender === 'female' || me?.isRj ? 'Host' : '—'}</div>
+            `;
+            card.onclick = () => seatSelfOnHostOptimistic(hIdx);
+          }
+          hostGrid.appendChild(card);
         }
-        hostGrid.appendChild(card);
+
+        document.getElementById('hostSeatCount').textContent = `${hostCount}/2`;
+
+        const grid = document.getElementById('seatsGrid');
+        grid.innerHTML = '';
+        let seatedCount = 0;
+
+        for (let i = 0; i < 6; i++) {
+          const seat = room.seats[i];
+          if (seat) seatedCount++;
+          const cell = document.createElement('div');
+          const isSpeaking = seat ? Boolean(activeSpeakersMap.get(String(seat.userId))) : false;
+          cell.className = 'seat-slot ' + (seat ? 'occupied' : '') + (isSpeaking ? ' speaking-active' : '');
+          cell.setAttribute('data-member-slot', String(i));
+
+          if (seat) {
+            cell.setAttribute('data-uid-slot', String(seat.userId));
+            const isMeSeat = String(seat.userId) === String(me?._id);
+            const micLabel = !seat.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
+            const micCls = !seat.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
+            cell.innerHTML = `
+              <div class="mini-avatar" style="width:36px;height:36px;font-size:14px;" data-dp-click="${seat.userId}">${renderAvatarHtml(seat.avatar, seat.name)}</div>
+              <div class="seat-title">${seat.name}</div>
+              <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
+              <span class="timer-badge" data-joined-at="${seat.joinedAt || 0}">⏱️ ${formatStayTimer(seat.joinedAt)}</span>
+            `;
+
+            const dpNode = cell.querySelector('[data-dp-click]');
+            if (dpNode) {
+              dpNode.onclick = (ev) => {
+                ev.stopPropagation();
+                openUserProfileModal(seat.userId);
+              };
+            }
+
+            if (!isMeSeat) {
+              cell.onclick = () => {
+                selectedGiftTargetId = String(seat.userId);
+                syncGiftRecipientDropdown();
+                showToast(`Selected ${seat.name}`);
+              };
+            }
+
+            if (isMeSeat) {
+              const leaveBtn = document.createElement('button');
+              leaveBtn.type = 'button';
+              leaveBtn.className = 'pill-btn';
+              leaveBtn.textContent = 'Leave';
+              leaveBtn.onclick = async (ev) => {
+                ev.stopPropagation();
+                socket.emit('room:leave_seat', { roomId: currentRoomId, userId: me._id });
+                stopAllBillingTimers();
+                await leaveAudioChannel();
+              };
+              cell.appendChild(leaveBtn);
+            } else if (isHostMe) {
+              const ctrlRow = document.createElement('div');
+              ctrlRow.style.display = 'flex';
+              ctrlRow.style.gap = '4px';
+              ctrlRow.style.marginTop = '2px';
+
+              const muteBtn = document.createElement('button');
+              muteBtn.type = 'button';
+              muteBtn.className = 'pill-btn';
+              muteBtn.textContent = seat.micOn ? 'Mute' : 'Unmute';
+              muteBtn.onclick = (ev) => {
+                ev.stopPropagation();
+                hostToggleMemberMic(seat.userId, seat.micOn);
+              };
+
+              const kickBtn = document.createElement('button');
+              kickBtn.type = 'button';
+              kickBtn.className = 'pill-btn muted-state';
+              kickBtn.textContent = 'Kick';
+              kickBtn.onclick = (ev) => {
+                ev.stopPropagation();
+                hostKickMember(seat.userId);
+              };
+
+              ctrlRow.appendChild(muteBtn);
+              ctrlRow.appendChild(kickBtn);
+              cell.appendChild(ctrlRow);
+            }
+          } else {
+            cell.innerHTML = `
+              <div style="font-size:16px; color:#5eead4;">➕</div>
+              <div class="seat-title">Member Seat</div>
+              <div class="seat-sub">#${i + 1}</div>
+            `;
+            cell.onclick = () => seatSelfOnMemberOptimistic(i);
+          }
+          grid.appendChild(cell);
+        }
+
+        document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
       }
 
-      document.getElementById('hostSeatCount').textContent = `${hostCount}/2`;
-
-      const grid = document.getElementById('seatsGrid');
-      grid.innerHTML = '';
-      let seatedCount = 0;
-
-      for (let i = 0; i < 6; i++) {
-        const seat = room.seats[i];
-        if (seat) seatedCount++;
-        const cell = document.createElement('div');
-        const isSpeaking = seat ? Boolean(activeSpeakersMap.get(String(seat.userId))) : false;
-        cell.className = 'seat-slot ' + (seat ? 'occupied' : '') + (isSpeaking ? ' speaking-active' : '');
-        cell.setAttribute('data-member-slot', String(i));
-
-        if (seat) {
-          cell.setAttribute('data-uid-slot', String(seat.userId));
-          const isMeSeat = String(seat.userId) === String(me?._id);
-          const micLabel = !seat.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
-          const micCls = !seat.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
-          cell.innerHTML = `
-            <div class="mini-avatar" style="width:36px;height:36px;font-size:14px;" data-dp-click="${seat.userId}">${renderAvatarHtml(seat.avatar, seat.name)}</div>
-            <div class="seat-title">${seat.name}</div>
-            <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
-            <span class="timer-badge" data-joined-at="${seat.joinedAt || 0}">⏱️ ${formatStayTimer(seat.joinedAt)}</span>
-          `;
-
-          const dpNode = cell.querySelector('[data-dp-click]');
-          if (dpNode) {
-            dpNode.onclick = (ev) => {
-              ev.stopPropagation();
-              openUserProfileModal(seat.userId);
-            };
-          }
-
-          if (!isMeSeat) {
-            cell.onclick = () => {
-              selectedGiftTargetId = String(seat.userId);
-              syncGiftRecipientDropdown();
-              showToast(`Selected ${seat.name}`);
-            };
-          }
-
-          if (isMeSeat) {
-            const leaveBtn = document.createElement('button');
-            leaveBtn.type = 'button';
-            leaveBtn.className = 'pill-btn';
-            leaveBtn.textContent = 'Leave';
-            leaveBtn.onclick = async (ev) => {
-              ev.stopPropagation();
-              socket.emit('room:leave_seat', { roomId: currentRoomId, userId: me._id });
-              stopAllBillingTimers();
-              await leaveAudioChannel();
-            };
-            cell.appendChild(leaveBtn);
-          } else if (isHostMe) {
-            const ctrlRow = document.createElement('div');
-            ctrlRow.style.display = 'flex';
-            ctrlRow.style.gap = '4px';
-            ctrlRow.style.marginTop = '2px';
-
-            const muteBtn = document.createElement('button');
-            muteBtn.type = 'button';
-            muteBtn.className = 'pill-btn';
-            muteBtn.textContent = seat.micOn ? 'Mute' : 'Unmute';
-            muteBtn.onclick = (ev) => {
-              ev.stopPropagation();
-              hostToggleMemberMic(seat.userId, seat.micOn);
-            };
-
-            const kickBtn = document.createElement('button');
-            kickBtn.type = 'button';
-            kickBtn.className = 'pill-btn muted-state';
-            kickBtn.textContent = 'Kick';
-            kickBtn.onclick = (ev) => {
-              ev.stopPropagation();
-              hostKickMember(seat.userId);
-            };
-
-            ctrlRow.appendChild(muteBtn);
-            ctrlRow.appendChild(kickBtn);
-            cell.appendChild(ctrlRow);
-          }
-        } else {
-          cell.innerHTML = `
-            <div style="font-size:16px; color:#5eead4;">➕</div>
-            <div class="seat-title">Member Seat</div>
-            <div class="seat-sub">#${i + 1}</div>
-          `;
-          cell.onclick = () => seatSelfOnMemberOptimistic(i);
-        }
-        grid.appendChild(cell);
-      }
-
-      document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
       syncGiftRecipientDropdown();
       syncRoomMusicPlayer();
 
@@ -5102,7 +5259,8 @@
     }
 
     function sendReaction(emoji) {
-      if (!me || !amISeatedInCurrentRoom()) return;
+      if (!me) return;
+      if (room.roomType !== 'video' && !amISeatedInCurrentRoom()) return;
       const selEl = document.getElementById('giftRecipientSelect');
       const targetId = String(selEl?.value || selectedGiftTargetId || me._id);
       socket.emit('room:reaction', {
@@ -5115,7 +5273,8 @@
     }
 
     function sendChat() {
-      if (!me || !amISeatedInCurrentRoom()) return;
+      if (!me) return;
+      if (room.roomType !== 'video' && !amISeatedInCurrentRoom()) return;
       const inp = document.getElementById('chatInput');
       const txt = inp.value.trim();
       if (!txt) return;
@@ -5959,7 +6118,7 @@
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
       drawRoom();
-      if (amISeatedInCurrentRoom()) {
+      if (room.roomType !== 'video' && amISeatedInCurrentRoom()) {
         await joinAudioChannel('audio_' + currentRoomId);
         if (me?.gender === 'female') startFemaleHostBilling();
         else if (!freeMode) startMaleSeatBilling();
@@ -5971,14 +6130,14 @@
       if (state.roomId === currentRoomId) {
         room = state;
         drawRoom();
-        if (amISeatedInCurrentRoom() && activeAgoraChannel !== sanitizeAgoraChannelName('audio_' + currentRoomId)) {
+        if (room.roomType !== 'video' && amISeatedInCurrentRoom() && activeAgoraChannel !== sanitizeAgoraChannelName('audio_' + currentRoomId)) {
           await joinAudioChannel('audio_' + currentRoomId);
         }
       }
     });
 
     socket.on('room:speaking', ({ roomId, userId, speaking }) => {
-      if (!activeRoomOpened || roomId !== currentRoomId || !userId) return;
+      if (!activeRoomOpened || roomId !== currentRoomId || room.roomType === 'video' || !userId) return;
       const uid = String(userId);
       activeSpeakersMap.set(uid, Boolean(speaking));
 
@@ -6019,9 +6178,16 @@
       if (roomId !== currentRoomId || !me) return;
       if (String(targetUserId) === String(me._id)) {
         stopAllBillingTimers();
+        await leaveVideoAgoraRoom();
         await leaveAudioChannel();
         if (reason === 'LOW_COINS') {
           openScreen('wallet');
+        } else {
+          showToast('Host ने आपको रूम से हटा दिया');
+          activeRoomOpened = false;
+          resetRoomClientState('');
+          document.getElementById('activeRoomStagePanel').classList.add('hidden');
+          document.getElementById('roomLobbyContainer').classList.remove('hidden');
         }
       }
     });
