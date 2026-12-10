@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.10';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.11';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -92,52 +92,6 @@ const GIFT_CATALOG = {
   ring: { id: 'ring', name: 'Ring', emoji: '💍', coins: 100, hostShare: 50, sysShare: 50 }
 };
 
-// Verified open / public-domain music tracks (no ringtones, direct MP3 streams)
-const FALLBACK_MUSIC_TRACKS = [
-  {
-    id: 'ia_gymnopedie_1',
-    title: 'Gymnopédie No. 1 (Piano)',
-    artist: 'Erik Satie • Public Domain',
-    mood: 'love',
-    durationSec: 194,
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Gymnop%C3%A9die_No._1.ogg/Gymnop%C3%A9die_No._1.ogg.mp3'
-  },
-  {
-    id: 'ia_clair_de_lune',
-    title: 'Clair de Lune',
-    artist: 'Claude Debussy • Open Audio',
-    mood: 'love',
-    durationSec: 278,
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/Clair_de_Lune_%28Debussy%29_by_Steve_Rostad.ogg/Clair_de_Lune_%28Debussy%29_by_Steve_Rostad.ogg.mp3'
-  },
-  {
-    id: 'ia_nocturne_eb',
-    title: 'Nocturne in E-flat Major',
-    artist: 'Frédéric Chopin • Open Audio',
-    mood: 'breakup',
-    durationSec: 265,
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/3/35/Nocturne_in_E-flat_major%2C_Op._9%2C_No._2.ogg/Nocturne_in_E-flat_major%2C_Op._9%2C_No._2.ogg.mp3'
-  },
-  {
-    id: 'ia_maple_leaf_rag',
-    title: 'Maple Leaf Rag',
-    artist: 'Scott Joplin • Public Domain',
-    mood: 'friend_making',
-    durationSec: 172,
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/8/86/Maple_Leaf_Rag.ogg/Maple_Leaf_Rag.ogg.mp3'
-  },
-  {
-    id: 'ia_entertainer',
-    title: 'The Entertainer',
-    artist: 'Scott Joplin • RJ Show Track',
-    mood: 'rj',
-    durationSec: 186,
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Scott_Joplin_-_The_Entertainer.ogg/Scott_Joplin_-_The_Entertainer.ogg.mp3'
-  }
-];
-
-const musicCatalogCache = new Map();
-
 function fetchJsonHttps(urlStr, timeoutMs = 6000) {
   return new Promise((resolve) => {
     try {
@@ -176,111 +130,81 @@ function fetchJsonHttps(urlStr, timeoutMs = 6000) {
   });
 }
 
-function parseDurationToSec(rawLen) {
-  if (typeof rawLen === 'number' && isFinite(rawLen) && rawLen > 0) {
-    return Math.round(rawLen);
-  }
-  const str = String(rawLen || '').trim();
-  if (!str) return 180;
-  const parts = str.split(':').map((n) => Number(n));
-  if (parts.length === 2 && parts.every((n) => !Number.isNaN(n))) {
-    return Math.max(10, parts[0] * 60 + parts[1]);
-  }
-  if (parts.length === 3 && parts.every((n) => !Number.isNaN(n))) {
-    return Math.max(10, parts[0] * 3600 + parts[1] * 60 + parts[2]);
-  }
-  const num = Number(str);
-  return !Number.isNaN(num) && num > 0 ? Math.round(num) : 180;
+const musicSearchCache = new Map();
+const knownTracksById = new Map();
+
+async function searchItunesSongs(term) {
+  const cleanTerm = encodeURIComponent(term);
+  const url = `https://itunes.apple.com/search?term=${cleanTerm}&media=music&entity=song&country=IN&limit=8`;
+  const data = await fetchJsonHttps(url, 6000);
+  if (!data || !Array.isArray(data.results)) return [];
+
+  return data.results
+    .filter((item) => item && item.previewUrl)
+    .map((item) => {
+      const durSec = Math.max(10, Math.round((Number(item.trackTimeMillis) || 30000) / 1000));
+      const tr = {
+        id: `it_${item.trackId || crypto.randomBytes(4).toString('hex')}`,
+        title: String(item.trackName || 'Song').trim().slice(0, 65),
+        artist: String(item.artistName || 'Artist').trim().slice(0, 45),
+        durationSec: Math.min(durSec, 30),
+        fullDurationSec: durSec,
+        audioUrl: String(item.previewUrl)
+      };
+      knownTracksById.set(tr.id, tr);
+      return tr;
+    });
 }
 
-async function fetchArchiveAudioFileForIdentifier(identifier, fallbackTitle, fallbackArtist, mood) {
-  const metaUrl = `https://archive.org/metadata/${encodeURIComponent(identifier)}`;
-  const meta = await fetchJsonHttps(metaUrl, 5000);
-  if (!meta || !Array.isArray(meta.files)) return null;
+async function searchAudiusSongs(term) {
+  const cleanTerm = encodeURIComponent(term);
+  const url = `https://discoveryprovider.audius.co/v1/tracks/search?query=${cleanTerm}&app_name=PankhiClub`;
+  const data = await fetchJsonHttps(url, 6000);
+  if (!data || !Array.isArray(data.data)) return [];
 
-  const mp3File = meta.files.find((f) =>
-    f &&
-    typeof f.name === 'string' &&
-    f.name.toLowerCase().endsWith('.mp3') &&
-    !f.name.toLowerCase().includes('_64kb.mp3')
-  ) || meta.files.find((f) =>
-    f &&
-    typeof f.name === 'string' &&
-    (f.name.toLowerCase().endsWith('.mp3') || f.name.toLowerCase().endsWith('.ogg'))
-  );
-
-  if (!mp3File || !mp3File.name) return null;
-
-  const encodedPath = mp3File.name
-    .split('/')
-    .map((seg) => encodeURIComponent(seg))
-    .join('/');
-
-  const trackTitle = String(mp3File.title || fallbackTitle || identifier).trim().slice(0, 70);
-  const trackArtist = String(mp3File.creator || meta.metadata?.creator || fallbackArtist || 'Internet Archive').trim().slice(0, 50);
-  const durationSec = parseDurationToSec(mp3File.length);
-
-  return {
-    id: `ia_${identifier}`,
-    title: trackTitle,
-    artist: trackArtist,
-    mood: mood || 'friend_making',
-    durationSec,
-    audioUrl: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodedPath}`
-  };
+  return data.data
+    .filter((item) => item && item.id && item.title)
+    .slice(0, 6)
+    .map((item) => {
+      const durSec = Math.max(15, Number(item.duration) || 180);
+      const tr = {
+        id: `au_${item.id}`,
+        title: String(item.title || 'Track').trim().slice(0, 65),
+        artist: String(item.user?.name || 'Audius').trim().slice(0, 45),
+        durationSec: durSec,
+        fullDurationSec: durSec,
+        audioUrl: `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(item.id)}/stream?app_name=PankhiClub`
+      };
+      knownTracksById.set(tr.id, tr);
+      return tr;
+    });
 }
 
 async function searchMusicCatalog(queryStr = '', moodStr = '') {
   const q = String(queryStr || '').trim();
   const mood = String(moodStr || '').trim().toLowerCase();
-  const cacheKey = `${q.toLowerCase()}|${mood}`;
 
-  const cached = musicCatalogCache.get(cacheKey);
+  const searchQuery = q
+    ? q
+    : (mood === 'love' ? 'hindi romantic song'
+      : mood === 'breakup' ? 'sad hindi song'
+      : mood === 'rj' ? 'bollywood hits'
+      : 'hindi song bollywood');
+
+  const cacheKey = `${searchQuery.toLowerCase()}`;
+  const cached = musicSearchCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
     return cached.tracks;
   }
 
-  const searchTerms = q
-    ? `${q} (mediatype:audio)`
-    : (mood === 'love' ? 'romantic instrumental music (mediatype:audio)'
-      : mood === 'breakup' ? 'sad acoustic piano music (mediatype:audio)'
-      : mood === 'rj' ? 'chill lounge beats music (mediatype:audio)'
-      : 'instrumental music song (mediatype:audio)');
+  const [itunesList, audiusList] = await Promise.all([
+    searchItunesSongs(searchQuery),
+    searchAudiusSongs(searchQuery)
+  ]);
 
-  const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(searchTerms)}&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=8&page=1&output=json`;
-  const searchData = await fetchJsonHttps(apiUrl, 6000);
-  const docs = searchData?.response?.docs;
-
-  const resolvedTracks = [];
-  if (Array.isArray(docs) && docs.length > 0) {
-    const topDocs = docs.slice(0, 6);
-    const promises = topDocs.map((d) =>
-      fetchArchiveAudioFileForIdentifier(
-        d.identifier,
-        Array.isArray(d.title) ? d.title[0] : d.title,
-        Array.isArray(d.creator) ? d.creator[0] : d.creator,
-        mood || 'friend_making'
-      )
-    );
-    const results = await Promise.all(promises);
-    results.forEach((tr) => {
-      if (tr && tr.audioUrl) resolvedTracks.push(tr);
-    });
-  }
-
-  const fallbackFiltered = FALLBACK_MUSIC_TRACKS.filter((tr) => {
-    const qMatch = !q ||
-      tr.title.toLowerCase().includes(q.toLowerCase()) ||
-      tr.artist.toLowerCase().includes(q.toLowerCase()) ||
-      tr.mood.toLowerCase().includes(q.toLowerCase());
-    return qMatch;
-  });
-
-  const combined = [...resolvedTracks, ...fallbackFiltered].slice(0, 10);
-  const finalList = combined.length > 0 ? combined : FALLBACK_MUSIC_TRACKS;
-
-  musicCatalogCache.set(cacheKey, { ts: Date.now(), tracks: finalList });
-  return finalList;
+  const combined = [...itunesList, ...audiusList].slice(0, 12);
+  musicSearchCache.set(cacheKey, { ts: Date.now(), tracks: combined });
+  return combined;
 }
 
 const BOT_FEMALE_PROFILES = [
@@ -1004,7 +928,7 @@ app.get('/api/music/search', async (req, res) => {
     const tracks = await searchMusicCatalog(q, mood);
     res.json({ success: true, tracks });
   } catch (_) {
-    res.json({ success: true, tracks: FALLBACK_MUSIC_TRACKS });
+    res.json({ success: true, tracks: [] });
   }
 });
 
@@ -2457,14 +2381,21 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const catalog = await searchMusicCatalog('', r.roomType);
-    const chosenTrack =
+    let chosenTrack =
       (trackData && trackData.audioUrl ? trackData : null) ||
-      catalog.find((t) => String(t.id) === String(trackId)) ||
-      FALLBACK_MUSIC_TRACKS.find((t) => String(t.id) === String(trackId)) ||
+      knownTracksById.get(String(trackId)) ||
       (r.music && r.music.currentTrack) ||
       (r.music && r.music.queue && r.music.queue[0]) ||
-      FALLBACK_MUSIC_TRACKS[0];
+      null;
+
+    if (!chosenTrack) {
+      const list = await searchMusicCatalog('', r.roomType);
+      chosenTrack = list[0] || null;
+    }
+    if (!chosenTrack || !chosenTrack.audioUrl) {
+      socket.emit('room:error', { error: 'कोई गाना नहीं मिला, सर्च करके प्ले करें।' });
+      return;
+    }
 
     if (!r.music) r.music = makeDefaultMusicState();
 
@@ -2505,12 +2436,10 @@ io.on('connection', (socket) => {
       socket.emit('room:error', { error: 'Queue add karne ke liye seat par baithein.' });
       return;
     }
-    const catalog = await searchMusicCatalog('', r.roomType);
     const tr =
       (trackData && trackData.audioUrl ? trackData : null) ||
-      catalog.find((t) => String(t.id) === String(trackId)) ||
-      FALLBACK_MUSIC_TRACKS.find((t) => String(t.id) === String(trackId));
-    if (!tr) return;
+      knownTracksById.get(String(trackId));
+    if (!tr || !tr.audioUrl) return;
 
     if (!r.music) r.music = makeDefaultMusicState();
     r.music.queue = [...(r.music.queue || []).slice(-14), tr];
@@ -2537,11 +2466,14 @@ io.on('connection', (socket) => {
       nextTrack = q[0];
       r.music.queue = q.slice(1);
     } else {
-      const catalog = await searchMusicCatalog('', r.roomType);
-      const list = catalog.length ? catalog : FALLBACK_MUSIC_TRACKS;
-      const curIdx = list.findIndex((t) => String(t.id) === String(r.music.currentTrack?.id));
-      nextTrack = list[(curIdx + 1) % list.length];
+      const list = await searchMusicCatalog('', r.roomType);
+      if (list.length > 0) {
+        const curIdx = list.findIndex((t) => String(t.id) === String(r.music.currentTrack?.id));
+        nextTrack = list[(curIdx + 1) % list.length];
+      }
     }
+
+    if (!nextTrack || !nextTrack.audioUrl) return;
 
     r.music.currentTrack = nextTrack;
     r.music.isPlaying = true;
