@@ -1330,7 +1330,6 @@
           </div>
         </div>
 
-        <!-- Music Player & Search -->
         <div class="music-player-box" id="roomMusicBox">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
             <div style="min-width:0;">
@@ -1350,13 +1349,13 @@
 
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:11px; color:var(--muted);">
             <span>🔊 Vol</span>
-            <input type="range" id="musicVolumeSlider" min="0" max="100" value="50" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
-            <span id="musicVolValue">50%</span>
+            <input type="range" id="musicVolumeSlider" min="0" max="100" value="65" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
+            <span id="musicVolValue">65%</span>
           </div>
 
           <div id="musicSearchControls" class="hidden">
             <div style="display:flex; gap:6px; margin-bottom:8px;">
-              <input type="text" id="musicSearchInp" placeholder="Search music (piano, guitar, jazz, chill)..." oninput="searchMusicCatalogClient()" style="padding:8px 11px; font-size:12px;" />
+              <input type="text" id="musicSearchInp" placeholder="Search song or artist (Arijit, Hindi, love)..." oninput="searchMusicCatalogClient()" style="padding:8px 11px; font-size:12px;" />
             </div>
             <div id="musicSearchResultsBox" style="max-height:155px; overflow-y:auto;"></div>
           </div>
@@ -2151,7 +2150,7 @@
 
     let musicDrawerOpen = false;
     let musicSearchTracks = [];
-    let musicVolumeLevel = 0.5;
+    let musicVolumeLevel = 0.65;
     let musicTickerTimer = null;
     let lastSyncedTrackId = '';
 
@@ -2268,17 +2267,22 @@
         setMusicAudioStatus('Playing ♪', '#86efac');
       });
       audioEl.addEventListener('waiting', () => {
-        setMusicAudioStatus('Loading...', '#fcd34d');
+        setMusicAudioStatus('Buffering...', '#fcd34d');
       });
       audioEl.addEventListener('pause', () => {
         if (room?.music?.isPlaying) {
-          setMusicAudioStatus('Tap Play to Sync', '#fcd34d');
+          setMusicAudioStatus('Tap Play for Sound', '#fcd34d');
         } else {
           setMusicAudioStatus('Paused', '#94a3b8');
         }
       });
+      audioEl.addEventListener('ended', () => {
+        if (room?.music?.isPlaying && me && currentRoomId) {
+          socket.emit('room:music_next', { roomId: currentRoomId, userId: me._id });
+        }
+      });
       audioEl.addEventListener('error', () => {
-        setMusicAudioStatus('Stream Error — Try Next', '#fca5a5');
+        setMusicAudioStatus('Stream Error — Try Another', '#fca5a5');
       });
     }
 
