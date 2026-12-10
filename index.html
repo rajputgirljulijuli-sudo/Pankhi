@@ -1079,7 +1079,7 @@
 </head>
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
-  <audio id="roomMusicAudioEl" preload="metadata" style="display:none;"></audio>
+  <audio id="roomMusicAudioEl" preload="auto" playsinline style="display:none;"></audio>
 
   <div id="browserApkGatePanel" class="wrap hidden">
     <div class="panel" style="text-align:center; margin-top:24px;">
@@ -1330,12 +1330,12 @@
           </div>
         </div>
 
-        <!-- No-Copyright Music Player & Search -->
+        <!-- Music Player & Search -->
         <div class="music-player-box" id="roomMusicBox">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-            <div>
-              <div style="font-size:12px; font-weight:900; color:#5eead4;">🎵 No-Copyright Music</div>
-              <div style="font-size:11px; color:var(--ink);" id="musicNowPlayingText">No track playing</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+            <div style="min-width:0;">
+              <div style="font-size:12px; font-weight:900; color:#5eead4;">🎵 Music</div>
+              <div style="font-size:11px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="musicNowPlayingText">No track selected</div>
             </div>
             <div style="display:flex; gap:5px; align-items:center;">
               <button type="button" class="pill-btn live-pulse" id="btnMusicPlayPause" onclick="toggleRoomMusicPlay()">▶ Play</button>
@@ -1343,17 +1343,22 @@
             </div>
           </div>
 
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:10px; color:#5eead4; font-weight:800; margin-bottom:6px;">
+            <span id="musicTimeReadout">00:00 / 00:00</span>
+            <span id="musicAudioStatus" style="color:var(--muted);">Ready</span>
+          </div>
+
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:11px; color:var(--muted);">
             <span>🔊 Vol</span>
-            <input type="range" id="musicVolumeSlider" min="0" max="100" value="35" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
-            <span id="musicVolValue">35%</span>
+            <input type="range" id="musicVolumeSlider" min="0" max="100" value="50" oninput="setMusicVolume(this.value)" style="flex:1; padding:0; height:6px; background:rgba(255,255,255,0.15);" />
+            <span id="musicVolValue">50%</span>
           </div>
 
           <div id="musicSearchControls" class="hidden">
             <div style="display:flex; gap:6px; margin-bottom:8px;">
-              <input type="text" id="musicSearchInp" placeholder="Search song or mood (love, lofi, rain)..." oninput="searchNoCopyrightMusic()" style="padding:8px 11px; font-size:12px;" />
+              <input type="text" id="musicSearchInp" placeholder="Search music (piano, guitar, jazz, chill)..." oninput="searchMusicCatalogClient()" style="padding:8px 11px; font-size:12px;" />
             </div>
-            <div id="musicSearchResultsBox" style="max-height:145px; overflow-y:auto;"></div>
+            <div id="musicSearchResultsBox" style="max-height:155px; overflow-y:auto;"></div>
           </div>
         </div>
 
@@ -2146,7 +2151,9 @@
 
     let musicDrawerOpen = false;
     let musicSearchTracks = [];
-    let musicVolumeLevel = 0.35;
+    let musicVolumeLevel = 0.5;
+    let musicTickerTimer = null;
+    let lastSyncedTrackId = '';
 
     let chatFilterMode = 'all';
     let friendIds = [];
@@ -2191,17 +2198,92 @@
       packs: FALLBACK_PACKS
     };
 
+    function formatMinSec(totalSec) {
+      const safe = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const mm = String(Math.floor(safe / 60)).padStart(2, '0');
+      const ss = String(safe % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function setMusicAudioStatus(txt, color = '#94a3b8') {
+      const el = document.getElementById('musicAudioStatus');
+      if (el) {
+        el.textContent = txt;
+        el.style.color = color;
+      }
+    }
+
     function stopRoomMusicAudio() {
       const audioEl = document.getElementById('roomMusicAudioEl');
+      lastSyncedTrackId = '';
       if (!audioEl) return;
       try {
         audioEl.pause();
         audioEl.removeAttribute('src');
         audioEl.load();
       } catch (_) {}
+      setMusicAudioStatus('Stopped', '#94a3b8');
+    }
+
+    function updateMusicTimeReadout() {
+      const timeEl = document.getElementById('musicTimeReadout');
+      const audioEl = document.getElementById('roomMusicAudioEl');
+      if (!timeEl) return;
+
+      const m = room?.music || {};
+      const tr = m.currentTrack;
+      if (!tr) {
+        timeEl.textContent = '00:00 / 00:00';
+        return;
+      }
+
+      let curSec = Number(m.pausedAtSec || 0);
+      if (m.isPlaying && m.startedAt) {
+        curSec = Math.max(0, (Date.now() - Number(m.startedAt)) / 1000);
+      } else if (audioEl && !Number.isNaN(audioEl.currentTime) && audioEl.currentTime > 0) {
+        curSec = audioEl.currentTime;
+      }
+
+      const durSec = (audioEl && audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0)
+        ? audioEl.duration
+        : Number(tr.durationSec || 0);
+
+      timeEl.textContent = `${formatMinSec(curSec)} / ${formatMinSec(durSec)}`;
+    }
+
+    function startMusicTicker() {
+      if (musicTickerTimer) clearInterval(musicTickerTimer);
+      musicTickerTimer = setInterval(() => {
+        if (!activeRoomOpened) return;
+        updateMusicTimeReadout();
+      }, 500);
+    }
+
+    function attachAudioElementListeners() {
+      const audioEl = document.getElementById('roomMusicAudioEl');
+      if (!audioEl || audioEl.__bound) return;
+      audioEl.__bound = true;
+
+      audioEl.addEventListener('playing', () => {
+        setMusicAudioStatus('Playing ♪', '#86efac');
+      });
+      audioEl.addEventListener('waiting', () => {
+        setMusicAudioStatus('Loading...', '#fcd34d');
+      });
+      audioEl.addEventListener('pause', () => {
+        if (room?.music?.isPlaying) {
+          setMusicAudioStatus('Tap Play to Sync', '#fcd34d');
+        } else {
+          setMusicAudioStatus('Paused', '#94a3b8');
+        }
+      });
+      audioEl.addEventListener('error', () => {
+        setMusicAudioStatus('Stream Error — Try Next', '#fca5a5');
+      });
     }
 
     function syncRoomMusicPlayer() {
+      attachAudioElementListeners();
       const audioEl = document.getElementById('roomMusicAudioEl');
       const nowTxt = document.getElementById('musicNowPlayingText');
       const btnPlay = document.getElementById('btnMusicPlayPause');
@@ -2212,9 +2294,9 @@
 
       if (nowTxt) {
         if (!tr) {
-          nowTxt.textContent = 'No track playing';
+          nowTxt.textContent = 'No track selected';
         } else {
-          nowTxt.textContent = `${m.isPlaying ? '▶' : '⏸'} ${tr.title} • ${tr.artist || 'No-Copyright'}`;
+          nowTxt.textContent = `${m.isPlaying ? '▶' : '⏸'} ${tr.title} • ${tr.artist || 'Music'}`;
         }
       }
 
@@ -2223,6 +2305,8 @@
         btnPlay.classList.toggle('live-pulse', !m.isPlaying);
       }
 
+      updateMusicTimeReadout();
+
       if (!activeRoomOpened || !tr || !tr.audioUrl) {
         stopRoomMusicAudio();
         return;
@@ -2230,38 +2314,46 @@
 
       audioEl.volume = musicVolumeLevel;
       const targetSrc = String(tr.audioUrl);
-      if (audioEl.src !== targetSrc) {
-        audioEl.src = targetSrc;
-      }
+      const trackChanged = lastSyncedTrackId !== `${tr.id}::${targetSrc}`;
 
-      let expectedSec = Number(m.pausedAtSec || 0);
+      let targetSec = Number(m.pausedAtSec || 0);
       if (m.isPlaying && m.startedAt) {
-        expectedSec = Math.max(0, (Date.now() - Number(m.startedAt)) / 1000);
+        targetSec = Math.max(0, (Date.now() - Number(m.startedAt)) / 1000);
       }
 
-      const applySeekAndPlay = () => {
-        if (Math.abs((audioEl.currentTime || 0) - expectedSec) > 1.8) {
+      const applyPlayback = () => {
+        if (trackChanged || Math.abs((audioEl.currentTime || 0) - targetSec) > 2.0) {
           try {
-            if (audioEl.duration && isFinite(audioEl.duration)) {
-              audioEl.currentTime = expectedSec % audioEl.duration;
-            } else {
-              audioEl.currentTime = expectedSec;
-            }
+            audioEl.currentTime = targetSec;
           } catch (_) {}
         }
+        lastSyncedTrackId = `${tr.id}::${targetSrc}`;
+
         if (m.isPlaying) {
-          audioEl.play().catch(() => {});
+          setMusicAudioStatus('Starting...', '#5eead4');
+          const playPromise = audioEl.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              setMusicAudioStatus('Tap Play for Sound', '#fcd34d');
+            });
+          }
         } else {
           audioEl.pause();
+          setMusicAudioStatus('Paused', '#94a3b8');
         }
       };
 
+      if (trackChanged) {
+        audioEl.src = targetSrc;
+        audioEl.load();
+      }
+
       if (audioEl.readyState >= 1) {
-        applySeekAndPlay();
+        applyPlayback();
       } else {
         audioEl.onloadedmetadata = () => {
           audioEl.onloadedmetadata = null;
-          applySeekAndPlay();
+          applyPlayback();
         };
       }
     }
@@ -2280,20 +2372,24 @@
       const box = document.getElementById('musicSearchControls');
       if (box) box.classList.toggle('hidden', !musicDrawerOpen);
       if (musicDrawerOpen && !musicSearchTracks.length) {
-        searchNoCopyrightMusic();
+        searchMusicCatalogClient();
       }
     }
 
-    async function searchNoCopyrightMusic() {
+    async function searchMusicCatalogClient() {
       const q = String(document.getElementById('musicSearchInp')?.value || '').trim();
       const mood = room?.roomType || '';
+      setMusicAudioStatus('Searching...', '#5eead4');
       try {
         const url = `/api/music/search?q=${encodeURIComponent(q)}&mood=${encodeURIComponent(mood)}`;
         const res = await fetch(url);
         const data = await res.json();
         musicSearchTracks = data.tracks || [];
         renderMusicSearchResults();
-      } catch (_) {}
+        setMusicAudioStatus(room?.music?.isPlaying ? 'Playing ♪' : 'Ready', room?.music?.isPlaying ? '#86efac' : '#94a3b8');
+      } catch (_) {
+        setMusicAudioStatus('Search failed', '#fca5a5');
+      }
     }
 
     function renderMusicSearchResults() {
@@ -2307,24 +2403,34 @@
         <div class="music-track-row">
           <div style="min-width:0;">
             <div style="font-size:12px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tr.title}</div>
-            <div style="font-size:10px; color:var(--muted);">${tr.artist} • ${tr.duration || ''}</div>
+            <div style="font-size:10px; color:var(--muted);">${tr.artist} • ${formatMinSec(tr.durationSec)}</div>
           </div>
           <div style="display:flex; gap:4px; flex-shrink:0;">
-            <button type="button" class="pill-btn live-pulse" onclick="playRoomTrack('${tr.id}')">▶ Play</button>
-            <button type="button" class="pill-btn" onclick="queueRoomTrack('${tr.id}')">+ Queue</button>
+            <button type="button" class="pill-btn live-pulse" onclick='playRoomTrackByObj(${JSON.stringify(tr)})'>▶ Play</button>
+            <button type="button" class="pill-btn" onclick='queueRoomTrackByObj(${JSON.stringify(tr)})'>+ Queue</button>
           </div>
         </div>
       `).join('');
     }
 
-    function playRoomTrack(trackId) {
-      if (!me || !currentRoomId) return;
-      socket.emit('room:music_play', { roomId: currentRoomId, userId: me._id, trackId });
+    function playRoomTrackByObj(tr) {
+      if (!me || !currentRoomId || !tr) return;
+      socket.emit('room:music_play', {
+        roomId: currentRoomId,
+        userId: me._id,
+        trackId: tr.id,
+        trackData: tr
+      });
     }
 
-    function queueRoomTrack(trackId) {
-      if (!me || !currentRoomId) return;
-      socket.emit('room:music_queue_add', { roomId: currentRoomId, userId: me._id, trackId });
+    function queueRoomTrackByObj(tr) {
+      if (!me || !currentRoomId || !tr) return;
+      socket.emit('room:music_queue_add', {
+        roomId: currentRoomId,
+        userId: me._id,
+        trackId: tr.id,
+        trackData: tr
+      });
       showToast('Added to queue');
     }
 
@@ -2338,10 +2444,15 @@
           currentSec: Number(audioEl?.currentTime || 0)
         });
       } else {
+        const chosenTrack =
+          room?.music?.currentTrack ||
+          (musicSearchTracks && musicSearchTracks[0]) ||
+          null;
         socket.emit('room:music_play', {
           roomId: currentRoomId,
           userId: me._id,
-          trackId: room?.music?.currentTrack?.id || ''
+          trackId: chosenTrack?.id || '',
+          trackData: chosenTrack
         });
       }
     }
@@ -2513,7 +2624,8 @@
       const bannerEl = document.getElementById('roomLiveGiftBanner');
       if (bannerEl) bannerEl.classList.add('hidden');
       const nowTxt = document.getElementById('musicNowPlayingText');
-      if (nowTxt) nowTxt.textContent = 'No track playing';
+      if (nowTxt) nowTxt.textContent = 'No track selected';
+      updateMusicTimeReadout();
     }
 
     function showToast(text) {
@@ -2541,9 +2653,7 @@
     function formatStayTimer(joinedAt) {
       if (!joinedAt) return '00:00';
       const sec = Math.max(0, Math.floor((Date.now() - Number(joinedAt)) / 1000));
-      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-      const ss = String(sec % 60).padStart(2, '0');
-      return `${mm}:${ss}`;
+      return formatMinSec(sec);
     }
 
     function amISeatedInCurrentRoom() {
@@ -2943,11 +3053,10 @@
       callDurationTimer = setInterval(() => {
         if (!callConnectedAt) return;
         const sec = Math.max(0, Math.floor((Date.now() - callConnectedAt) / 1000));
-        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-        const ss = String(sec % 60).padStart(2, '0');
-        if (timerEl) timerEl.textContent = `${mm}:${ss}`;
+        const formatted = formatMinSec(sec);
+        if (timerEl) timerEl.textContent = formatted;
         const statusEl = document.getElementById('fullCallStatusLabel');
-        if (statusEl) statusEl.textContent = `${mm}:${ss}`;
+        if (statusEl) statusEl.textContent = formatted;
       }, 1000);
     }
 
@@ -3461,6 +3570,7 @@
       socket.emit('user:online', { userId: me._id });
       startPresenceHeartbeat();
       startRoomClock();
+      startMusicTicker();
 
       document.getElementById('loginPanel').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'flex';
@@ -3586,6 +3696,7 @@
       await leaveAudioChannel();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (roomClockTimer) clearInterval(roomClockTimer);
+      if (musicTickerTimer) clearInterval(musicTickerTimer);
       const oldId = me?._id;
       localStorage.removeItem(SESSION_KEY);
       me = null;
