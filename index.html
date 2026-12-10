@@ -382,6 +382,12 @@
       background: rgba(20, 184, 166, 0.09);
       border: 1px solid var(--border);
       margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .room-stage-container {
+      position: relative;
     }
 
     .host-2-grid {
@@ -392,18 +398,20 @@
     }
 
     .host-seat-card {
+      position: relative;
       padding: 12px 8px;
       border-radius: 16px;
       border: 1px dashed rgba(245, 158, 11, 0.45);
       background: rgba(255, 255, 255, 0.03);
       text-align: center;
       cursor: pointer;
-      min-height: 118px;
+      min-height: 124px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       gap: 4px;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
     }
 
     .host-seat-card.filled {
@@ -412,8 +420,9 @@
     }
 
     .mini-avatar {
-      width: 42px;
-      height: 42px;
+      position: relative;
+      width: 44px;
+      height: 44px;
       border-radius: 14px;
       background: linear-gradient(135deg, var(--primary), var(--accent));
       display: grid;
@@ -438,7 +447,8 @@
     }
 
     .seat-slot {
-      min-height: 112px;
+      position: relative;
+      min-height: 120px;
       padding: 8px 6px;
       border-radius: 16px;
       border: 1px dashed rgba(255, 255, 255, 0.2);
@@ -447,14 +457,152 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 3px;
+      gap: 4px;
       text-align: center;
       cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
     }
 
     .seat-slot.occupied {
       border: 1px solid var(--primary-hi);
       background: rgba(20, 184, 166, 0.14);
+    }
+
+    .speaking-active {
+      border-color: #22c55e !important;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.45), 0 0 18px rgba(34, 197, 94, 0.35) !important;
+      animation: speakerPulse 1s infinite alternate;
+    }
+
+    @keyframes speakerPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.025); }
+    }
+
+    .mic-indicator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+    }
+
+    .mic-indicator-pill.speaking {
+      background: rgba(34, 197, 94, 0.24);
+      border-color: #22c55e;
+      color: #86efac;
+    }
+
+    .mic-indicator-pill.muted {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .dp-expression-overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: rgba(6, 16, 21, 0.52);
+      backdrop-filter: blur(1px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9;
+      pointer-events: none;
+      animation: expressionPop 1.8s ease forwards;
+    }
+
+    .dp-expression-emoji {
+      font-size: 40px;
+      line-height: 1;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+    }
+
+    .dp-expression-tag {
+      margin-top: 3px;
+      font-size: 9px;
+      font-weight: 900;
+      color: #fff;
+      background: rgba(13, 148, 136, 0.85);
+      padding: 1px 6px;
+      border-radius: 999px;
+      max-width: 92%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @keyframes expressionPop {
+      0% { opacity: 0; transform: scale(0.6); }
+      18% { opacity: 1; transform: scale(1.08); }
+      75% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.92); }
+    }
+
+    .flying-gift-item {
+      position: fixed;
+      z-index: 120;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -50%);
+      transition: left 0.85s cubic-bezier(0.22, 1, 0.36, 1), top 0.85s cubic-bezier(0.22, 1, 0.36, 1), transform 0.85s ease, opacity 0.25s ease 0.75s;
+    }
+
+    .flying-gift-emoji {
+      font-size: 38px;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+    }
+
+    .flying-gift-label {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 900;
+      color: #fff;
+      background: rgba(245, 158, 11, 0.92);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .room-gift-banner {
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 13px;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(20, 184, 166, 0.2));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .recipient-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .recipient-bar select {
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 10px;
+      flex: 1;
+      max-width: 220px;
     }
 
     .seat-title {
@@ -1026,7 +1174,7 @@
       </div>
 
       <div class="input-group">
-        <label class="input-label" id="lblDp">Profile Photo / DP (Camera or File)</label>
+        <label class="input-label" id="lblDp">Profile Photo / DP (Auto Face Focus)</label>
         <div class="dp-actions">
           <button type="button" class="pill-btn" id="btnDpCam" onclick="triggerImagePicker('signupDpCamera')">📷 Camera</button>
           <button type="button" class="pill-btn" id="btnDpFile" onclick="triggerImagePicker('signupDpFile')">📁 File</button>
@@ -1133,7 +1281,9 @@
           </div>
         </div>
 
-        <div class="stage-box">
+        <div id="roomLiveGiftBanner" class="room-gift-banner hidden"></div>
+
+        <div class="stage-box" id="roomStageBox">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span style="font-size:11px; color:#fcd34d; font-weight:800;" id="hostStageLabel">HOST SEATS</span>
             <span style="font-size:11px; color:var(--muted);" id="hostSeatCount">0/2 Host</span>
@@ -1155,13 +1305,20 @@
         </div>
 
         <div class="panel-title" style="font-size:14px;">
-          <span id="seatsLabel">Seats</span>
+          <span id="seatsLabel">Member Seats</span>
           <span style="font-size:11px; color:#5eead4;" id="seatCountText">0/6 Seated</span>
         </div>
         <div class="seats-6" id="seatsGrid"></div>
 
+        <div class="recipient-bar">
+          <span style="font-size:11px; font-weight:800; color:#fcd34d;" id="giftTargetLabel">🎯 किसको भेजें:</span>
+          <select id="giftRecipientSelect" onchange="selectedGiftTargetId = this.value">
+            <option value="">-- Receiver चुनें --</option>
+          </select>
+        </div>
+
         <div style="font-size:11px; font-weight:800; color:#fcd34d; margin-bottom:6px;" id="giftTitleLabel">
-          🎁 Send Gift
+          🎁 Send Gift (पूरे रूम को दिखेगा)
         </div>
         <div class="gifts-grid">
           <button type="button" class="gift-btn" onclick="sendGiftToHost('gulab')"><span>🌹</span><span>Gulab</span><span>10c</span></button>
@@ -1595,7 +1752,7 @@
         lblName: 'Name (for new account)',
         lblPhone: 'Mobile Number & OTP',
         lblPassword: 'Password (for login)',
-        lblDp: 'Profile Photo / DP (Camera or File)',
+        lblDp: 'Profile Photo / DP (Auto Face Focus)',
         btnMale: 'Male',
         btnFemale: 'Female (Host)',
         btnAuthSubmit: 'Login / Sign Up',
@@ -1632,7 +1789,7 @@
         lblName: 'नाम (नए अकाउंट के लिए)',
         lblPhone: 'मोबाइल नंबर व OTP',
         lblPassword: 'पासवर्ड (लॉगिन के लिए)',
-        lblDp: 'प्रोफ़ाइल फ़ोटो / DP (कैमरा या फ़ाइल)',
+        lblDp: 'प्रोफ़ाइल फ़ोटो / DP (Auto Face Focus)',
         btnMale: 'लड़का',
         btnFemale: 'लड़की (Host)',
         btnAuthSubmit: 'लॉगिन / साइन-अप करें',
@@ -1899,6 +2056,13 @@
     let otpCooldownTimer = null;
     let otpCooldownLeft = 0;
 
+    // Room Gift Target & Active Speaker State
+    let selectedGiftTargetId = '';
+    const activeSpeakersMap = new Map(); // userId -> boolean
+    let lastBroadcastSpeaking = false;
+    let speakerLevelPollTimer = null;
+    let giftBannerTimer = null;
+
     let currentHubTab = 'voice';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
@@ -2100,6 +2264,8 @@
 
     function resetRoomClientState(nextRoomId = '') {
       currentRoomId = nextRoomId;
+      activeSpeakersMap.clear();
+      lastBroadcastSpeaking = false;
       room = {
         roomId: nextRoomId || 'pankhi-main-room',
         roomType: 'voice',
@@ -2111,6 +2277,8 @@
       };
       const streamEl = document.getElementById('chatStream');
       if (streamEl) streamEl.innerHTML = '';
+      const bannerEl = document.getElementById('roomLiveGiftBanner');
+      if (bannerEl) bannerEl.classList.add('hidden');
     }
 
     function showToast(text) {
@@ -2199,6 +2367,65 @@
       }
     }
 
+    // ================= AUTO FACE FOCUS DP CROPPER =================
+
+    async function detectFaceCropRect(imgEl) {
+      const w = imgEl.naturalWidth || imgEl.width;
+      const h = imgEl.naturalHeight || imgEl.height;
+      if (!w || !h) return null;
+
+      if (typeof window.FaceDetector === 'function') {
+        try {
+          const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 3 });
+          const faces = await detector.detect(imgEl);
+          if (faces && faces.length > 0) {
+            let minX = w, minY = h, maxX = 0, maxY = 0;
+            faces.forEach((f) => {
+              const box = f.boundingBox;
+              if (!box) return;
+              minX = Math.min(minX, box.x);
+              minY = Math.min(minY, box.y);
+              maxX = Math.max(maxX, box.x + box.width);
+              maxY = Math.max(maxY, box.y + box.height);
+            });
+            if (maxX > minX && maxY > minY) {
+              const faceW = maxX - minX;
+              const faceH = maxY - minY;
+              const cx = (minX + maxX) / 2;
+              const cy = minY + faceH * 0.42;
+              const side = Math.min(Math.max(faceW * 2.15, faceH * 2.15, Math.min(w, h) * 0.45), Math.min(w, h));
+              const sx = Math.max(0, Math.min(w - side, cx - side / 2));
+              const sy = Math.max(0, Math.min(h - side, cy - side / 2));
+              return { sx, sy, sSize: side };
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Portrait / upper-head fallback when FaceDetector isn't available
+      const side = Math.min(w, h);
+      const sx = Math.max(0, (w - side) / 2);
+      const sy = h > w ? Math.max(0, Math.min(h - side, h * 0.14)) : Math.max(0, (h - side) / 2);
+      return { sx, sy, sSize: side };
+    }
+
+    async function cropFaceFocusedDp(imgEl, outSize = 180) {
+      const canvas = document.createElement('canvas');
+      canvas.width = outSize;
+      canvas.height = outSize;
+      const ctx = canvas.getContext('2d');
+      const rect = await detectFaceCropRect(imgEl);
+      if (rect) {
+        ctx.drawImage(imgEl, rect.sx, rect.sy, rect.sSize, rect.sSize, 0, 0, outSize, outSize);
+      } else {
+        const w = imgEl.naturalWidth || outSize;
+        const h = imgEl.naturalHeight || outSize;
+        const side = Math.min(w, h);
+        ctx.drawImage(imgEl, (w - side) / 2, (h - side) / 2, side, side, 0, 0, outSize, outSize);
+      }
+      return canvas.toDataURL('image/jpeg', 0.78);
+    }
+
     function triggerImagePicker(inputId) {
       const el = document.getElementById(inputId);
       if (el) {
@@ -2211,22 +2438,15 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = async () => {
+      reader.onload = () => {
         const img = new Image();
         img.onload = async () => {
-          const canvas = document.createElement('canvas');
-          const maxSide = 160;
-          const ratio = Math.min(maxSide / img.width, maxSide / img.height, 1);
-          canvas.width = Math.round(img.width * ratio);
-          canvas.height = Math.round(img.height * ratio);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressed = canvas.toDataURL('image/jpeg', 0.72);
+          const compressed = await cropFaceFocusedDp(img, 180);
           pendingAvatarData = compressed;
 
           if (uploadImmediately && me?._id) {
             refreshHeader();
-            showToast('Updating DP...');
+            showToast('Face focus DP updating...');
             try {
               const res = await fetch('/api/profile/avatar', {
                 method: 'POST',
@@ -2243,7 +2463,7 @@
             } catch (_) {}
           } else {
             document.getElementById('headerDpBox').innerHTML = renderAvatarHtml(compressed, document.getElementById('inpName').value || 'P');
-            showToast('DP ready');
+            showToast('Face focused DP ready');
           }
         };
         img.src = reader.result;
@@ -2251,7 +2471,48 @@
       reader.readAsDataURL(file);
     }
 
-    // ================= AGORA RTC ENGINE WITH SERVER TOKEN =================
+    // ================= AGORA RTC ENGINE + ACTIVE SPEAKER DETECTION =================
+
+    function startLocalSpeakerMonitor() {
+      if (speakerLevelPollTimer) clearInterval(speakerLevelPollTimer);
+      speakerLevelPollTimer = setInterval(() => {
+        if (!me || !currentRoomId || !activeRoomOpened || !amISeatedInCurrentRoom()) {
+          if (lastBroadcastSpeaking && me?._id) {
+            lastBroadcastSpeaking = false;
+            socket.emit('room:speaking', { roomId: currentRoomId, userId: me._id, speaking: false });
+          }
+          return;
+        }
+        let vol = 0;
+        if (agoraLocalAudioTrack && micEnabled) {
+          try {
+            vol = Number(agoraLocalAudioTrack.getVolumeLevel() || 0);
+          } catch (_) {
+            vol = 0;
+          }
+        }
+        const isSpeakingNow = Boolean(micEnabled && vol > 0.04);
+        if (isSpeakingNow !== lastBroadcastSpeaking) {
+          lastBroadcastSpeaking = isSpeakingNow;
+          socket.emit('room:speaking', {
+            roomId: currentRoomId,
+            userId: me._id,
+            speaking: isSpeakingNow
+          });
+        }
+      }, 220);
+    }
+
+    function stopLocalSpeakerMonitor() {
+      if (speakerLevelPollTimer) {
+        clearInterval(speakerLevelPollTimer);
+        speakerLevelPollTimer = null;
+      }
+      if (lastBroadcastSpeaking && me?._id && currentRoomId) {
+        lastBroadcastSpeaking = false;
+        socket.emit('room:speaking', { roomId: currentRoomId, userId: me._id, speaking: false });
+      }
+    }
 
     function sanitizeAgoraChannelName(rawChannel) {
       const clean = String(rawChannel || 'pankhi_room').replace(/[^a-zA-Z0-9_]/g, '_');
@@ -2288,6 +2549,9 @@
       if (!agoraClient) {
         AgoraRTC.setLogLevel(3);
         agoraClient = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
+        try {
+          agoraClient.enableAudioVolumeIndicator();
+        } catch (_) {}
 
         agoraClient.on('user-published', async (user, mediaType) => {
           if (!agoraClient) return;
@@ -2350,6 +2614,7 @@
         await client.publish([agoraLocalAudioTrack]);
 
         activeAgoraChannel = tokenInfo.channelName;
+        startLocalSpeakerMonitor();
         setAudioBadge(micEnabled ? 'Mic Live' : 'Mic Muted', true);
         setDiag('Agora: CONNECTED ✅');
         return true;
@@ -2365,6 +2630,7 @@
     }
 
     async function leaveAudioChannel() {
+      stopLocalSpeakerMonitor();
       joiningAgoraChannel = null;
       activeAgoraChannel = null;
       try {
@@ -2875,9 +3141,16 @@
       if (roomClockTimer) clearInterval(roomClockTimer);
       roomClockTimer = setInterval(() => {
         if (me && activeRoomOpened && !document.getElementById('screenRoom').classList.contains('hidden')) {
-          drawRoom();
+          drawRoomTimersOnly();
         }
       }, 1000);
+    }
+
+    function drawRoomTimersOnly() {
+      document.querySelectorAll('[data-joined-at]').forEach((el) => {
+        const ts = Number(el.getAttribute('data-joined-at') || 0);
+        if (ts) el.textContent = `⏱️ ${formatStayTimer(ts)}`;
+      });
     }
 
     function refreshHeader() {
@@ -3309,6 +3582,10 @@
       if (agoraLocalAudioTrack) {
         try { await agoraLocalAudioTrack.setMuted(!micEnabled); } catch (_) {}
       }
+      if (!micEnabled && lastBroadcastSpeaking) {
+        lastBroadcastSpeaking = false;
+        socket.emit('room:speaking', { roomId: currentRoomId, userId: me._id, speaking: false });
+      }
       socket.emit('room:toggle_mic', {
         roomId: currentRoomId,
         actorUserId: me._id,
@@ -3336,17 +3613,157 @@
       });
     }
 
+    // ================= GIFT & REACTION TARGETING + FLYING ANIMATION =================
+
+    function getAllRoomParticipants() {
+      const list = [];
+      (room.hostSeats || []).forEach((h, idx) => {
+        if (h && h.userId) {
+          list.push({
+            userId: String(h.userId),
+            name: h.name || `Host #${idx + 1}`,
+            role: 'Host'
+          });
+        }
+      });
+      (room.seats || []).forEach((s, idx) => {
+        if (s && s.userId) {
+          list.push({
+            userId: String(s.userId),
+            name: s.name || `Seat #${idx + 1}`,
+            role: `Seat #${idx + 1}`
+          });
+        }
+      });
+      return list;
+    }
+
+    function syncGiftRecipientDropdown() {
+      const sel = document.getElementById('giftRecipientSelect');
+      if (!sel) return;
+      const participants = getAllRoomParticipants();
+      if (!participants.length) {
+        selectedGiftTargetId = '';
+        sel.innerHTML = `<option value="">— कोई यूज़र सीट पर नहीं —</option>`;
+        return;
+      }
+
+      const exists = participants.some((p) => p.userId === String(selectedGiftTargetId));
+      if (!exists) {
+        const other = participants.find((p) => p.userId !== String(me?._id));
+        selectedGiftTargetId = other ? other.userId : participants[0].userId;
+      }
+
+      sel.innerHTML = participants.map((p) => {
+        const isSelf = String(p.userId) === String(me?._id);
+        const selAttr = p.userId === String(selectedGiftTargetId) ? 'selected' : '';
+        return `<option value="${p.userId}" ${selAttr}>${p.name} (${p.role}${isSelf ? ' • You' : ''})</option>`;
+      }).join('');
+    }
+
+    function getSeatDomElement(seatType, seatIndex, userId) {
+      if (seatType === 'host' && typeof seatIndex === 'number') {
+        const el = document.querySelector(`[data-host-slot="${seatIndex}"]`);
+        if (el) return el;
+      }
+      if (seatType === 'member' && typeof seatIndex === 'number') {
+        const el = document.querySelector(`[data-member-slot="${seatIndex}"]`);
+        if (el) return el;
+      }
+      if (userId) {
+        const el = document.querySelector(`[data-uid-slot="${String(userId)}"]`);
+        if (el) return el;
+      }
+      return null;
+    }
+
+    function showRoomGiftAnnouncement(text) {
+      const banner = document.getElementById('roomLiveGiftBanner');
+      if (!banner) return;
+      banner.textContent = text;
+      banner.classList.remove('hidden');
+      if (giftBannerTimer) clearTimeout(giftBannerTimer);
+      giftBannerTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3600);
+    }
+
+    function launchFlyingGiftAnimation({ emoji, label, fromSeatType, fromSeatIndex, fromUserId, toSeatType, toSeatIndex, toUserId }) {
+      const fromEl = getSeatDomElement(fromSeatType, fromSeatIndex, fromUserId) || document.getElementById('roomStageBox');
+      const toEl = getSeatDomElement(toSeatType, toSeatIndex, toUserId) || document.getElementById('roomStageBox');
+      if (!fromEl || !toEl) return;
+
+      const fRect = fromEl.getBoundingClientRect();
+      const tRect = toEl.getBoundingClientRect();
+
+      const startX = fRect.left + fRect.width / 2;
+      const startY = fRect.top + fRect.height / 2;
+      const endX = tRect.left + tRect.width / 2;
+      const endY = tRect.top + tRect.height / 2;
+
+      const flyer = document.createElement('div');
+      flyer.className = 'flying-gift-item';
+      flyer.style.left = `${startX}px`;
+      flyer.style.top = `${startY}px`;
+      flyer.innerHTML = `
+        <div class="flying-gift-emoji">${emoji}</div>
+        ${label ? `<div class="flying-gift-label">${label}</div>` : ''}
+      `;
+      document.body.appendChild(flyer);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          flyer.style.left = `${endX}px`;
+          flyer.style.top = `${endY}px`;
+          flyer.style.transform = 'translate(-50%, -50%) scale(1.18)';
+          flyer.style.opacity = '0.15';
+        });
+      });
+
+      setTimeout(() => {
+        if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+      }, 1050);
+    }
+
+    function showExpressionOnTargetDp({ targetSeatType, targetSeatIndex, targetUserId, emoji, fromName }) {
+      const targetEl = getSeatDomElement(targetSeatType, targetSeatIndex, targetUserId);
+      if (!targetEl) return;
+
+      const existing = targetEl.querySelector('.dp-expression-overlay');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.className = 'dp-expression-overlay';
+      overlay.innerHTML = `
+        <div class="dp-expression-emoji">${emoji}</div>
+        ${fromName ? `<div class="dp-expression-tag">${fromName}</div>` : ''}
+      `;
+      targetEl.appendChild(overlay);
+
+      setTimeout(() => {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }, 1850);
+    }
+
     async function sendGiftToHost(giftId) {
       if (!me) return;
+      const selEl = document.getElementById('giftRecipientSelect');
+      const targetId = String(selEl?.value || selectedGiftTargetId || '').trim();
       const activeHost = (room.hostSeats || []).find(Boolean);
-      if (!activeHost) return;
+      const finalTargetId = targetId || (activeHost ? String(activeHost.userId) : '');
+
+      if (!finalTargetId) {
+        return showToast('पहले रूम में Receiver चुनें');
+      }
+
       try {
         const res = await fetch('/api/room/gift', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             senderId: me._id,
-            hostUserId: activeHost.userId,
+            targetUserId: finalTargetId,
+            hostUserId: activeHost?.userId || finalTargetId,
             roomId: currentRoomId,
             giftId
           })
@@ -3354,13 +3771,13 @@
         const data = await res.json();
         if (!data.success) {
           if (data.lowCoins) openScreen('wallet');
+          else if (data.error) showToast(data.error);
           return;
         }
-        if (!freeMode && me.gender === 'male') {
+        if (!freeMode && me.gender === 'male' && typeof data.coins === 'number') {
           me.coins = data.coins;
           refreshHeader();
         }
-        showToast(`${data.gift.emoji} ${data.gift.name}`);
       } catch (_) {}
     }
 
@@ -3456,6 +3873,7 @@
       const isRjRoom = room.roomType === 'rj';
       document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? t('rjRoom') : t('voiceChat'));
       document.getElementById('hostStageLabel').textContent = 'HOST SEATS';
+      document.getElementById('seatsLabel').textContent = 'Member Seats';
 
       const isSeatedMe = amISeatedInCurrentRoom();
       const isHostMe = amIHostInCurrentRoom();
@@ -3493,12 +3911,18 @@
         const h = hSeats[hIdx];
         if (h) hostCount++;
         const card = document.createElement('div');
-        card.className = 'host-seat-card ' + (h ? 'filled' : '');
+        const isSpeaking = h ? Boolean(activeSpeakersMap.get(String(h.userId))) : false;
+        card.className = 'host-seat-card ' + (h ? 'filled' : '') + (isSpeaking ? ' speaking-active' : '');
+        card.setAttribute('data-host-slot', String(hIdx));
         if (h) {
+          card.setAttribute('data-uid-slot', String(h.userId));
+          const micLabel = !h.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
+          const micCls = !h.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
           card.innerHTML = `
             <div class="mini-avatar">${renderAvatarHtml(h.avatar, h.name)}</div>
-            <div class="seat-title">${h.name} ${h.micOn ? '🎤' : '🔇'}</div>
-            <span class="timer-badge">⏱️ ${formatStayTimer(h.joinedAt)}</span>
+            <div class="seat-title">${h.name}</div>
+            <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
+            <span class="timer-badge" data-joined-at="${h.joinedAt || 0}">⏱️ ${formatStayTimer(h.joinedAt)}</span>
             <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'Exit Host' : 'Host #' + (hIdx + 1)}</div>
           `;
           card.onclick = async () => {
@@ -3506,11 +3930,15 @@
               socket.emit('room:leave_host', { roomId: currentRoomId, userId: me._id });
               stopAllBillingTimers();
               await leaveAudioChannel();
+            } else {
+              selectedGiftTargetId = String(h.userId);
+              syncGiftRecipientDropdown();
+              showToast(`Selected ${h.name}`);
             }
           };
         } else {
           card.innerHTML = `
-            <div style="font-size:20px;">${isRjRoom ? '🎧' : '👑'}</div>
+            <div style="font-size:20px;">${isRjRoom ? '🎧' : '🎙️'}</div>
             <div class="seat-title">Host #${hIdx + 1}</div>
             <div class="seat-sub">${me?.gender === 'female' || me?.isRj ? 'Host' : '—'}</div>
           `;
@@ -3529,15 +3957,29 @@
         const seat = room.seats[i];
         if (seat) seatedCount++;
         const cell = document.createElement('div');
-        cell.className = 'seat-slot ' + (seat ? 'occupied' : '');
+        const isSpeaking = seat ? Boolean(activeSpeakersMap.get(String(seat.userId))) : false;
+        cell.className = 'seat-slot ' + (seat ? 'occupied' : '') + (isSpeaking ? ' speaking-active' : '');
+        cell.setAttribute('data-member-slot', String(i));
 
         if (seat) {
+          cell.setAttribute('data-uid-slot', String(seat.userId));
           const isMeSeat = String(seat.userId) === String(me?._id);
+          const micLabel = !seat.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
+          const micCls = !seat.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
           cell.innerHTML = `
-            <div class="mini-avatar" style="width:32px;height:32px;font-size:13px;">${renderAvatarHtml(seat.avatar, seat.name)}</div>
-            <div class="seat-title">${seat.name} ${seat.micOn ? '🎤' : '🔇'}</div>
-            <span class="timer-badge">⏱️ ${formatStayTimer(seat.joinedAt)}</span>
+            <div class="mini-avatar" style="width:36px;height:36px;font-size:14px;">${renderAvatarHtml(seat.avatar, seat.name)}</div>
+            <div class="seat-title">${seat.name}</div>
+            <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
+            <span class="timer-badge" data-joined-at="${seat.joinedAt || 0}">⏱️ ${formatStayTimer(seat.joinedAt)}</span>
           `;
+
+          if (!isMeSeat) {
+            cell.onclick = () => {
+              selectedGiftTargetId = String(seat.userId);
+              syncGiftRecipientDropdown();
+              showToast(`Selected ${seat.name}`);
+            };
+          }
 
           if (isMeSeat) {
             const leaveBtn = document.createElement('button');
@@ -3580,18 +4022,18 @@
             cell.appendChild(ctrlRow);
           }
         } else {
-          const isFemaleUser = me?.gender === 'female';
           cell.innerHTML = `
-            <div style="font-size:18px;">${isFemaleUser ? '👑' : '➕'}</div>
-            <div class="seat-title">Seat #${i + 1}</div>
-            <div class="seat-sub">${isFemaleUser ? 'Host Only' : (isRjRoom ? 'Request' : 'Seat')}</div>
+            <div style="font-size:16px; color:#5eead4;">➕</div>
+            <div class="seat-title">Member Seat</div>
+            <div class="seat-sub">#${i + 1}</div>
           `;
           cell.onclick = () => seatSelfOnMemberOptimistic(i);
         }
         grid.appendChild(cell);
       }
 
-      document.getElementById('seatCountText').textContent = `${seatedCount}/6`;
+      document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
+      syncGiftRecipientDropdown();
 
       const stream = document.getElementById('chatStream');
       stream.innerHTML = '';
@@ -3610,7 +4052,15 @@
 
     function sendReaction(emoji) {
       if (!me || !amISeatedInCurrentRoom()) return;
-      socket.emit('room:reaction', { roomId: currentRoomId, emoji, fromName: me.name });
+      const selEl = document.getElementById('giftRecipientSelect');
+      const targetId = String(selEl?.value || selectedGiftTargetId || me._id);
+      socket.emit('room:reaction', {
+        roomId: currentRoomId,
+        emoji,
+        fromUserId: me._id,
+        fromName: me.name,
+        toUserId: targetId
+      });
     }
 
     function sendChat() {
@@ -4456,6 +4906,7 @@
       if (!newRoom || !activeRoomOpened) return;
       currentRoomId = newRoom.roomId;
       room = newRoom;
+      activeSpeakersMap.clear();
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
       drawRoom();
@@ -4477,6 +4928,22 @@
       }
     });
 
+    socket.on('room:speaking', ({ roomId, userId, speaking }) => {
+      if (!activeRoomOpened || roomId !== currentRoomId || !userId) return;
+      const uid = String(userId);
+      activeSpeakersMap.set(uid, Boolean(speaking));
+
+      const slotEl = document.querySelector(`[data-uid-slot="${uid}"]`);
+      if (slotEl) {
+        slotEl.classList.toggle('speaking-active', Boolean(speaking));
+        const pill = slotEl.querySelector('.mic-indicator-pill');
+        if (pill && !pill.classList.contains('muted')) {
+          pill.classList.toggle('speaking', Boolean(speaking));
+          pill.textContent = speaking ? '🎤 बोल रहे हैं' : '🎤 Mic';
+        }
+      }
+    });
+
     socket.on('room:error', ({ error }) => {
       if (error) showToast(error);
     });
@@ -4487,6 +4954,10 @@
         micEnabled = Boolean(micOn);
         if (agoraLocalAudioTrack) {
           try { await agoraLocalAudioTrack.setMuted(!micEnabled); } catch (_) {}
+        }
+        if (!micEnabled && lastBroadcastSpeaking) {
+          lastBroadcastSpeaking = false;
+          socket.emit('room:speaking', { roomId: currentRoomId, userId: me._id, speaking: false });
         }
         updateMicButtonUI();
       }
@@ -4512,9 +4983,25 @@
     });
 
     socket.on('room:gift', (g) => {
-      if (g && activeRoomOpened && g.roomId === currentRoomId) {
-        showToast(`${g.emoji} ${g.senderName}`);
-      }
+      if (!g || !activeRoomOpened || g.roomId !== currentRoomId) return;
+      showRoomGiftAnnouncement(`🎁 ${g.fromName} ने ${g.toName} को ${g.emoji} ${g.giftName} भेजा!`);
+      launchFlyingGiftAnimation({
+        emoji: g.emoji || '🎁',
+        label: g.giftName || '',
+        fromSeatType: g.fromSeatType,
+        fromSeatIndex: g.fromSeatIndex,
+        fromUserId: g.fromUserId,
+        toSeatType: g.toSeatType,
+        toSeatIndex: g.toSeatIndex,
+        toUserId: g.toUserId
+      });
+      showExpressionOnTargetDp({
+        targetSeatType: g.toSeatType,
+        targetSeatIndex: g.toSeatIndex,
+        targetUserId: g.toUserId,
+        emoji: g.emoji || '🎁',
+        fromName: g.fromName || ''
+      });
     });
 
     socket.on('room:chat', (msg) => {
@@ -4528,9 +5015,30 @@
     });
 
     socket.on('room:reaction', (r) => {
-      if (r && activeRoomOpened && r.roomId === currentRoomId && r.emoji) {
-        showToast(`${r.emoji}`);
+      if (!r || !activeRoomOpened || r.roomId !== currentRoomId || !r.emoji) return;
+      const targetId = r.toUserId || r.fromUserId;
+      if (r.toName) {
+        showRoomGiftAnnouncement(`${r.emoji} ${r.fromName} → ${r.toName}`);
       }
+      if (r.fromUserId && targetId && String(r.fromUserId) !== String(targetId)) {
+        launchFlyingGiftAnimation({
+          emoji: r.emoji,
+          label: '',
+          fromSeatType: r.fromSeatType,
+          fromSeatIndex: r.fromSeatIndex,
+          fromUserId: r.fromUserId,
+          toSeatType: r.toSeatType,
+          toSeatIndex: r.toSeatIndex,
+          toUserId: targetId
+        });
+      }
+      showExpressionOnTargetDp({
+        targetSeatType: r.toSeatType || r.fromSeatType,
+        targetSeatIndex: r.toSeatIndex ?? r.fromSeatIndex,
+        targetUserId: targetId,
+        emoji: r.emoji,
+        fromName: r.fromName || ''
+      });
     });
 
     socket.on('presence:updated', () => {
