@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.13';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.1';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -93,52 +93,36 @@ const GIFT_CATALOG = {
   ring: { id: 'ring', name: 'Ring', emoji: '💍', coins: 100, hostShare: 50, sysShare: 50 }
 };
 
-const DAILY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const WEEKLY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
 
-function getIstDayKey(ts = Date.now()) {
-  const istDate = new Date(Number(ts) + 5.5 * 60 * 60 * 1000);
-  const y = istDate.getUTCFullYear();
-  const m = String(istDate.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(istDate.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+function getIstDateStr(offsetDays = 0) {
+  const istMs = Date.now() + 5.5 * 3600 * 1000 + offsetDays * 86400 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
 }
 
-function getIstDayIndex(ts = Date.now()) {
-  return Math.floor((Number(ts) + 5.5 * 60 * 60 * 1000) / ONE_DAY_MS);
-}
+function computeCheckinSummary(userDoc) {
+  const todayStr = getIstDateStr(0);
+  const yesterdayStr = getIstDateStr(-1);
+  let streakIndex = Number(userDoc.checkinStreakIndex || 0);
+  const lastDate = String(userDoc.lastCheckinDate || '');
 
-function computeCheckinStatus(userDoc, nowTs = Date.now()) {
-  const todayKey = getIstDayKey(nowTs);
-  const todayIdx = getIstDayIndex(nowTs);
-  const lastClaimTs = Number(userDoc.lastCheckinAt || 0);
-  const lastClaimKey = userDoc.lastCheckinDayKey || (lastClaimTs ? getIstDayKey(lastClaimTs) : '');
-  const lastClaimIdx = lastClaimTs ? getIstDayIndex(lastClaimTs) : -999;
-
-  let currentStreak = Number(userDoc.checkinStreak || 0);
-  const claimedToday = Boolean(lastClaimKey && lastClaimKey === todayKey);
-
-  if (!claimedToday && lastClaimTs > 0) {
-    if (todayIdx - lastClaimIdx > 1) {
-      currentStreak = 0;
-    }
-  }
-  if (currentStreak >= 7 && !claimedToday) {
-    currentStreak = 0;
+  if (lastDate && lastDate !== todayStr && lastDate !== yesterdayStr) {
+    streakIndex = 0;
   }
 
-  const nextDayNum = claimedToday
-    ? Math.max(1, Math.min(7, currentStreak))
-    : (currentStreak % 7) + 1;
-
-  const nextRewardCoins = DAILY_CHECKIN_REWARDS[nextDayNum - 1] || 10;
+  const claimedToday = lastDate === todayStr;
+  const activeDayIndex = claimedToday
+    ? Math.max(0, Math.min(6, streakIndex - 1))
+    : Math.max(0, Math.min(6, streakIndex));
 
   return {
-    rewards: DAILY_CHECKIN_REWARDS,
-    streak: currentStreak,
-    nextDayNum,
-    nextRewardCoins,
-    claimedToday
+    todayStr,
+    yesterdayStr,
+    streakIndex,
+    activeDayIndex,
+    claimedToday,
+    rewardToday: WEEKLY_CHECKIN_REWARDS[activeDayIndex] || 10,
+    rewards: WEEKLY_CHECKIN_REWARDS
   };
 }
 
@@ -290,7 +274,7 @@ const BOT_FEMALE_PROFILES = [
     isBot: true,
     giftsSentCount: 7,
     giftsReceivedCount: 25,
-    giftCountsReceived: { chappal: 0, gulab: 11, chocolate: 7, dil: 5, ring: 2 },
+    giftCountsReceived: { chappal: 2, gulab: 11, chocolate: 6, dil: 4, ring: 2 },
     followersCount: 64,
     followingCount: 19,
     replies: [
@@ -311,7 +295,7 @@ const BOT_FEMALE_PROFILES = [
     isBot: true,
     giftsSentCount: 2,
     giftsReceivedCount: 14,
-    giftCountsReceived: { chappal: 2, gulab: 6, chocolate: 4, dil: 2, ring: 0 },
+    giftCountsReceived: { chappal: 0, gulab: 7, chocolate: 4, dil: 2, ring: 1 },
     followersCount: 31,
     followingCount: 8,
     replies: [
@@ -376,6 +360,14 @@ function safeCompareSecret(a, b) {
   return aBuf.length > 0 && aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
 }
 
+const giftBreakdownSchema = new mongoose.Schema({
+  chappal: { type: Number, default: 0 },
+  gulab: { type: Number, default: 0 },
+  chocolate: { type: Number, default: 0 },
+  dil: { type: Number, default: 0 },
+  ring: { type: Number, default: 0 }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
   name: { type: String, required: true },
@@ -396,16 +388,9 @@ const userSchema = new mongoose.Schema({
   earnedCoins: { type: Number, default: 0 },
   giftsSentCount: { type: Number, default: 0 },
   giftsReceivedCount: { type: Number, default: 0 },
-  giftCountsReceived: {
-    chappal: { type: Number, default: 0 },
-    gulab: { type: Number, default: 0 },
-    chocolate: { type: Number, default: 0 },
-    dil: { type: Number, default: 0 },
-    ring: { type: Number, default: 0 }
-  },
-  checkinStreak: { type: Number, default: 0 },
-  lastCheckinAt: { type: Number, default: 0 },
-  lastCheckinDayKey: { type: String, default: '' },
+  giftCountsReceived: { type: giftBreakdownSchema, default: () => ({}) },
+  checkinStreakIndex: { type: Number, default: 0 },
+  lastCheckinDate: { type: String, default: '' },
   referralBonusRupees: { type: Number, default: 0 },
   referredCount: { type: Number, default: 0 },
   referredBy: { type: String, default: '' },
@@ -718,6 +703,8 @@ async function checkAndPromoteFriendship(userAId, userBId) {
   return false;
 }
 
+// ================= ROOM, MUSIC & VIDEO STATE MANAGEMENT =================
+
 const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj', 'video'];
 
 function normalizeRoomType(rawType) {
@@ -746,10 +733,10 @@ function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'frien
     createdAt: Date.now(),
     hostSeats: [null, null],
     seats: Array(6).fill(null),
-    viewers: [],
-    videoGuest: null,
-    videoJoinRequests: [],
     seatRequests: [],
+    videoJoinRequests: [],
+    videoGuestId: '',
+    videoGuestName: '',
     kickedUsers: {},
     messages: [],
     music: makeDefaultMusicState()
@@ -761,7 +748,7 @@ const roomsMap = {
   'pankhi-love-room': makeRoomObject('pankhi-love-room', 'Dil Ki Baat Love Room', null, 'Host', 'love'),
   'pankhi-breakup-room': makeRoomObject('pankhi-breakup-room', 'Healing & Break-up Room', null, 'Host', 'breakup'),
   'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj'),
-  'pankhi-video-live': makeRoomObject('pankhi-video-live', 'Pankhi Video Stage', null, 'Host', 'video')
+  'pankhi-video-live': makeRoomObject('pankhi-video-live', 'Pankhi Live Video Stage', null, 'Host', 'video')
 };
 
 function findParticipantInRoom(r, userId) {
@@ -771,9 +758,6 @@ function findParticipantInRoom(r, userId) {
   if (hIdx >= 0) {
     return { ...r.hostSeats[hIdx], seatType: 'host', seatIndex: hIdx };
   }
-  if (r.videoGuest && String(r.videoGuest.userId) === uid) {
-    return { ...r.videoGuest, seatType: 'video_guest', seatIndex: 0 };
-  }
   const sIdx = (r.seats || []).findIndex((s) => s && String(s.userId) === uid);
   if (sIdx >= 0) {
     return { ...r.seats[sIdx], seatType: 'member', seatIndex: sIdx };
@@ -782,14 +766,6 @@ function findParticipantInRoom(r, userId) {
 }
 
 function isUserSeatedInRoom(r, userId) {
-  if (!r || !userId) return false;
-  if (r.roomType === 'video') {
-    const uid = String(userId);
-    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === uid);
-    const isGuest = Boolean(r.videoGuest && String(r.videoGuest.userId) === uid);
-    const isViewer = (r.viewers || []).some((v) => v && String(v.userId) === uid);
-    return isHost || isGuest || isViewer;
-  }
   return Boolean(findParticipantInRoom(r, userId));
 }
 
@@ -820,10 +796,8 @@ function enforceHostPresenceInRoom(r) {
       if (s) kicked = true;
       return null;
     });
-    if (r.videoGuest) {
-      r.videoGuest = null;
-      kicked = true;
-    }
+    r.videoGuestId = '';
+    r.videoGuestName = '';
     if (r.music && r.music.isPlaying) {
       r.music.isPlaying = false;
       r.music.pausedAtSec = 0;
@@ -842,12 +816,12 @@ function sanitizeRoomForClient(r) {
     createdByName: r.createdByName,
     hostSeats: r.hostSeats,
     seats: r.seats,
-    viewers: r.viewers || [],
-    videoGuest: r.videoGuest || null,
-    videoJoinRequests: r.videoJoinRequests || [],
     seatRequests: r.seatRequests || [],
+    videoJoinRequests: r.videoJoinRequests || [],
+    videoGuestId: r.videoGuestId || '',
+    videoGuestName: r.videoGuestName || '',
     messages: r.messages || [],
-    music: r.music || makeDefaultMusicState()
+    music: r.roomType === 'video' ? makeDefaultMusicState() : (r.music || makeDefaultMusicState())
   };
 }
 
@@ -856,9 +830,6 @@ function getRoomsList() {
     .filter((r) => (r.hostSeats || []).some(Boolean))
     .map((r) => {
       const activeHost = (r.hostSeats || []).find(Boolean);
-      const countOccupied = r.roomType === 'video'
-        ? ((r.viewers || []).length + (r.videoGuest ? 1 : 0))
-        : r.seats.filter(Boolean).length;
       return {
         roomId: r.roomId,
         roomType: normalizeRoomType(r.roomType),
@@ -866,8 +837,8 @@ function getRoomsList() {
         ownerName: activeHost ? activeHost.name : (r.createdByName || 'Host'),
         createdBy: r.createdBy,
         hostsCount: r.hostSeats.filter(Boolean).length,
-        seatsCount: countOccupied,
-        musicPlaying: Boolean(r.music && r.music.isPlaying && r.music.currentTrack),
+        seatsCount: r.seats.filter(Boolean).length,
+        musicPlaying: Boolean(r.roomType !== 'video' && r.music && r.music.isPlaying && r.music.currentTrack),
         currentTrackTitle: r.music?.currentTrack?.title || ''
       };
     });
@@ -912,18 +883,14 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipEmit = false) {
       if (s && String(s.userId) === uidStr) { roomChanged = true; return null; }
       return s;
     });
-    const beforeViewers = (r.viewers || []).length;
-    r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uidStr);
-    if (r.viewers.length !== beforeViewers) roomChanged = true;
-
-    if (r.videoGuest && String(r.videoGuest.userId) === uidStr) {
-      r.videoGuest = null;
+    if (String(r.videoGuestId || '') === uidStr) {
+      r.videoGuestId = '';
+      r.videoGuestName = '';
       roomChanged = true;
     }
-    r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uidStr);
-
     if (enforceHostPresenceInRoom(r)) roomChanged = true;
     r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
+    r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uidStr);
 
     if (roomChanged) {
       anyChanged = true;
@@ -962,7 +929,6 @@ setInterval(async () => {
     let listDirty = false;
 
     for (const r of Object.values(roomsMap)) {
-      if (r.roomType === 'video') continue;
       const hosts = getFemaleHostsInRoom(r);
       const maleSeats = getMaleMembersInRoom(r);
       if (!hosts.length || !maleSeats.length) continue;
@@ -1056,10 +1022,10 @@ app.get('/api/music/search', async (req, res) => {
 app.get('/api/checkin/status', async (req, res) => {
   try {
     const userId = String(req.query.userId || '').trim();
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    const status = computeCheckinStatus(user, Date.now());
-    res.json({ success: true, ...status, coins: user.coins || 0 });
+    if (!userId) return res.status(400).json({ error: 'userId required' });
+    const u = await User.findById(userId);
+    if (!u) return res.status(404).json({ error: 'User not found' });
+    res.json({ success: true, checkin: computeCheckinSummary(u) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1068,28 +1034,33 @@ app.get('/api/checkin/status', async (req, res) => {
 app.post('/api/checkin/claim', async (req, res) => {
   try {
     const userId = String(req.body?.userId || '').trim();
-    const user = await User.findById(userId);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!userId) return res.status(400).json({ error: 'userId required' });
+    const u = await User.findById(userId);
+    if (!u) return res.status(404).json({ error: 'User not found' });
 
-    const now = Date.now();
-    const st = computeCheckinStatus(user, now);
-    if (st.claimedToday) {
-      return res.status(400).json({ error: 'आज का चेक-इन पहले ही क्लेम हो चुका है!' });
+    const info = computeCheckinSummary(u);
+    if (info.claimedToday) {
+      return res.status(400).json({ success: false, error: 'आज का Check-In पहले ही क्लेम हो चुका है।' });
     }
 
-    const rewardCoins = st.nextRewardCoins;
-    user.coins = (user.coins || 0) + rewardCoins;
-    user.checkinStreak = st.nextDayNum;
-    user.lastCheckinAt = now;
-    user.lastCheckinDayKey = getIstDayKey(now);
-    await user.save();
+    const rewardCoins = info.rewardToday;
+    const nextStreak = (info.activeDayIndex + 1) >= 7 ? 0 : (info.activeDayIndex + 1);
 
-    const updatedStatus = computeCheckinStatus(user, now);
+    u.checkinStreakIndex = nextStreak;
+    u.lastCheckinDate = info.todayStr;
+    if (u.gender === 'female') {
+      u.earnedCoins = (u.earnedCoins || 0) + rewardCoins;
+    } else {
+      u.coins = (u.coins || 0) + rewardCoins;
+    }
+    await u.save();
+
     res.json({
       success: true,
       rewardCoins,
-      coins: user.coins,
-      ...updatedStatus
+      coins: u.coins,
+      earnedCoins: u.earnedCoins,
+      checkin: computeCheckinSummary(u)
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1122,7 +1093,7 @@ app.get('/api/user/profile', async (req, res) => {
           followingCount: bot.followingCount,
           giftsSentCount: bot.giftsSentCount,
           giftsReceivedCount: bot.giftsReceivedCount,
-          giftCountsReceived: bot.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
+          giftCountsReceived: bot.giftCountsReceived,
           isFollowing
         }
       });
@@ -1150,13 +1121,7 @@ app.get('/api/user/profile', async (req, res) => {
         followingCount,
         giftsSentCount: Number(targetUser.giftsSentCount || 0),
         giftsReceivedCount: Number(targetUser.giftsReceivedCount || 0),
-        giftCountsReceived: {
-          chappal: Number(targetUser.giftCountsReceived?.chappal || 0),
-          gulab: Number(targetUser.giftCountsReceived?.gulab || 0),
-          chocolate: Number(targetUser.giftCountsReceived?.chocolate || 0),
-          dil: Number(targetUser.giftCountsReceived?.dil || 0),
-          ring: Number(targetUser.giftCountsReceived?.ring || 0)
-        },
+        giftCountsReceived: targetUser.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
         isFollowing
       }
     });
@@ -1185,7 +1150,7 @@ app.post('/api/user/follow', async (req, res) => {
     await viewer.save();
 
     let followersCount = 0;
-    let followingCount = (viewer.following || []).length;
+    const followingCount = (viewer.following || []).length;
 
     const bot = getBotProfileById(targetId);
     if (bot) {
@@ -1673,45 +1638,35 @@ app.post('/api/room/gift', async (req, res) => {
       await sender.save();
 
       if (gift.id === 'chappal') {
-        if (receiverUser) {
-          receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
-          receiverUser.giftCountsReceived = {
-            ...(receiverUser.giftCountsReceived || {}),
-            chappal: Number(receiverUser.giftCountsReceived?.chappal || 0) + 1
-          };
-          await receiverUser.save();
-        }
         await addSystemSavings(gift.coins);
       } else if (receiverUser && receiverUser.gender === 'female') {
         receiverUser.earnedCoins = (receiverUser.earnedCoins || 0) + gift.hostShare;
-        receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
-        receiverUser.giftCountsReceived = {
-          ...(receiverUser.giftCountsReceived || {}),
-          [gift.id]: Number(receiverUser.giftCountsReceived?.[gift.id] || 0) + 1
-        };
-        await receiverUser.save();
         await addSystemSavings(gift.sysShare);
       } else {
-        if (receiverUser) {
-          receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
-          receiverUser.giftCountsReceived = {
-            ...(receiverUser.giftCountsReceived || {}),
-            [gift.id]: Number(receiverUser.giftCountsReceived?.[gift.id] || 0) + 1
-          };
-          await receiverUser.save();
-        }
         await addSystemSavings(gift.coins);
       }
     } else {
       sender.giftsSentCount = (sender.giftsSentCount || 0) + 1;
       await sender.save();
-      if (receiverUser) {
-        receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
-        receiverUser.giftCountsReceived = {
-          ...(receiverUser.giftCountsReceived || {}),
-          [gift.id]: Number(receiverUser.giftCountsReceived?.[gift.id] || 0) + 1
-        };
-        await receiverUser.save();
+    }
+
+    if (receiverUser) {
+      receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
+      const curCounts = receiverUser.giftCountsReceived || {};
+      receiverUser.giftCountsReceived = {
+        chappal: Number(curCounts.chappal || 0) + (gift.id === 'chappal' ? 1 : 0),
+        gulab: Number(curCounts.gulab || 0) + (gift.id === 'gulab' ? 1 : 0),
+        chocolate: Number(curCounts.chocolate || 0) + (gift.id === 'chocolate' ? 1 : 0),
+        dil: Number(curCounts.dil || 0) + (gift.id === 'dil' ? 1 : 0),
+        ring: Number(curCounts.ring || 0) + (gift.id === 'ring' ? 1 : 0)
+      };
+      await receiverUser.save();
+    } else {
+      const bot = getBotProfileById(finalTargetId);
+      if (bot) {
+        bot.giftsReceivedCount = Number(bot.giftsReceivedCount || 0) + 1;
+        bot.giftCountsReceived = bot.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 };
+        bot.giftCountsReceived[gift.id] = Number(bot.giftCountsReceived[gift.id] || 0) + 1;
       }
     }
 
@@ -2475,39 +2430,17 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:join', async ({ roomId, userId }) => {
+  socket.on('room:join', ({ roomId, userId }) => {
     const targetId = roomsMap[roomId] ? roomId : 'pankhi-main-room';
-    const r = roomsMap[targetId];
     const uid = String(userId || socket.data.userId || '');
     if (socket.data.joinedRoom && socket.data.joinedRoom !== targetId) {
       socket.leave(socket.data.joinedRoom);
     }
-    if (uid) removeUserFromAllRooms(uid, targetId, true);
-
-    if (r && r.roomType === 'video' && uid) {
-      if (Date.now() < (r.kickedUsers?.[uid] || 0)) {
-        socket.emit('room:kicked_notice', { message: 'Host ने आपको इस वीडियो रूम से बाहर किया है' });
-        return;
-      }
-      const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === uid);
-      const isGuest = Boolean(r.videoGuest && String(r.videoGuest.userId) === uid);
-      if (!isHost && !isGuest) {
-        let uDoc = null;
-        try { uDoc = await User.findById(uid); } catch (_) {}
-        r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uid);
-        r.viewers.push({
-          userId: uid,
-          name: uDoc?.name || 'Viewer',
-          avatar: uDoc?.avatar || '',
-          joinedAt: Date.now()
-        });
-      }
-    }
-
+    if (uid) removeUserFromAllRooms(uid, targetId);
     socket.data.joinedRoom = targetId;
     socket.join(targetId);
-    io.to(targetId).emit('room:state', sanitizeRoomForClient(r));
-    io.emit('rooms:list', getRoomsList());
+    socket.emit('room:state', sanitizeRoomForClient(roomsMap[targetId]));
+    socket.emit('rooms:list', getRoomsList());
   });
 
   socket.on('room:exit', ({ roomId, userId }) => {
@@ -2516,13 +2449,13 @@ io.on('connection', (socket) => {
     if (uid && r) {
       r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uid ? null : h));
       r.seats = r.seats.map((s) => (s && String(s.userId) === uid ? null : s));
-      r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uid);
-      if (r.videoGuest && String(r.videoGuest.userId) === uid) {
-        r.videoGuest = null;
+      if (String(r.videoGuestId || '') === uid) {
+        r.videoGuestId = '';
+        r.videoGuestName = '';
       }
-      r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uid);
       enforceHostPresenceInRoom(r);
       r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uid);
+      r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uid);
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     }
     if (r) socket.leave(r.roomId);
@@ -2535,7 +2468,8 @@ io.on('connection', (socket) => {
     let u = null;
     try { if (userId) u = await User.findById(userId); } catch (_) {}
     const isRj = Boolean(u && u.isRj);
-    if ((!u || u.gender !== 'female') && !isRj) {
+    const isFemale = Boolean(u && u.gender === 'female');
+    if (!isFemale && !isRj) {
       socket.emit('room:error', { error: 'केवल Female Host या RJ ही रूम बना सकते हैं।' });
       return;
     }
@@ -2589,13 +2523,8 @@ io.on('connection', (socket) => {
         socket.emit('room:error', { error: 'RJ Room में होस्ट केवल RJ ही बन सकता है।' });
         return;
       }
-    } else if (r.roomType === 'video') {
-      if (!((u && u.gender === 'female') || (u && u.isRj))) {
-        socket.emit('room:error', { error: 'Video Room में लाइव होस्ट केवल Female या RJ बन सकते हैं।' });
-        return;
-      }
-    } else if (u && u.gender !== 'female') {
-      socket.emit('room:error', { error: 'Host Seat केवल Female Host के लिए है।' });
+    } else if (u && u.gender !== 'female' && !u.isRj) {
+      socket.emit('room:error', { error: 'Host Seat केवल Female Host या RJ के लिए है।' });
       return;
     }
 
@@ -2604,7 +2533,6 @@ io.on('connection', (socket) => {
     const idx = hostSeatIndex === 1 ? 1 : 0;
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uid ? null : h));
     r.seats = r.seats.map((s) => (s && String(s.userId) === uid ? null : s));
-    r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uid);
     r.hostSeats[idx] = {
       userId: uid,
       name: (u && u.name) || name || 'Host',
@@ -2627,79 +2555,6 @@ io.on('connection', (socket) => {
     enforceHostPresenceInRoom(r);
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
-    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-  });
-
-  // ---- VIDEO ROOM JOIN REQUEST, SIDE GUEST & KICK ----
-  socket.on('video:request_join', async ({ roomId, userId }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video' || !userId) return;
-    try {
-      const u = await User.findById(userId);
-      if (!u) return;
-      const uid = String(u._id);
-      r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uid);
-      r.videoJoinRequests.push({
-        userId: uid,
-        name: u.name,
-        avatar: u.avatar || '',
-        requestedAt: Date.now()
-      });
-      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-    } catch (_) {}
-  });
-
-  socket.on('video:add_guest', async ({ roomId, hostUserId, targetUserId }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video') return;
-    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
-    if (!isHost) return;
-    try {
-      const targetDoc = await User.findById(targetUserId);
-      if (!targetDoc) return;
-      const tUid = String(targetDoc._id);
-      r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== tUid);
-      r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== tUid);
-      r.videoGuest = {
-        userId: tUid,
-        name: targetDoc.name,
-        avatar: targetDoc.avatar || '',
-        micOn: false,
-        joinedAt: Date.now()
-      };
-      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-    } catch (_) {}
-  });
-
-  socket.on('video:remove_guest', ({ roomId, hostUserId }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video') return;
-    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
-    if (!isHost) return;
-    if (r.videoGuest) {
-      const g = r.videoGuest;
-      r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== String(g.userId));
-      r.viewers.push({ userId: g.userId, name: g.name, avatar: g.avatar || '', joinedAt: Date.now() });
-      r.videoGuest = null;
-      io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-    }
-  });
-
-  socket.on('video:kick_user', ({ roomId, hostUserId, targetUserId }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video') return;
-    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
-    if (!isHost) return;
-
-    const tUid = String(targetUserId);
-    if (r.videoGuest && String(r.videoGuest.userId) === tUid) {
-      r.videoGuest = null;
-    }
-    r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== tUid);
-    r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== tUid);
-    r.kickedUsers[tUid] = Date.now() + 120000;
-
-    io.to(r.roomId).emit('room:kicked_member', { roomId: r.roomId, targetUserId: tUid, reason: 'HOST_KICK' });
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
@@ -2743,6 +2598,81 @@ io.on('connection', (socket) => {
       io.emit('rooms:list', getRoomsList());
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     } catch (_) {}
+  });
+
+  // ---- VIDEO ROOM SIGNALING (HOST LIVE + GUEST PiP + JOIN REQUEST) ----
+  socket.on('video:host_live', async ({ roomId, hostUserId, hostName }) => {
+    const r = roomsMap[roomId];
+    if (!r || r.roomType !== 'video' || !hostUserId) return;
+    let u = null;
+    try { u = await User.findById(hostUserId); } catch (_) {}
+    if (u && u.gender !== 'female' && !u.isRj) {
+      socket.emit('room:error', { error: 'केवल Female Host या RJ ही Live Video शुरू कर सकते हैं।' });
+      return;
+    }
+    const uid = String(hostUserId);
+    const alreadyInHost = (r.hostSeats || []).some((h) => h && String(h.userId) === uid);
+    if (!alreadyInHost) {
+      const freeSlot = (r.hostSeats || []).findIndex((h) => !h);
+      const idx = freeSlot >= 0 ? freeSlot : 0;
+      r.hostSeats[idx] = {
+        userId: uid,
+        name: (u && u.name) || hostName || 'Host',
+        avatar: (u && u.avatar) || '',
+        language: (u && u.language) || 'Hindi',
+        micOn: true,
+        joinedAt: Date.now()
+      };
+    }
+    io.emit('rooms:list', getRoomsList());
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+  });
+
+  socket.on('video:request_join', async ({ roomId, userId, name }) => {
+    const r = roomsMap[roomId];
+    if (!r || r.roomType !== 'video' || !userId) return;
+    let u = null;
+    try { u = await User.findById(userId); } catch (_) {}
+    const uid = String(userId);
+    const reqName = (u && u.name) || name || 'User';
+    r.videoJoinRequests = (r.videoJoinRequests || []).filter((q) => String(q.userId) !== uid);
+    r.videoJoinRequests.push({ userId: uid, name: reqName, requestedAt: Date.now() });
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+  });
+
+  socket.on('video:approve_guest', async ({ roomId, hostUserId, targetUserId, targetName }) => {
+    const r = roomsMap[roomId];
+    if (!r || r.roomType !== 'video') return;
+    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
+    if (!isHost) return;
+
+    let tDoc = null;
+    try { tDoc = await User.findById(targetUserId); } catch (_) {}
+    const tUid = String(targetUserId);
+    r.videoGuestId = tUid;
+    r.videoGuestName = (tDoc && tDoc.name) || targetName || 'Guest';
+    r.videoJoinRequests = (r.videoJoinRequests || []).filter((q) => String(q.userId) !== tUid);
+
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    io.to(r.roomId).emit('video:guest_added', {
+      roomId: r.roomId,
+      guestUserId: tUid,
+      guestName: r.videoGuestName
+    });
+  });
+
+  socket.on('video:remove_guest', ({ roomId, hostUserId }) => {
+    const r = roomsMap[roomId];
+    if (!r || r.roomType !== 'video') return;
+    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
+    if (!isHost) return;
+    const prevGuestId = String(r.videoGuestId || '');
+    r.videoGuestId = '';
+    r.videoGuestName = '';
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    if (prevGuestId) {
+      io.to(r.roomId).emit('video:guest_removed', { roomId: r.roomId, guestUserId: prevGuestId });
+    }
   });
 
   socket.on('room:take_seat', async ({ roomId, seatIndex, user }) => {
@@ -2800,7 +2730,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_play', async ({ roomId, userId, trackId, trackData }) => {
     const r = roomsMap[roomId];
-    if (!r) return;
+    if (!r || r.roomType === 'video') return;
     if (!canControlMusicInRoom(r, userId)) {
       socket.emit('room:error', { error: 'पहले सीट पर बैठें या Host/RJ की अनुमति लें।' });
       return;
@@ -2838,7 +2768,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_pause', ({ roomId, userId, currentSec }) => {
     const r = roomsMap[roomId];
-    if (!r || !r.music) return;
+    if (!r || !r.music || r.roomType === 'video') return;
     if (!canControlMusicInRoom(r, userId)) {
       socket.emit('room:error', { error: 'Music pause/play ka access sirf Host/RJ ya seated member ko hai.' });
       return;
@@ -2856,7 +2786,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_queue_add', async ({ roomId, userId, trackId, trackData }) => {
     const r = roomsMap[roomId];
-    if (!r) return;
+    if (!r || r.roomType === 'video') return;
     if (!canControlMusicInRoom(r, userId)) {
       socket.emit('room:error', { error: 'Queue add karne ke liye seat par baithein.' });
       return;
@@ -2879,7 +2809,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_next', async ({ roomId, userId }) => {
     const r = roomsMap[roomId];
-    if (!r || !r.music) return;
+    if (!r || !r.music || r.roomType === 'video') return;
     if (!canControlMusicInRoom(r, userId)) {
       socket.emit('room:error', { error: 'Next track ka access sirf Host/RJ ya seated member ko hai.' });
       return;
@@ -2919,9 +2849,6 @@ io.on('connection', (socket) => {
     const nextMic = Boolean(micOn);
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === targetId ? { ...h, micOn: nextMic } : h));
     r.seats = r.seats.map((s) => (s && String(s.userId) === targetId ? { ...s, micOn: nextMic } : s));
-    if (r.videoGuest && String(r.videoGuest.userId) === targetId) {
-      r.videoGuest = { ...r.videoGuest, micOn: nextMic };
-    }
 
     io.to(r.roomId).emit('room:mic_forced', { roomId: r.roomId, targetUserId: targetId, micOn: nextMic });
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -2944,6 +2871,10 @@ io.on('connection', (socket) => {
 
     const targetStr = String(targetUserId);
     r.seats = r.seats.map((s) => (s && String(s.userId) === targetStr ? null : s));
+    if (String(r.videoGuestId || '') === targetStr) {
+      r.videoGuestId = '';
+      r.videoGuestName = '';
+    }
     r.kickedUsers[targetStr] = Date.now() + 60000;
 
     cleanupEmptyDynamicRooms();
@@ -2975,6 +2906,7 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const clean = String(text || '').trim();
     if (!r || !clean || detectContactOrSocialLeak(clean)) return;
+    // In Video Room, any viewer can comment; in Voice/RJ rooms, seated user can chat
     if (r.roomType !== 'video' && senderId && !isUserSeatedInRoom(r, senderId)) {
       socket.emit('room:chat_blocked', { error: 'पहले सीट पर बैठें' });
       return;
