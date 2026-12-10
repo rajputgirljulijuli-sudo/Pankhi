@@ -482,7 +482,7 @@
       object-fit: cover;
     }
 
-    /* Full-Screen Live Video Stage + Side Guest PiP (Screenshot Style) */
+    /* Full-Screen Live Video Stage + Side Guest PiP */
     .full-video-stage {
       position: fixed;
       inset: 0;
@@ -812,8 +812,8 @@
       margin-bottom: 10px;
       padding: 8px 12px;
       border-radius: 13px;
-      background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(20, 184, 166, 0.2));
-      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.25), rgba(20, 184, 166, 0.25));
+      border: 1px solid rgba(245, 158, 11, 0.5);
       color: #fde68a;
       font-size: 12px;
       font-weight: 800;
@@ -964,13 +964,6 @@
       border-color: var(--primary-hi);
     }
 
-    .msg-meta {
-      font-size: 10px;
-      color: var(--muted);
-      margin-top: 2px;
-      padding: 0 4px;
-    }
-
     .chat-form {
       display: flex;
       gap: 6px;
@@ -1062,26 +1055,14 @@
       border: 1px solid rgba(20, 184, 166, 0.4);
     }
 
-    .user-profile-modal {
+    /* Full-Page User Profile Overlay */
+    .full-page-overlay {
       position: fixed;
       inset: 0;
       z-index: 90;
-      background: rgba(4, 11, 15, 0.88);
-      backdrop-filter: blur(10px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .user-profile-sheet {
-      width: 100%;
-      max-width: 400px;
-      background: linear-gradient(180deg, #102933, #071419);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 18px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      background: linear-gradient(180deg, #0d222b, #061015 80%);
+      overflow-y: auto;
+      padding: 16px 16px 40px;
     }
 
     .profile-stats-grid {
@@ -1092,15 +1073,16 @@
     }
 
     .profile-stat-card {
-      padding: 10px;
+      padding: 11px;
       border-radius: 15px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
       text-align: center;
+      cursor: pointer;
     }
 
     .profile-stat-num {
-      font-size: 17px;
+      font-size: 18px;
       font-weight: 900;
       color: #5eead4;
     }
@@ -1110,6 +1092,28 @@
       color: var(--muted);
       margin-top: 2px;
       font-weight: 700;
+    }
+
+    /* Full-Screen Direct Message Overlay */
+    .full-dm-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 92;
+      background: linear-gradient(180deg, #0b1f27, #050d12 85%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 14px 18px;
+    }
+
+    .full-dm-stream {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+      padding-right: 2px;
     }
 
     .pack-item {
@@ -1365,51 +1369,96 @@
   <div id="toastBanner" class="toast-banner hidden"></div>
   <audio id="roomMusicAudioEl" preload="auto" playsinline style="display:none;"></audio>
 
-  <div id="userProfileModal" class="user-profile-modal hidden" onclick="if(event.target===this) closeUserProfileModal()">
-    <div class="user-profile-sheet">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <button type="button" class="pill-btn" onclick="closeUserProfileModal()">← Close</button>
+  <!-- Full-Page User Profile View on DP Click -->
+  <div id="userProfileModal" class="full-page-overlay hidden">
+    <div style="max-width:480px; margin:0 auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <button type="button" class="pill-btn" style="padding:8px 14px; font-size:12px;" onclick="closeUserProfileModal()">← Back</button>
         <span class="friend-badge" id="modalProfileRoleBadge">Member</span>
       </div>
 
-      <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-        <div class="dp-circle" style="width:62px; height:62px; font-size:24px;" id="modalProfileDp">P</div>
-        <div style="min-width:0;">
-          <div style="font-size:18px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="modalProfileName">User</div>
-          <div style="font-size:12px; color:var(--muted);" id="modalProfileSub">Hindi • Online</div>
+      <div class="panel">
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+          <div class="dp-circle" style="width:64px; height:64px; font-size:24px;" id="modalProfileDp">P</div>
+          <div style="min-width:0;">
+            <div style="font-size:19px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="modalProfileName">User</div>
+            <div style="font-size:12px; color:var(--muted);" id="modalProfileSub">Hindi • Online</div>
+          </div>
+        </div>
+
+        <div class="profile-stats-grid">
+          <div class="profile-stat-card" onclick="switchProfileFollowTab('followers')">
+            <div class="profile-stat-num" id="modalFollowersCount">0</div>
+            <div class="profile-stat-lbl">Followers (Tap)</div>
+          </div>
+          <div class="profile-stat-card" onclick="switchProfileFollowTab('following')">
+            <div class="profile-stat-num" id="modalFollowingCount">0</div>
+            <div class="profile-stat-lbl">Following (Tap)</div>
+          </div>
+          <div class="profile-stat-card">
+            <div class="profile-stat-num" style="color:#fcd34d;" id="modalGiftsGivenCount">0</div>
+            <div class="profile-stat-lbl">Gifts Given</div>
+          </div>
+          <div class="profile-stat-card">
+            <div class="profile-stat-num" style="color:#86efac;" id="modalGiftsReceivedCount">0</div>
+            <div class="profile-stat-lbl">Gifts Received</div>
+          </div>
+        </div>
+
+        <div id="modalGiftBreakdownGrid" class="gift-breakdown-grid" style="margin-bottom:14px;"></div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;" id="modalProfileActions">
+          <button type="button" class="pill-btn live-pulse" style="flex:1; padding:10px;" id="btnModalFollow" onclick="toggleFollowInModal()">+ Follow</button>
+          <button type="button" class="pill-btn" style="flex:1; padding:10px;" id="btnModalDm" onclick="openDmFromProfileModal()">💬 Chat</button>
+          <button type="button" class="pill-btn muted-state" style="padding:10px;" id="btnModalBlock" onclick="blockFromProfileModal()">Block</button>
         </div>
       </div>
 
-      <div class="profile-stats-grid">
-        <div class="profile-stat-card">
-          <div class="profile-stat-num" id="modalFollowersCount">0</div>
-          <div class="profile-stat-lbl">Followers</div>
+      <div class="panel" id="modalFollowListPanel">
+        <div class="panel-title">
+          <span id="modalFollowListHeading">Followers</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="filter-chip active" id="btnTabFollowers" onclick="switchProfileFollowTab('followers')">Followers</button>
+            <button type="button" class="filter-chip" id="btnTabFollowing" onclick="switchProfileFollowTab('following')">Following</button>
+          </div>
         </div>
-        <div class="profile-stat-card">
-          <div class="profile-stat-num" id="modalFollowingCount">0</div>
-          <div class="profile-stat-lbl">Following</div>
-        </div>
-        <div class="profile-stat-card">
-          <div class="profile-stat-num" style="color:#fcd34d;" id="modalGiftsGivenCount">0</div>
-          <div class="profile-stat-lbl">Gifts Given</div>
-        </div>
-        <div class="profile-stat-card">
-          <div class="profile-stat-num" style="color:#86efac;" id="modalGiftsReceivedCount">0</div>
-          <div class="profile-stat-lbl">Gifts Received</div>
-        </div>
-      </div>
-
-      <div id="modalGiftBreakdownGrid" class="gift-breakdown-grid" style="margin-bottom:14px;"></div>
-
-      <div style="display:flex; gap:8px; flex-wrap:wrap;" id="modalProfileActions">
-        <button type="button" class="pill-btn live-pulse" style="flex:1; padding:10px;" id="btnModalFollow" onclick="toggleFollowInModal()">+ Follow</button>
-        <button type="button" class="pill-btn" style="flex:1; padding:10px;" id="btnModalDm" onclick="openDmFromProfileModal()">💬 Chat</button>
-        <button type="button" class="pill-btn muted-state" style="padding:10px;" id="btnModalBlock" onclick="blockFromProfileModal()">Block</button>
+        <div id="modalFollowListBody"></div>
       </div>
     </div>
   </div>
 
-  <!-- Full-Screen Live Video Room Stage (Screenshot Style + Swipe Up Next) -->
+  <!-- Full-Screen Direct Message Chat -->
+  <div id="personalChatPanel" class="full-dm-overlay hidden">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+        <button type="button" class="pill-btn" onclick="closeDmChat()">←</button>
+        <div class="mini-avatar" id="dmPartnerAvatarBox" style="width:36px;height:36px;font-size:14px;" onclick="openUserProfileModal(activeDmPartner?._id)">P</div>
+        <div style="min-width:0;">
+          <div id="dmPartnerTitle" style="font-size:15px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" onclick="openUserProfileModal(activeDmPartner?._id)">User</div>
+          <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
+            <span id="dmPartnerSubMeta" style="font-size:10px; color:#86efac;">● Online</span>
+            <span id="dmFriendBadge" class="friend-badge hidden">🤝 Friend</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button type="button" class="pill-btn live-pulse" id="dmVoiceCallBtn" onclick="initiatePrivateCall('voice')">📞 Call</button>
+        <button type="button" class="pill-btn muted-state" id="dmBlockQuickBtn" onclick="blockCurrentDmPartner()">Block</button>
+      </div>
+    </div>
+
+    <div class="full-dm-stream" id="dmStream"></div>
+
+    <div class="chat-form">
+      <button type="button" class="pill-btn" onclick="triggerImagePicker('dmPhotoPicker')">📷</button>
+      <button type="button" class="pill-btn" id="dmVoiceBtn" onclick="toggleDmVoiceNote()">🎙️</button>
+      <input type="file" id="dmPhotoPicker" accept="image/*" class="hidden" onchange="sendDmPhoto(event)" />
+      <input type="text" id="dmInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter') sendDmMessage()" />
+      <button type="button" class="pill-btn live-pulse" id="btnDmSend" onclick="sendDmMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- Full-Screen Live Video Room Stage -->
   <div id="fullVideoRoomOverlay" class="full-video-stage hidden">
     <div class="full-video-canvas" id="videoSwipeArea">
       <div id="agoraRemoteMainVideo" style="width:100%; height:100%;"></div>
@@ -1428,20 +1477,18 @@
       <div style="display:flex; gap:6px; align-items:center;">
         <button type="button" class="pill-btn live-pulse" id="btnVidGoLive" onclick="startVideoHostLive()">📹 Go Live</button>
         <button type="button" class="pill-btn" id="btnVidFlip" onclick="switchVideoCamera()">🔄</button>
-        <button type="button" class="pill-btn muted-state" id="btnVidExit" onclick="exitCurrentRoom()">⏻</button>
+        <button type="button" class="pill-btn muted-state" id="btnVidExit" onclick="exitCurrentRoom()" title="Exit">⏻</button>
       </div>
     </div>
 
-    <!-- Side Guest Videos (Max 2 approved guests) -->
     <div class="video-side-guests" id="videoSideGuestsContainer"></div>
 
-    <!-- Right Action Rail -->
     <div class="video-right-rail">
       <button type="button" class="rail-icon-btn" onclick="requestVideoGuestJoin()">✋</button>
       <span class="rail-icon-lbl">Join</span>
 
-      <button type="button" class="rail-icon-btn" onclick="toggleVideoSheet('requests')">👥</button>
-      <span class="rail-icon-lbl">Requests</span>
+      <button type="button" class="rail-icon-btn" id="btnVidDrawerToggle" onclick="toggleVideoSheet('requests')">👥</button>
+      <span class="rail-icon-lbl" id="lblVidDrawer">Requests</span>
 
       <button type="button" class="rail-icon-btn" onclick="toggleVideoSheet('gifts')">🎁</button>
       <span class="rail-icon-lbl">Gift</span>
@@ -1453,7 +1500,6 @@
       <span class="rail-icon-lbl">Share</span>
     </div>
 
-    <!-- Optional Pop-up Sheet inside Video Room (Requests / Gifts & Chappal / Kick) -->
     <div id="videoActionDrawer" class="video-drawer-sheet hidden">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size:12px; font-weight:900; color:#5eead4;" id="videoDrawerTitle">Actions</span>
@@ -1462,7 +1508,6 @@
       <div id="videoDrawerBody"></div>
     </div>
 
-    <!-- Bottom Live Comments + Input (Anyone can comment) -->
     <div class="video-bottom-hud">
       <div id="roomLiveGiftBanner" class="room-gift-banner hidden"></div>
       <div class="video-comments-feed" id="videoCommentsFeed"></div>
@@ -1666,7 +1711,7 @@
             <button type="button" class="hub-card" id="hubVideoBtn" onclick="selectHubMode('video')">
               <span style="font-size:20px;">📹</span>
               <span style="font-size:12px; font-weight:900;" id="modeVideoTitle">Video Rooms</span>
-              <span style="font-size:10px; color:#86efac;" id="modeVideoSub">Live Host & PiP</span>
+              <span style="font-size:10px; color:#86efac;" id="modeVideoSub">Live Host</span>
             </button>
 
             <button type="button" class="hub-card coming-soon" id="hubGamingBtn" onclick="selectHubMode('gaming')">
@@ -1711,7 +1756,7 @@
         </div>
       </div>
 
-      <!-- Active Voice / RJ Room Stage (Only this is visible inside a voice/RJ room) -->
+      <!-- Active Voice / RJ Room Stage -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -1817,7 +1862,7 @@
           🔒 Take a seat first to hear room audio and chat.
         </div>
         <div class="chat-form hidden" id="roomChatFormBox">
-          <input type="text" id="chatInput" placeholder="Write in room..." />
+          <input type="text" id="chatInput" placeholder="Write in room..." onkeydown="if(event.key==='Enter') sendChat()" />
           <button type="button" class="pill-btn" id="btnRoomSend" onclick="sendChat()">Send</button>
         </div>
       </div>
@@ -1841,39 +1886,6 @@
         </div>
 
         <div id="chatInboxListBox"></div>
-      </div>
-
-      <div class="panel hidden" id="personalChatPanel">
-        <div class="panel-title">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="pill-btn" onclick="closeDmChat()">←</button>
-            <div class="mini-avatar" id="dmPartnerAvatarBox" style="width:34px;height:34px;font-size:13px;" onclick="openUserProfileModal(activeDmPartner?._id)">P</div>
-            <div>
-              <div id="dmPartnerTitle" style="font-size:14px; font-weight:900;" onclick="openUserProfileModal(activeDmPartner?._id)">User</div>
-              <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
-                <span id="dmPartnerSubMeta" style="font-size:10px; color:var(--muted);">Online</span>
-                <span id="dmFriendBadge" class="friend-badge hidden">🤝 Friend</span>
-              </div>
-            </div>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="pill-btn live-pulse" id="dmVoiceCallBtn" onclick="initiatePrivateCall('voice')">📞 Call</button>
-            <button type="button" class="pill-btn muted-state" id="dmBlockQuickBtn" onclick="blockCurrentDmPartner()">Block</button>
-          </div>
-        </div>
-
-        <div style="font-size:11px; color:var(--muted); margin-bottom:8px;" id="dmRateNote">
-          Photo: 100c • Voice Note: 10c
-        </div>
-
-        <div class="chat-stream" id="dmStream"></div>
-        <div class="chat-form">
-          <button type="button" class="pill-btn" onclick="triggerImagePicker('dmPhotoPicker')">📷</button>
-          <button type="button" class="pill-btn" id="dmVoiceBtn" onclick="toggleDmVoiceNote()">🎙️</button>
-          <input type="file" id="dmPhotoPicker" accept="image/*" class="hidden" onchange="sendDmPhoto(event)" />
-          <input type="text" id="dmInput" placeholder="Type a message..." />
-          <button type="button" class="pill-btn" id="btnDmSend" onclick="sendDmMessage()">Send</button>
-        </div>
       </div>
 
       <div class="panel">
@@ -1998,8 +2010,8 @@
         <input type="file" id="profileDpFile" accept="image/*" class="hidden" onchange="handleDpPicked(event, true)" />
 
         <div style="display:flex; gap:14px; font-size:13px; font-weight:800; flex-wrap:wrap;">
-          <span><span id="lblFriendsCount">Friends</span>: <strong style="color:#5eead4;" id="profileFriendsCount">0</strong></span>
-          <span><span id="lblFollowersCount">Followers</span>: <strong style="color:#86efac;" id="profileFollowersCount">0</strong></span>
+          <span onclick="openUserProfileModal(me?._id)" style="cursor:pointer;"><span id="lblFriendsCount">Friends</span>: <strong style="color:#5eead4;" id="profileFriendsCount">0</strong></span>
+          <span onclick="openUserProfileModal(me?._id)" style="cursor:pointer;"><span id="lblFollowersCount">Followers</span>: <strong style="color:#86efac;" id="profileFollowersCount">0</strong></span>
           <span>Gifts: <strong style="color:#fcd34d;" id="profileGiftsStats">0 / 0</strong></span>
         </div>
 
@@ -2577,7 +2589,6 @@
       music: { currentTrack: null, isPlaying: false, startedAt: 0, pausedAtSec: 0, queue: [] }
     };
 
-    // Separate Video Room Agora Engine
     let videoAgoraClient = null;
     let localVideoCamTrack = null;
     let localVideoMicTrack = null;
@@ -2596,6 +2607,7 @@
     let lastSyncedTrackId = '';
 
     let inspectedProfileData = null;
+    let profileFollowTab = 'followers';
 
     let chatFilterMode = 'all';
     let friendIds = [];
@@ -2639,6 +2651,17 @@
       whatsappNumber: '919756790689',
       packs: FALLBACK_PACKS
     };
+
+    // ================= NATIVE NOTIFICATION HELPER =================
+
+    function triggerNativeMessageAlert(senderName, text) {
+      if (document.visibilityState === 'visible') return;
+      try {
+        if (window.PankhiNative && typeof window.PankhiNative.showMessageNotification === 'function') {
+          window.PankhiNative.showMessageNotification(senderName || 'Pankhi', text || 'New message');
+        }
+      } catch (_) {}
+    }
 
     // ================= 7-DAY DAILY CHECK-IN SYSTEM =================
 
@@ -2765,33 +2788,33 @@
       const activeHost = (room.hostSeats || []).find(Boolean);
 
       if (activeVideoDrawerTab === 'requests') {
-        titleEl.textContent = '👥 Join Requests & Side Guests (Max 2)';
+        titleEl.textContent = isHostMe ? '👥 Join Requests & Side Video' : '👥 Join Status';
         const guests = (room.videoGuests || []).slice(0, 2);
         const reqs = room.videoJoinRequests || [];
 
         const guestsHtml = !guests.length
-          ? '<div style="font-size:11px; color:var(--muted); margin-bottom:8px;">No side guest live right now</div>'
+          ? ''
           : guests.map((g) => `
             <div class="user-row">
-              <span>🎙️ <strong>${g.name}</strong> (Side Video)</span>
+              <span>🎙️ <strong>${g.name}</strong></span>
               ${isHostMe ? `<button type="button" class="pill-btn muted-state" onclick='removeVideoGuest("${g.userId}")'>Remove</button>` : ''}
             </div>
           `).join('');
 
         const reqsHtml = !reqs.length
-          ? '<div style="font-size:11px; color:var(--muted);">No pending join requests</div>'
+          ? '<div style="font-size:11px; color:var(--muted);">No pending requests</div>'
           : reqs.map((rq) => `
             <div class="user-row">
               <span>✋ <strong>${rq.name}</strong></span>
               ${isHostMe
                 ? `<button type="button" class="pill-btn live-pulse" onclick='approveVideoGuest("${rq.userId}", ${JSON.stringify(rq.name)})'>Accept</button>`
-                : `<span style="font-size:10px; color:#fcd34d;">Waiting</span>`}
+                : `<span style="font-size:10px; color:#fcd34d;">Pending</span>`}
             </div>
           `).join('');
 
         bodyEl.innerHTML = `${guestsHtml}${reqsHtml}`;
       } else if (activeVideoDrawerTab === 'gifts') {
-        titleEl.textContent = `🎁 Send Gift / Chappal (${activeHost ? activeHost.name : 'Host'})`;
+        titleEl.textContent = `🎁 Send to ${activeHost ? activeHost.name : 'Host'}`;
         bodyEl.innerHTML = `
           <div class="gifts-grid" style="margin-bottom:0;">
             ${GIFT_DISPLAY_ITEMS.map((g) => `
@@ -2965,6 +2988,44 @@
       }
     }
 
+    async function publishApprovedGuestVideoIfNeeded() {
+      if (!me || room.roomType !== 'video') return;
+      const isApprovedGuest = (room.videoGuests || []).some((g) => String(g.userId) === String(me._id));
+      if (!isApprovedGuest || localVideoCamTrack) return;
+
+      try {
+        await leaveAudioChannel();
+        const client = await ensureVideoAgoraClient();
+        if (!client) return;
+        const chName = sanitizeAgoraChannelName('video_' + currentRoomId);
+        const tokenInfo = await fetchAgoraTokenForChannel(chName);
+        agoraAppId = tokenInfo.appId;
+
+        if (client.connectionState !== 'DISCONNECTED') await client.leave();
+        await client.setClientRole('host');
+        await client.join(tokenInfo.appId, tokenInfo.channelName, tokenInfo.token, null);
+        activeVideoChannel = tokenInfo.channelName;
+
+        localVideoCamTrack = await AgoraRTC.createCameraVideoTrack({ facingMode: videoFacingMode });
+        localVideoMicTrack = await AgoraRTC.createMicrophoneAudioTrack({ AEC: true, ANS: true, AGC: true });
+
+        const guests = (room.videoGuests || []).slice(0, 2);
+        const myIdx = guests.findIndex((g) => String(g.userId) === String(me._id));
+        const slotBox = document.getElementById(`videoGuestSlot_${myIdx >= 0 ? myIdx : 0}`);
+        if (slotBox) {
+          slotBox.innerHTML = `<div class="video-guest-label">${me.name}</div>`;
+          const div = document.createElement('div');
+          div.style.width = '100%';
+          div.style.height = '100%';
+          slotBox.appendChild(div);
+          localVideoCamTrack.play(div);
+        }
+
+        await client.publish([localVideoCamTrack, localVideoMicTrack]);
+        showToast('You are live on side video 🎙️');
+      } catch (_) {}
+    }
+
     async function switchVideoCamera() {
       videoFacingMode = videoFacingMode === 'user' ? 'environment' : 'user';
       if (localVideoCamTrack) {
@@ -3057,7 +3118,47 @@
       }, { passive: true });
     }
 
-    // ================= USER PROFILE MODAL ON DP CLICK =================
+    // ================= FULL-PAGE USER PROFILE + FOLLOWERS/FOLLOWING =================
+
+    function renderProfileFollowList() {
+      const headingEl = document.getElementById('modalFollowListHeading');
+      const bodyEl = document.getElementById('modalFollowListBody');
+      const fBtn = document.getElementById('btnTabFollowers');
+      const fgBtn = document.getElementById('btnTabFollowing');
+      if (!headingEl || !bodyEl || !inspectedProfileData) return;
+
+      const isFollowers = profileFollowTab === 'followers';
+      headingEl.textContent = isFollowers ? 'Followers' : 'Following';
+      fBtn?.classList.toggle('active', isFollowers);
+      fgBtn?.classList.toggle('active', !isFollowers);
+
+      const list = isFollowers
+        ? (inspectedProfileData.followersList || [])
+        : (inspectedProfileData.followingList || []);
+
+      if (!list.length) {
+        bodyEl.innerHTML = '<div style="font-size:12px; color:var(--muted);">—</div>';
+        return;
+      }
+
+      bodyEl.innerHTML = list.map((u) => `
+        <div class="person-card" onclick='openUserProfileModal("${u._id}")' style="cursor:pointer;">
+          <div style="display:flex; align-items:center; gap:9px;">
+            <div class="mini-avatar" style="width:36px; height:36px; font-size:14px;">${renderAvatarHtml(u.avatar, u.name)}</div>
+            <div>
+              <div style="font-weight:800; font-size:13px;">${u.name}</div>
+              <div style="font-size:10px; color:var(--muted);">${u.language || 'Hindi'}</div>
+            </div>
+          </div>
+          <span class="status-dot ${u.isOnline ? 'status-online' : 'status-offline'}">${u.isOnline ? '● Online' : 'Offline'}</span>
+        </div>
+      `).join('');
+    }
+
+    function switchProfileFollowTab(tab) {
+      profileFollowTab = tab === 'following' ? 'following' : 'followers';
+      renderProfileFollowList();
+    }
 
     async function openUserProfileModal(targetUserId) {
       if (!targetUserId) return;
@@ -3065,6 +3166,7 @@
       const modal = document.getElementById('userProfileModal');
       if (!modal) return;
 
+      profileFollowTab = 'followers';
       modal.classList.remove('hidden');
       document.getElementById('modalProfileName').textContent = 'Loading...';
       document.getElementById('modalProfileSub').textContent = '';
@@ -3095,6 +3197,8 @@
         if (breakdownEl) {
           breakdownEl.innerHTML = renderGiftBreakdownHtml(p.giftCountsReceived || {});
         }
+
+        renderProfileFollowList();
 
         const isSelf = me && String(me._id) === String(p._id);
         const followBtn = document.getElementById('btnModalFollow');
@@ -3145,6 +3249,7 @@
         followBtn.classList.toggle('live-pulse', !data.isFollowing);
         showToast(data.isFollowing ? 'Following ✅' : 'Unfollowed');
         loadProfileSummary();
+        openUserProfileModal(inspectedProfileData._id);
       } catch (_) {}
     }
 
@@ -4037,9 +4142,6 @@
     }
 
     window.addEventListener('pagehide', () => {
-      stopRoomMusicAudio();
-      leaveVideoAgoraRoom();
-      leaveAudioChannel();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
       }
@@ -4903,7 +5005,7 @@
         const typeMeta = getRoomTypeMeta(r.roomType);
         const musicTag = (r.roomType !== 'video' && r.musicPlaying) ? ` • 🎵 ${r.currentTrackTitle || 'Music'}` : '';
         const extraMeta = r.roomType === 'video'
-          ? `Watching: ${r.viewersCount || 0} • Guests: ${r.seatsCount || 0}/2`
+          ? `Watching: ${r.viewersCount || 0}`
           : `Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6${musicTag}`;
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
@@ -5324,6 +5426,7 @@
         audioStagePanel?.classList.add('hidden');
         fullVidOverlay?.classList.remove('hidden');
         joinVideoRoomAsViewer(currentRoomId);
+        publishApprovedGuestVideoIfNeeded();
 
         const activeHost = (room.hostSeats || []).find(Boolean);
         document.getElementById('vidHostNameText').textContent = activeHost
@@ -5331,15 +5434,21 @@
           : (room.title || 'LIVE Video');
         document.getElementById('vidHostDp').innerHTML = renderAvatarHtml(activeHost?.avatar || '', activeHost?.name || 'L');
 
+        const isHostMe = amIHostInCurrentRoom();
         const canGoLive = Boolean(me && (me.gender === 'female' || me.isRj));
         const goLiveBtn = document.getElementById('btnVidGoLive');
         if (goLiveBtn) goLiveBtn.classList.toggle('hidden', !canGoLive);
+
+        const drawerLbl = document.getElementById('lblVidDrawer');
+        if (drawerLbl) {
+          drawerLbl.textContent = isHostMe ? 'Requests' : 'Status';
+        }
 
         const sideContainer = document.getElementById('videoSideGuestsContainer');
         const guests = (room.videoGuests || []).slice(0, 2);
         if (sideContainer) {
           sideContainer.innerHTML = guests.map((g, idx) => `
-            <div class="video-guest-box" id="videoGuestSlot_${idx}">
+            <div class="video-guest-box" id="videoGuestSlot_${idx}" onclick='openUserProfileModal("${g.userId}")'>
               <div class="video-guest-label">${g.name || 'Guest'}</div>
             </div>
           `).join('');
@@ -5553,7 +5662,6 @@
         wrap.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
         wrap.innerHTML = `
           <div class="chat-bubble"><strong>${m.senderName}:</strong> ${m.text}</div>
-          <div class="msg-meta">${m.time || ''}</div>
         `;
         stream.appendChild(wrap);
       });
@@ -5695,13 +5803,11 @@
 
     async function openDmWith(partner) {
       if (!me) return;
-      openScreen('people');
       activeDmPartner = partner;
-      document.getElementById('chatInboxView').classList.add('hidden');
       document.getElementById('personalChatPanel').classList.remove('hidden');
       document.getElementById('dmPartnerAvatarBox').innerHTML = renderAvatarHtml(partner.avatar, partner.name);
       document.getElementById('dmPartnerTitle').textContent = partner.name;
-      document.getElementById('dmPartnerSubMeta').textContent = `${partner.gender === 'female' ? 'Female' : 'Male'} • ${partner.language || 'Hindi'}`;
+      document.getElementById('dmPartnerSubMeta').textContent = `${partner.language || 'Hindi'} • ● Online`;
 
       const isFrnd = friendIds.includes(String(partner._id));
       document.getElementById('dmFriendBadge').classList.toggle('hidden', !isFrnd);
@@ -5719,8 +5825,7 @@
 
     function closeDmChat() {
       activeDmPartner = null;
-      document.getElementById('personalChatPanel').classList.add('hidden');
-      document.getElementById('chatInboxView').classList.remove('hidden');
+      document.getElementById('personalChatPanel')?.classList.add('hidden');
       renderChatInbox();
     }
 
@@ -5744,7 +5849,6 @@
         return `
           <div class="msg-row ${isMine ? 'mine' : 'theirs'}">
             <div class="chat-bubble">${bodyHtml}</div>
-            <div class="msg-meta">${m.time || ''}</div>
           </div>
         `;
       }).join('');
@@ -6576,7 +6680,12 @@
     });
 
     socket.on('dm:message', (msg) => {
-      if (!me || !activeDmPartner) return;
+      if (!me) return;
+      const isForMe = String(msg.receiverId) === String(me._id);
+      if (isForMe && String(msg.senderId) !== String(me._id)) {
+        triggerNativeMessageAlert(msg.senderName || 'Pankhi', msg.text || 'New message');
+      }
+      if (!activeDmPartner) return;
       const isRelevant =
         (String(msg.senderId) === String(me._id) && String(msg.receiverId) === String(activeDmPartner._id)) ||
         (String(msg.senderId) === String(activeDmPartner._id) && String(msg.receiverId) === String(me._id));
