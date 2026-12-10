@@ -33,7 +33,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.7';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.8';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -150,7 +150,6 @@ const botReplyCountMap = new Map();
 const memOtpStore = new Map();
 const memSmsLogs = [];
 
-// ================= ADMIN SECURITY STATE =================
 const adminSessions = new Map();
 const adminFailedAttempts = new Map();
 let runtimeAdminPin = String(ENV_ADMIN_PIN || '1234').trim();
@@ -195,8 +194,6 @@ function safeCompareSecret(a, b) {
   const bBuf = Buffer.from(String(b || ''));
   return aBuf.length > 0 && aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
 }
-
-// ================= MONGOOSE MODELS =================
 
 const userSchema = new mongoose.Schema({
   phone: { type: String, required: true, unique: true },
@@ -321,8 +318,6 @@ const smsLogSchema = new mongoose.Schema({
 
 const SmsLog = mongoose.model('SmsLog', smsLogSchema);
 
-// ================= OTP & SMS LOG HELPERS =================
-
 function isDbReady() {
   return mongoose.connection.readyState === 1;
 }
@@ -423,8 +418,6 @@ async function markOtpConsumed(rawPhone) {
     }
   }
 }
-
-// ================= HELPERS =================
 
 function safeUserPayload(u) {
   const obj = u.toObject ? u.toObject() : { ...u };
@@ -534,10 +527,18 @@ async function checkAndPromoteFriendship(userAId, userBId) {
 
 // ================= ROOM STATE MANAGEMENT =================
 
-function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'voice') {
+const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj'];
+
+function normalizeRoomType(rawType) {
+  if (rawType === 'voice') return 'friend_making';
+  return VALID_ROOM_TYPES.includes(rawType) ? rawType : 'friend_making';
+}
+
+function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'friend_making') {
+  const normType = normalizeRoomType(roomType);
   return {
     roomId,
-    roomType: roomType === 'rj' ? 'rj' : 'voice',
+    roomType: normType,
     title,
     createdBy: creatorId || null,
     createdByName: creatorName || 'Host',
@@ -551,7 +552,9 @@ function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'voice
 }
 
 const roomsMap = {
-  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Pankhi Main Voice Room', null, 'Host', 'voice'),
+  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Friend Making Adda', null, 'Host', 'friend_making'),
+  'pankhi-love-room': makeRoomObject('pankhi-love-room', 'Dil Ki Baat Love Room', null, 'Host', 'love'),
+  'pankhi-breakup-room': makeRoomObject('pankhi-breakup-room', 'Healing & Break-up Room', null, 'Host', 'breakup'),
   'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj')
 };
 
@@ -598,7 +601,7 @@ function enforceHostPresenceInRoom(r) {
 function sanitizeRoomForClient(r) {
   return {
     roomId: r.roomId,
-    roomType: r.roomType || 'voice',
+    roomType: normalizeRoomType(r.roomType),
     title: r.title,
     createdBy: r.createdBy,
     createdByName: r.createdByName,
@@ -616,7 +619,7 @@ function getRoomsList() {
       const activeHost = (r.hostSeats || []).find(Boolean);
       return {
         roomId: r.roomId,
-        roomType: r.roomType || 'voice',
+        roomType: normalizeRoomType(r.roomType),
         title: r.title,
         ownerName: activeHost ? activeHost.name : (r.createdByName || 'Host'),
         createdBy: r.createdBy,
@@ -628,10 +631,11 @@ function getRoomsList() {
 
 function cleanupEmptyDynamicRooms(exceptRoomId = '') {
   let changed = false;
+  const permanentRooms = ['pankhi-main-room', 'pankhi-love-room', 'pankhi-breakup-room', 'pankhi-rj-studio'];
   Object.keys(roomsMap).forEach((rid) => {
     const r = roomsMap[rid];
     enforceHostPresenceInRoom(r);
-    if (rid === 'pankhi-main-room' || rid === 'pankhi-rj-studio' || rid === exceptRoomId) return;
+    if (permanentRooms.includes(rid) || rid === exceptRoomId) return;
     if (!(r.hostSeats || []).some(Boolean)) {
       delete roomsMap[rid];
       changed = true;
@@ -748,8 +752,6 @@ setInterval(async () => {
   } catch (_) {}
 }, 60000);
 
-// ================= REST API ROUTES =================
-
 app.get('/api/health', async (req, res) => {
   const cfg = await getConfig();
   res.json({
@@ -794,8 +796,6 @@ app.post('/api/agora/token', (req, res) => {
     res.status(500).json({ success: false, error: err.message });
   }
 });
-
-// ================= OTP SEND & VERIFY ROUTES =================
 
 app.post('/api/auth/send-otp', async (req, res) => {
   try {
@@ -971,8 +971,6 @@ app.post('/api/auth/verify-otp', async (req, res) => {
     return res.status(500).json({ success: false, error: err.message || 'OTP verification failed' });
   }
 });
-
-// ================= AUTH ENTER =================
 
 app.post('/api/auth/enter', async (req, res) => {
   try {
@@ -1689,8 +1687,6 @@ app.post('/api/dm/unlock-photo', async (req, res) => {
   }
 });
 
-// ================= SECRET ADMIN ROUTES (/api/maka-bhosda/*) =================
-
 app.post(`${SECRET_ADMIN_API_BASE}/login`, async (req, res) => {
   try {
     const ip = getClientIp(req);
@@ -1787,7 +1783,7 @@ app.get(`${SECRET_ADMIN_API_BASE}/sms-logs`, requireAdminAuth, async (req, res) 
       : memSmsLogs.slice(0, 80);
     res.json({ success: true, logs });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -1907,8 +1903,6 @@ app.post(`${SECRET_ADMIN_API_BASE}/delete-user`, requireAdminAuth, async (req, r
   }
 });
 
-// ================= SOCKET.IO SIGNALING =================
-
 const userSockets = new Map();
 
 function registerUserSocket(userId, socketId) {
@@ -1949,7 +1943,6 @@ io.on('connection', (socket) => {
     } catch (_) {}
   });
 
-  // ---- 1-ON-1 CALL SIGNALING ----
   socket.on('call:invite', async ({ callerId, calleeId, callType }) => {
     if (!callerId || !calleeId) return;
     try {
@@ -2011,7 +2004,6 @@ io.on('connection', (socket) => {
     }
   });
 
-  // ---- VOICE & RJ ROOMS ----
   socket.on('room:join', ({ roomId, userId }) => {
     const targetId = roomsMap[roomId] ? roomId : 'pankhi-main-room';
     const uid = String(userId || socket.data.userId || '');
@@ -2049,14 +2041,19 @@ io.on('connection', (socket) => {
       socket.emit('room:error', { error: 'केवल Female Host ही रूम बना सकती हैं।' });
       return;
     }
-    const type = roomType === 'rj' ? 'rj' : 'voice';
+    const type = normalizeRoomType(roomType);
     if (type === 'rj' && !isRj) {
       socket.emit('room:error', { error: 'RJ Room केवल Approved RJ ही बना सकते हैं।' });
       return;
     }
 
     const creatorName = (u && u.name) || name || 'Host';
-    const cleanTitle = String(title || '').trim().slice(0, 40) || `${creatorName} Room`;
+    const typeDefaultTitle =
+      type === 'love' ? `${creatorName} Love Room`
+      : type === 'breakup' ? `${creatorName} Break-up Room`
+      : type === 'rj' ? `${creatorName} RJ`
+      : `${creatorName} Friend Room`;
+    const cleanTitle = String(title || '').trim().slice(0, 40) || typeDefaultTitle;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
     const newRoom = makeRoomObject(newId, cleanTitle, userId, creatorName, type);
 
