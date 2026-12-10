@@ -33,7 +33,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.6';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.7';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -151,8 +151,8 @@ const memOtpStore = new Map();
 const memSmsLogs = [];
 
 // ================= ADMIN SECURITY STATE =================
-const adminSessions = new Map(); // token -> expiresAt
-const adminFailedAttempts = new Map(); // ip -> { count, lockUntil }
+const adminSessions = new Map();
+const adminFailedAttempts = new Map();
 let runtimeAdminPin = String(ENV_ADMIN_PIN || '1234').trim();
 
 function getClientIp(req) {
@@ -162,7 +162,7 @@ function getClientIp(req) {
 
 function createAdminSessionToken() {
   const token = crypto.randomBytes(32).toString('hex');
-  const expiresAt = Date.now() + 4 * 60 * 60 * 1000; // 4 hours
+  const expiresAt = Date.now() + 4 * 60 * 60 * 1000;
   adminSessions.set(token, expiresAt);
   return { token, expiresAt };
 }
@@ -555,11 +555,22 @@ const roomsMap = {
   'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj')
 };
 
-function isUserSeatedInRoom(r, userId) {
-  if (!r || !userId) return false;
+function findParticipantInRoom(r, userId) {
+  if (!r || !userId) return null;
   const uid = String(userId);
-  return (r.hostSeats || []).some((h) => h && String(h.userId) === uid) ||
-         (r.seats || []).some((s) => s && String(s.userId) === uid);
+  const hIdx = (r.hostSeats || []).findIndex((h) => h && String(h.userId) === uid);
+  if (hIdx >= 0) {
+    return { ...r.hostSeats[hIdx], seatType: 'host', seatIndex: hIdx };
+  }
+  const sIdx = (r.seats || []).findIndex((s) => s && String(s.userId) === uid);
+  if (sIdx >= 0) {
+    return { ...r.seats[sIdx], seatType: 'member', seatIndex: sIdx };
+  }
+  return null;
+}
+
+function isUserSeatedInRoom(r, userId) {
+  return Boolean(findParticipantInRoom(r, userId));
 }
 
 function getMaleMembersInRoom(r) {
@@ -1202,14 +1213,25 @@ app.post('/api/presence/ping', async (req, res) => {
 
 app.post('/api/room/gift', async (req, res) => {
   try {
-    const { senderId, hostUserId, roomId, giftId } = req.body;
+    const { senderId, hostUserId, targetUserId, roomId, giftId } = req.body;
     const gift = GIFT_CATALOG[giftId];
     if (!gift) return res.status(400).json({ error: 'अमान्य गिफ़्ट' });
 
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const cfg = await getConfig();
     const sender = await User.findById(senderId);
-    const host = await User.findById(hostUserId);
-    if (!sender || !host) return res.status(404).json({ error: 'User या Host नहीं मिला' });
+    if (!sender) return res.status(404).json({ error: 'Sender नहीं मिला' });
+
+    const chosenTargetId = String(targetUserId || hostUserId || '');
+    const seatedTarget = chosenTargetId ? findParticipantInRoom(r, chosenTargetId) : null;
+    const fallbackHost = (r.hostSeats || []).find(Boolean);
+    const finalTargetId = seatedTarget ? String(seatedTarget.userId) : String(fallbackHost?.userId || chosenTargetId || '');
+
+    if (!finalTargetId) {
+      return res.status(400).json({ error: 'गिफ़्ट पाने वाला यूज़र रूम में नहीं मिला' });
+    }
+
+    const receiverUser = await User.findById(finalTargetId);
 
     if (!cfg.freeMode && sender.gender === 'male') {
       if ((sender.coins || 0) < gift.coins) {
@@ -1217,26 +1239,52 @@ app.post('/api/room/gift', async (req, res) => {
       }
       sender.coins -= gift.coins;
       await sender.save();
-      host.earnedCoins = (host.earnedCoins || 0) + gift.hostShare;
-      await host.save();
-      await addSystemSavings(gift.sysShare);
+
+      if (receiverUser && receiverUser.gender === 'female') {
+        receiverUser.earnedCoins = (receiverUser.earnedCoins || 0) + gift.hostShare;
+        await receiverUser.save();
+        await addSystemSavings(gift.sysShare);
+      } else {
+        await addSystemSavings(gift.coins);
+      }
     }
 
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const targetName = seatedTarget?.name || receiverUser?.name || 'Host';
+    const senderSeatInfo = findParticipantInRoom(r, sender._id);
+
     const sysMsg = {
       id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 5),
       roomId: r.roomId,
       senderName: '🎁 Gift',
       gender: 'system',
-      text: `${sender.name} ने ${host.name} को ${gift.emoji} ${gift.name} (${gift.coins} Coins) भेजा!`,
+      text: `🎉 ${sender.name} ने ${targetName} को ${gift.emoji} ${gift.name} (${gift.coins} Coins) भेजा!`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
     r.messages = [...(r.messages || []).slice(-39), sysMsg];
 
-    io.to(r.roomId).emit('room:gift', { roomId: r.roomId, senderName: sender.name, hostName: host.name, giftName: gift.name, emoji: gift.emoji, coins: gift.coins });
+    io.to(r.roomId).emit('room:gift', {
+      roomId: r.roomId,
+      fromUserId: String(sender._id),
+      fromName: sender.name,
+      fromSeatType: senderSeatInfo?.seatType || null,
+      fromSeatIndex: senderSeatInfo?.seatIndex ?? null,
+      toUserId: finalTargetId,
+      toName: targetName,
+      toSeatType: seatedTarget?.seatType || null,
+      toSeatIndex: seatedTarget?.seatIndex ?? null,
+      giftId: gift.id,
+      giftName: gift.name,
+      emoji: gift.emoji,
+      coins: gift.coins
+    });
     io.to(r.roomId).emit('room:chat', sysMsg);
 
-    res.json({ success: true, gift, coins: sender.coins, earnedCoins: sender.earnedCoins });
+    res.json({
+      success: true,
+      gift,
+      coins: sender.coins,
+      earnedCoins: receiverUser?.earnedCoins ?? sender.earnedCoins ?? 0
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2190,6 +2238,16 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
+  socket.on('room:speaking', ({ roomId, userId, speaking }) => {
+    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    if (!r || !userId) return;
+    io.to(r.roomId).emit('room:speaking', {
+      roomId: r.roomId,
+      userId: String(userId),
+      speaking: Boolean(speaking)
+    });
+  });
+
   socket.on('room:kick_member', ({ roomId, hostUserId, targetUserId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
@@ -2205,9 +2263,23 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
-  socket.on('room:reaction', ({ roomId, emoji, fromName }) => {
+  socket.on('room:reaction', ({ roomId, emoji, fromUserId, fromName, toUserId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    io.to(r.roomId).emit('room:reaction', { roomId: r.roomId, emoji, fromName });
+    if (!r || !emoji) return;
+    const senderInfo = fromUserId ? findParticipantInRoom(r, fromUserId) : null;
+    const targetInfo = toUserId ? findParticipantInRoom(r, toUserId) : null;
+    io.to(r.roomId).emit('room:reaction', {
+      roomId: r.roomId,
+      emoji,
+      fromUserId: fromUserId ? String(fromUserId) : '',
+      fromName: fromName || 'User',
+      fromSeatType: senderInfo?.seatType || null,
+      fromSeatIndex: senderInfo?.seatIndex ?? null,
+      toUserId: toUserId ? String(toUserId) : '',
+      toName: targetInfo?.name || '',
+      toSeatType: targetInfo?.seatType || null,
+      toSeatIndex: targetInfo?.seatIndex ?? null
+    });
   });
 
   socket.on('room:chat', ({ roomId, senderId, senderName, gender, text }) => {
