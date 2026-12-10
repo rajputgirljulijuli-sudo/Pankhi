@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.11';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.12';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -86,6 +86,7 @@ const COIN_PACKS = [
 ];
 
 const GIFT_CATALOG = {
+  chappal: { id: 'chappal', name: 'Chappal', emoji: '🩴', coins: 5, hostShare: 0, sysShare: 5 },
   gulab: { id: 'gulab', name: 'Gulab', emoji: '🌹', coins: 10, hostShare: 5, sysShare: 5 },
   chocolate: { id: 'chocolate', name: 'Chocolate', emoji: '🍫', coins: 20, hostShare: 10, sysShare: 10 },
   dil: { id: 'dil', name: 'Dil', emoji: '💖', coins: 50, hostShare: 25, sysShare: 25 },
@@ -217,6 +218,10 @@ const BOT_FEMALE_PROFILES = [
     language: 'Hindi',
     isOnline: true,
     isBot: true,
+    giftsSentCount: 4,
+    giftsReceivedCount: 18,
+    followersCount: 42,
+    followingCount: 11,
     replies: [
       'Hi! Kaise ho aap? 😊',
       'Aaj din kaisa chal raha hai?',
@@ -233,6 +238,10 @@ const BOT_FEMALE_PROFILES = [
     language: 'Hinglish',
     isOnline: true,
     isBot: true,
+    giftsSentCount: 7,
+    giftsReceivedCount: 25,
+    followersCount: 64,
+    followingCount: 19,
     replies: [
       'Hello ji! Kahan se ho aap? ✨',
       'Music sunna pasand hai aapko?',
@@ -249,6 +258,10 @@ const BOT_FEMALE_PROFILES = [
     language: 'Hindi',
     isOnline: true,
     isBot: true,
+    giftsSentCount: 2,
+    giftsReceivedCount: 14,
+    followersCount: 31,
+    followingCount: 8,
     replies: [
       'Namaste! Kya haal chal? 🌸',
       'Kya khana-peena hua?',
@@ -329,6 +342,8 @@ const userSchema = new mongoose.Schema({
   voiceScore: { type: Number, default: 0 },
   coins: { type: Number, default: INITIAL_FREE_COINS },
   earnedCoins: { type: Number, default: 0 },
+  giftsSentCount: { type: Number, default: 0 },
+  giftsReceivedCount: { type: Number, default: 0 },
   referralBonusRupees: { type: Number, default: 0 },
   referredCount: { type: Number, default: 0 },
   referredBy: { type: String, default: '' },
@@ -932,6 +947,108 @@ app.get('/api/music/search', async (req, res) => {
   }
 });
 
+// ================= USER PUBLIC PROFILE & FOLLOW =================
+
+app.get('/api/user/profile', async (req, res) => {
+  try {
+    const targetId = String(req.query.targetUserId || '').trim();
+    const viewerId = String(req.query.viewerId || '').trim();
+    if (!targetId) return res.status(400).json({ error: 'targetUserId required' });
+
+    const bot = getBotProfileById(targetId);
+    if (bot) {
+      const viewerDoc = viewerId && !viewerId.startsWith('bot_') ? await User.findById(viewerId) : null;
+      const isFollowing = Boolean(viewerDoc && (viewerDoc.following || []).includes(String(bot._id)));
+      return res.json({
+        success: true,
+        profile: {
+          _id: bot._id,
+          name: bot.name,
+          gender: bot.gender,
+          isRj: false,
+          avatar: '',
+          language: bot.language,
+          isOnline: true,
+          followersCount: bot.followersCount + (isFollowing ? 1 : 0),
+          followingCount: bot.followingCount,
+          giftsSentCount: bot.giftsSentCount,
+          giftsReceivedCount: bot.giftsReceivedCount,
+          isFollowing
+        }
+      });
+    }
+
+    const targetUser = await User.findById(targetId).select('-passwordHash');
+    if (!targetUser) return res.status(404).json({ error: 'User not found' });
+
+    const followersCount = await User.countDocuments({ following: String(targetUser._id) });
+    const followingCount = (targetUser.following || []).length;
+    const viewerDoc = viewerId && !viewerId.startsWith('bot_') ? await User.findById(viewerId) : null;
+    const isFollowing = Boolean(viewerDoc && (viewerDoc.following || []).includes(String(targetUser._id)));
+
+    res.json({
+      success: true,
+      profile: {
+        _id: String(targetUser._id),
+        name: targetUser.name,
+        gender: targetUser.gender,
+        isRj: Boolean(targetUser.isRj),
+        avatar: targetUser.avatar || '',
+        language: targetUser.language || 'Hindi',
+        isOnline: Boolean(targetUser.isOnline),
+        followersCount,
+        followingCount,
+        giftsSentCount: Number(targetUser.giftsSentCount || 0),
+        giftsReceivedCount: Number(targetUser.giftsReceivedCount || 0),
+        isFollowing
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/user/follow', async (req, res) => {
+  try {
+    const viewerId = String(req.body?.viewerId || '').trim();
+    const targetId = String(req.body?.targetUserId || '').trim();
+    if (!viewerId || !targetId || viewerId === targetId) {
+      return res.status(400).json({ error: 'Invalid follow request' });
+    }
+
+    const viewer = await User.findById(viewerId);
+    if (!viewer) return res.status(404).json({ error: 'User not found' });
+
+    const already = (viewer.following || []).includes(targetId);
+    if (already) {
+      viewer.following = (viewer.following || []).filter((id) => id !== targetId);
+    } else {
+      viewer.following = [...(viewer.following || []), targetId];
+    }
+    await viewer.save();
+
+    let followersCount = 0;
+    let followingCount = (viewer.following || []).length;
+
+    const bot = getBotProfileById(targetId);
+    if (bot) {
+      followersCount = bot.followersCount + (!already ? 1 : 0);
+    } else {
+      followersCount = await User.countDocuments({ following: targetId });
+    }
+
+    io.emit('presence:updated');
+    res.json({
+      success: true,
+      isFollowing: !already,
+      followersCount,
+      followingCount
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/agora/token', (req, res) => {
   try {
     const rawChannel = String(req.body?.channel || '').trim();
@@ -1261,6 +1378,8 @@ app.post('/api/auth/enter', async (req, res) => {
         voiceScore: Number(voiceScore) || 0,
         coins: INITIAL_FREE_COINS,
         earnedCoins: 0,
+        giftsSentCount: 0,
+        giftsReceivedCount: 0,
         referredBy: validRefId,
         isOnline: true,
         lastSeen: new Date()
@@ -1352,6 +1471,8 @@ app.post('/api/presence/ping', async (req, res) => {
       agoraAppId: AGORA_APP_ID,
       coins: u?.coins ?? 0,
       earnedCoins: u?.earnedCoins ?? 0,
+      giftsSentCount: u?.giftsSentCount ?? 0,
+      giftsReceivedCount: u?.giftsReceivedCount ?? 0,
       referredCount: u?.referredCount ?? 0,
       preferredLanguage: u?.preferredLanguage || 'en',
       isRj: Boolean(u?.isRj),
@@ -1382,33 +1503,50 @@ app.post('/api/room/gift', async (req, res) => {
       return res.status(400).json({ error: 'गिफ़्ट पाने वाला यूज़र रूम में नहीं मिला' });
     }
 
-    const receiverUser = await User.findById(finalTargetId);
+    const receiverUser = String(finalTargetId).startsWith('bot_') ? null : await User.findById(finalTargetId);
 
     if (!cfg.freeMode && sender.gender === 'male') {
       if ((sender.coins || 0) < gift.coins) {
         return res.status(402).json({ lowCoins: true, error: `${gift.name} भेजने के लिए पर्याप्त Coins नहीं हैं।` });
       }
       sender.coins -= gift.coins;
+      sender.giftsSentCount = (sender.giftsSentCount || 0) + 1;
       await sender.save();
 
-      if (receiverUser && receiverUser.gender === 'female') {
+      if (gift.id === 'chappal') {
+        await addSystemSavings(gift.coins);
+      } else if (receiverUser && receiverUser.gender === 'female') {
         receiverUser.earnedCoins = (receiverUser.earnedCoins || 0) + gift.hostShare;
+        receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
         await receiverUser.save();
         await addSystemSavings(gift.sysShare);
       } else {
+        if (receiverUser) {
+          receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
+          await receiverUser.save();
+        }
         await addSystemSavings(gift.coins);
+      }
+    } else {
+      sender.giftsSentCount = (sender.giftsSentCount || 0) + 1;
+      await sender.save();
+      if (receiverUser) {
+        receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
+        await receiverUser.save();
       }
     }
 
-    const targetName = seatedTarget?.name || receiverUser?.name || 'Host';
+    const targetName = seatedTarget?.name || receiverUser?.name || getBotProfileById(finalTargetId)?.name || 'User';
     const senderSeatInfo = findParticipantInRoom(r, sender._id);
 
     const sysMsg = {
       id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 5),
       roomId: r.roomId,
-      senderName: '🎁 Gift',
+      senderName: gift.id === 'chappal' ? '🩴 Chappal' : '🎁 Gift',
       gender: 'system',
-      text: `🎉 ${sender.name} ने ${targetName} को ${gift.emoji} ${gift.name} (${gift.coins} Coins) भेजा!`,
+      text: gift.id === 'chappal'
+        ? `🩴 ${sender.name} ने ${targetName} को चप्पल मारी (${gift.coins} Coins)!`
+        : `🎉 ${sender.name} ने ${targetName} को ${gift.emoji} ${gift.name} (${gift.coins} Coins) भेजा!`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
     r.messages = [...(r.messages || []).slice(-39), sysMsg];
@@ -1434,7 +1572,8 @@ app.post('/api/room/gift', async (req, res) => {
       success: true,
       gift,
       coins: sender.coins,
-      earnedCoins: receiverUser?.earnedCoins ?? sender.earnedCoins ?? 0
+      earnedCoins: receiverUser?.earnedCoins ?? sender.earnedCoins ?? 0,
+      giftsSentCount: sender.giftsSentCount
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
