@@ -24,7 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build Full Real Pankhi Android App with Background Audio Service
+      - name: Build Full Real Pankhi Android App with Background Audio & Notifications
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -82,8 +82,8 @@ jobs:
                   applicationId "com.pankhi.app"
                   minSdk 24
                   targetSdk 34
-                  versionCode 8
-                  versionName "8.0"
+                  versionCode 9
+                  versionName "9.0"
               }
               buildTypes {
                   release {
@@ -155,6 +155,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.VIBRATE" />
               <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -176,7 +177,8 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:launchMode="singleTop"
+                      android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
                       android:windowSoftInputMode="adjustResize">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -269,8 +271,10 @@ jobs:
 
               override fun onCreate() {
                   super.onCreate()
-                  createChannel()
-                  val notifIntent = Intent(this, MainActivity::class.java)
+                  createChannels()
+                  val notifIntent = Intent(this, MainActivity::class.java).apply {
+                      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                  }
                   val pending = PendingIntent.getActivity(
                       this,
                       0,
@@ -278,8 +282,8 @@ jobs:
                       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                   )
                   val notif: Notification = NotificationCompat.Builder(this, "pankhi_audio_channel")
-                      .setContentTitle("Pankhi Voice Active")
-                      .setContentText("बैकग्राउंड में माइक और ऑडियो चालू है")
+                      .setContentTitle("Pankhi Active")
+                      .setContentText("बैकग्राउंड सेवा और नोटिफिकेशन चालू हैं")
                       .setSmallIcon(R.mipmap.ic_launcher)
                       .setContentIntent(pending)
                       .setOngoing(true)
@@ -342,15 +346,23 @@ jobs:
 
               override fun onBind(intent: Intent?): IBinder? = null
 
-              private fun createChannel() {
+              private fun createChannels() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                      val ch = NotificationChannel(
+                      val audioCh = NotificationChannel(
                           "pankhi_audio_channel",
                           "Pankhi Background Audio",
                           NotificationManager.IMPORTANCE_LOW
                       )
-                      mgr.createNotificationChannel(ch)
+                      val msgCh = NotificationChannel(
+                          "pankhi_messages_channel",
+                          "Pankhi Messages",
+                          NotificationManager.IMPORTANCE_HIGH
+                      ).apply {
+                          enableVibration(true)
+                      }
+                      mgr.createNotificationChannel(audioCh)
+                      mgr.createNotificationChannel(msgCh)
                   }
               }
           }
@@ -362,6 +374,9 @@ jobs:
           import android.Manifest
           import android.annotation.SuppressLint
           import android.app.Activity
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
@@ -370,8 +385,6 @@ jobs:
           import android.net.Uri
           import android.os.Build
           import android.os.Bundle
-          import android.provider.MediaStore
-          import android.provider.Settings
           import android.view.View
           import android.webkit.JavascriptInterface
           import android.webkit.PermissionRequest
@@ -389,7 +402,9 @@ jobs:
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
           import androidx.core.app.ActivityCompat
+          import androidx.core.app.NotificationCompat
           import androidx.core.content.ContextCompat
+          import android.provider.Settings
 
           class MainActivity : AppCompatActivity() {
 
@@ -400,6 +415,7 @@ jobs:
 
               private var filePathCallback: ValueCallback<Array<Uri>>? = null
               private val appUrl = "https://pankhi.onrender.com"
+              private var notifCounter = 1000
 
               private val fileChooserLauncher = registerForActivityResult(
                   ActivityResultContracts.StartActivityForResult()
@@ -443,6 +459,16 @@ jobs:
                           } catch (_: Exception) {}
                       }
                   }
+
+                  @JavascriptInterface
+                  fun showMessageNotification(senderName: String?, bodyText: String?) {
+                      runOnUiThread {
+                          postIncomingMessageNotification(
+                              senderName?.takeIf { it.isNotBlank() } ?: "Pankhi",
+                              bodyText?.takeIf { it.isNotBlank() } ?: "नया मैसेज आया है"
+                          )
+                      }
+                  }
               }
 
               @SuppressLint("SetJavaScriptEnabled")
@@ -457,6 +483,7 @@ jobs:
                   splashSubtitle = findViewById(R.id.splashSubtitle)
                   retryBtn = findViewById(R.id.retryBtn)
 
+                  ensureNotificationChannel()
                   requestAppPermissionsIfNeeded()
                   startAudioBackgroundService()
 
@@ -465,45 +492,45 @@ jobs:
                   settings.domStorageEnabled = true
                   settings.databaseEnabled = true
                   settings.mediaPlaybackRequiresUserGesture = false
-                  settings.allowFileAccess = true
-                  settings.allowContentAccess = true
                   settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                  settings.cacheMode = WebSettings.LOAD_DEFAULT
-                  settings.userAgentString = settings.userAgentString + " PankhiNativeApp/8.0"
+                  settings.userAgentString = settings.userAgentString + " PankhiNativeApp/9.0"
 
-                  webView.addJavascriptInterface(PankhiNativeBridge(), "PankhiAndroid")
+                  webView.addJavascriptInterface(PankhiNativeBridge(), "PankhiNative")
 
-                  webView.webViewClient = object : WebViewClient() {
-                      override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                          val url = request?.url?.toString() ?: return false
-                          if (url.startsWith("https://wa.me/") ||
-                              url.startsWith("whatsapp:") ||
-                              url.startsWith("upi:") ||
-                              url.startsWith("tez:") ||
-                              url.startsWith("phonepe:") ||
-                              url.startsWith("paytmmp:") ||
-                              url.startsWith("tel:")) {
-                              try {
-                                  startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                              } catch (_: Exception) {}
-                              return true
-                          }
-                          return false
+                  webView.webChromeClient = object : WebChromeClient() {
+                      override fun onPermissionRequest(request: PermissionRequest?) {
+                          request?.grant(request.resources)
                       }
 
+                      override fun onShowFileChooser(
+                          webView: WebView?,
+                          filePathCallback: ValueCallback<Array<Uri>>?,
+                          fileChooserParams: FileChooserParams?
+                      ): Boolean {
+                          this@MainActivity.filePathCallback?.onReceiveValue(null)
+                          this@MainActivity.filePathCallback = filePathCallback
+                          val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                              type = "image/*"
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                          }
+                          return try {
+                              fileChooserLauncher.launch(intent)
+                              true
+                          } catch (_: Exception) {
+                              this@MainActivity.filePathCallback = null
+                              false
+                          }
+                      }
+                  }
+
+                  webView.webViewClient = object : WebViewClient() {
                       override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                          splashOverlay.visibility = View.VISIBLE
                           retryBtn.visibility = View.GONE
                           splashSubtitle.text = "लोड हो रहा है..."
                       }
 
                       override fun onPageFinished(view: WebView?, url: String?) {
-                          val hwId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: ""
-                          if (hwId.isNotBlank()) {
-                              view?.evaluateJavascript(
-                                  "try { window.__PANKHI_NATIVE__ = true; localStorage.setItem('pankhi_device_id', 'android_hw_$hwId'); } catch(e) {}",
-                                  null
-                              )
-                          }
                           splashOverlay.visibility = View.GONE
                       }
 
@@ -514,51 +541,15 @@ jobs:
                       ) {
                           if (request?.isForMainFrame == true) {
                               splashOverlay.visibility = View.VISIBLE
-                              splashSubtitle.text = "कनेक्ट नहीं हो पाया, दोबारा कोशिश करें"
                               retryBtn.visibility = View.VISIBLE
-                          }
-                      }
-                  }
-
-                  webView.webChromeClient = object : WebChromeClient() {
-                      override fun onPermissionRequest(request: PermissionRequest?) {
-                          runOnUiThread {
-                              try {
-                                  request?.grant(request.resources)
-                              } catch (_: Exception) {}
-                          }
-                      }
-
-                      override fun onShowFileChooser(
-                          webView: WebView?,
-                          filePathCallback: ValueCallback<Array<Uri>>?,
-                          fileChooserParams: FileChooserParams?
-                      ): Boolean {
-                          this@MainActivity.filePathCallback?.onReceiveValue(null)
-                          this@MainActivity.filePathCallback = filePathCallback
-
-                          val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                              addCategory(Intent.CATEGORY_OPENABLE)
-                              type = "image/*"
-                          }
-                          val camIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                          val chooserIntent = Intent.createChooser(pickIntent, "फ़ाइल या कैमरा चुनें").apply {
-                              putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camIntent))
-                          }
-
-                          return try {
-                              fileChooserLauncher.launch(chooserIntent)
-                              true
-                          } catch (_: Exception) {
-                              this@MainActivity.filePathCallback = null
-                              false
+                              splashSubtitle.text = "कनेक्शन में समस्या है"
                           }
                       }
                   }
 
                   retryBtn.setOnClickListener {
-                      retryBtn.visibility = View.GONE
                       splashSubtitle.text = "दोबारा लोड हो रहा है..."
+                      retryBtn.visibility = View.GONE
                       webView.loadUrl(appUrl)
                   }
 
@@ -567,37 +558,48 @@ jobs:
                           if (webView.canGoBack()) {
                               webView.goBack()
                           } else {
-                              stopAudioBackgroundService()
-                              finish()
+                              moveTaskToBack(true)
                           }
                       }
                   })
 
-                  if (savedInstanceState != null) {
-                      webView.restoreState(savedInstanceState)
-                      splashOverlay.visibility = View.GONE
-                  } else {
-                      webView.loadUrl(appUrl)
-                  }
+                  webView.loadUrl(appUrl)
               }
 
               override fun onResume() {
                   super.onResume()
+                  startAudioBackgroundService()
                   try {
                       val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                       am.mode = AudioManager.MODE_IN_COMMUNICATION
                       am.isSpeakerphoneOn = true
                   } catch (_: Exception) {}
+                  webView.onResume()
               }
 
-              override fun onSaveInstanceState(outState: Bundle) {
-                  super.onSaveInstanceState(outState)
-                  webView.saveState(outState)
+              // Keep audio/video session alive when minimized/backgrounded
+              override fun onStop() {
+                  super.onStop()
               }
 
-              override fun onDestroy() {
-                  stopAudioBackgroundService()
-                  super.onDestroy()
+              private fun requestAppPermissionsIfNeeded() {
+                  val perms = mutableListOf(
+                      Manifest.permission.RECORD_AUDIO,
+                      Manifest.permission.MODIFY_AUDIO_SETTINGS,
+                      Manifest.permission.CAMERA
+                  )
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                      perms.add(Manifest.permission.READ_MEDIA_IMAGES)
+                  } else {
+                      perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                  }
+                  val missing = perms.filter {
+                      ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+                  }
+                  if (missing.isNotEmpty()) {
+                      ActivityCompat.requestPermissions(this, missing.toTypedArray(), 202)
+                  }
               }
 
               private fun startAudioBackgroundService() {
@@ -611,51 +613,64 @@ jobs:
                   } catch (_: Exception) {}
               }
 
-              private fun stopAudioBackgroundService() {
-                  try {
-                      stopService(Intent(this, BackgroundAudioService::class.java))
-                  } catch (_: Exception) {}
+              private fun ensureNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val msgCh = NotificationChannel(
+                          "pankhi_messages_channel",
+                          "Pankhi Messages",
+                          NotificationManager.IMPORTANCE_HIGH
+                      ).apply {
+                          enableVibration(true)
+                      }
+                      mgr.createNotificationChannel(msgCh)
+                  }
               }
 
-              private fun requestAppPermissionsIfNeeded() {
-                  val perms = mutableListOf(
-                      Manifest.permission.RECORD_AUDIO,
-                      Manifest.permission.MODIFY_AUDIO_SETTINGS,
-                      Manifest.permission.CAMERA
-                  )
+              private fun postIncomingMessageNotification(senderName: String, bodyText: String) {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      perms.add(Manifest.permission.READ_MEDIA_IMAGES)
-                      perms.add(Manifest.permission.POST_NOTIFICATIONS)
-                  } else {
-                      perms.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          return
+                      }
                   }
-                  val missing = perms.filter {
-                      ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+                  ensureNotificationChannel()
+                  val openIntent = Intent(this, MainActivity::class.java).apply {
+                      flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                   }
-                  if (missing.isNotEmpty()) {
-                      ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101)
-                  }
+                  val pendingIntent = PendingIntent.getActivity(
+                      this,
+                      ++notifCounter,
+                      openIntent,
+                      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                  )
+                  val notif = NotificationCompat.Builder(this, "pankhi_messages_channel")
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentTitle(senderName)
+                      .setContentText(bodyText)
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setAutoCancel(true)
+                      .setContentIntent(pendingIntent)
+                      .build()
+
+                  val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  mgr.notify(notifCounter, notif)
               }
           }
           EOF
 
-          gradle wrapper --gradle-version 8.5 --distribution-type all -p pankhi-real-app
           cd pankhi-real-app
-          chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../Pankhi-Latest.apk
+          gradle assembleRelease --no-daemon
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "APK_PATH=$APK_PATH"
+          test -n "$APK_PATH" && test -f "$APK_PATH"
+          cp "$APK_PATH" ../Pankhi-Latest.apk
+          cd ..
 
-      - name: Upload Real Pankhi APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: pankhi-real-apk
-          path: Pankhi-Latest.apk
-
-      - name: Publish Direct Download APK to GitHub Release
+      - name: Upload APK to GitHub Release (latest-apk)
         uses: softprops/action-gh-release@v2
+        if: success()
         with:
           tag_name: latest-apk
-          name: Pankhi Latest APK
-          body: "Pankhi ऐप का सीधा डाउनलोड होने वाला APK (.apk)"
+          release_name: Pankhi Latest APK
           files: Pankhi-Latest.apk
           make_latest: true
