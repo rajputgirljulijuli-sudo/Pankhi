@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#071318" />
-  <title>Pankhi — Live Audio Club</title>
+  <title>Pankhi — Live Audio & Video Club</title>
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.22.0.js"></script>
   <style>
@@ -87,6 +87,7 @@
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.22);
       flex-shrink: 0;
+      cursor: pointer;
     }
 
     .dp-circle img {
@@ -184,6 +185,45 @@
       border-radius: 999px;
       background: rgba(245, 158, 11, 0.18);
       color: var(--accent);
+    }
+
+    /* 7-Day Check-In UI */
+    .checkin-box {
+      padding: 13px;
+      border-radius: 18px;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(13, 148, 136, 0.12));
+      margin-bottom: 14px;
+    }
+
+    .checkin-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      margin: 10px 0 11px;
+    }
+
+    .checkin-day {
+      padding: 7px 2px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(6, 16, 21, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .checkin-day.done {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.16);
+    }
+
+    .checkin-day.today {
+      border-color: var(--accent);
+      background: rgba(245, 158, 11, 0.24);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
     }
 
     .live-rooms-list {
@@ -443,6 +483,52 @@
       object-fit: cover;
     }
 
+    /* Live Video Stage + Side Guest PiP */
+    .video-live-stage {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: 18px;
+      background: #030a0d;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .video-main-player {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .video-guest-pip {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 104px;
+      height: 136px;
+      border-radius: 14px;
+      background: #0b1c22;
+      border: 2px solid var(--primary-hi);
+      overflow: hidden;
+      z-index: 6;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    .video-overlay-tag {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      z-index: 6;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(6, 16, 21, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff;
+    }
+
     .seats-6 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -679,6 +765,23 @@
       background: rgba(239, 68, 68, 0.12);
     }
 
+    .gift-breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-top: 10px;
+    }
+
+    .gift-mini-card {
+      padding: 7px 3px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
     .reaction-bar {
       display: flex;
       gap: 8px;
@@ -834,7 +937,6 @@
       border: 1px solid rgba(20, 184, 166, 0.4);
     }
 
-    /* User Profile Modal Styles */
     .user-profile-modal {
       position: fixed;
       inset: 0;
@@ -861,11 +963,11 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
-      margin: 14px 0;
+      margin: 12px 0;
     }
 
     .profile-stat-card {
-      padding: 11px;
+      padding: 10px;
       border-radius: 15px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border);
@@ -873,7 +975,7 @@
     }
 
     .profile-stat-num {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 900;
       color: #5eead4;
     }
@@ -1173,6 +1275,8 @@
         </div>
       </div>
 
+      <div id="modalGiftBreakdownGrid" class="gift-breakdown-grid" style="margin-bottom:14px;"></div>
+
       <div style="display:flex; gap:8px; flex-wrap:wrap;" id="modalProfileActions">
         <button type="button" class="pill-btn live-pulse" style="flex:1; padding:10px;" id="btnModalFollow" onclick="toggleFollowInModal()">+ Follow</button>
         <button type="button" class="pill-btn" style="flex:1; padding:10px;" id="btnModalDm" onclick="openDmFromProfileModal()">💬 Chat</button>
@@ -1337,71 +1441,91 @@
     </div>
 
     <div id="screenRoom" class="hidden">
-      <div class="panel">
-        <div class="panel-title">
-          <span id="dashTitle">Pankhi Dashboard</span>
-          <span style="font-size:11px; color:var(--muted);" id="audioStateText">Mic Off</span>
-        </div>
-
-        <div class="hub-grid">
-          <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
-            <span style="font-size:20px;">🎙️</span>
-            <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Rooms</span>
-            <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Friend • Love • Breakup</span>
-          </button>
-
-          <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
-            <span style="font-size:20px;">🎧</span>
-            <span style="font-size:12px; font-weight:900;" id="modeRjTitle">RJ Room</span>
-            <span style="font-size:10px; color:#5eead4;" id="modeRjSub">RJ & Requests</span>
-          </button>
-
-          <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
-            <span style="font-size:20px;">📹</span>
-            <span style="font-size:12px; font-weight:900;" id="modeVideoTitle">Video Call</span>
-            <span class="soon-tag" id="soonTagVideo">Coming Soon</span>
-          </button>
-
-          <button type="button" class="hub-card coming-soon" id="hubGamingBtn" onclick="selectHubMode('gaming')">
-            <span style="font-size:20px;">🎮</span>
-            <span style="font-size:12px; font-weight:900;" id="modeGamingTitle">Gaming</span>
-            <span class="soon-tag" id="soonTagGaming">Coming Soon</span>
-          </button>
-        </div>
-
-        <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(245,158,11,0.5); background:rgba(245,158,11,0.12); margin-bottom:12px;">
-          <div id="comingSoonTitle" style="font-weight:900; color:#fcd34d; font-size:14px;">Coming Soon</div>
-          <div id="comingSoonDesc" style="color:var(--muted); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
-        </div>
-
-        <div id="voiceRoomsSection" class="hidden">
-          <div class="panel-title" style="font-size:14px; margin-bottom:8px;">
-            <span id="roomsListHeading">Available Rooms</span>
-            <span style="font-size:11px; color:#5eead4;" id="activeRoomsCount">0 Rooms</span>
+      <!-- Dashboard / Lobby (Hidden when inside an active room) -->
+      <div id="roomLobbyContainer">
+        <div class="panel">
+          <div class="panel-title">
+            <span id="dashTitle">Pankhi Dashboard</span>
+            <span style="font-size:11px; color:var(--muted);" id="audioStateText">Mic Off</span>
           </div>
 
-          <div class="filter-chips" id="roomTypeFilterChips">
-            <button type="button" class="filter-chip active" id="rtChipAll" onclick="setRoomCategoryFilter('all')">All</button>
-            <button type="button" class="filter-chip" id="rtChipFriend" onclick="setRoomCategoryFilter('friend_making')">🤝 Friend Making</button>
-            <button type="button" class="filter-chip" id="rtChipLove" onclick="setRoomCategoryFilter('love')">❤️ Love</button>
-            <button type="button" class="filter-chip" id="rtChipBreakup" onclick="setRoomCategoryFilter('breakup')">💔 Break-up</button>
+          <!-- 7-Day Daily Check-In Card -->
+          <div class="checkin-box" id="dailyCheckinBox">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div style="font-size:13px; font-weight:900; color:#fcd34d;">📅 7-Day Daily Check-In</div>
+                <div style="font-size:11px; color:var(--muted);" id="checkinSubStatus">Miss a day = resets to Day 1 (10c)</div>
+              </div>
+              <span class="friend-badge" id="checkinStreakBadge">Day 1/7</span>
+            </div>
+            <div class="checkin-grid" id="checkinDaysGrid"></div>
+            <button type="button" class="cta-btn" style="padding:10px; font-size:13px;" id="btnClaimCheckin" onclick="claimDailyCheckin()">
+              🎁 Claim Today's Coins
+            </button>
           </div>
 
-          <div class="live-rooms-list" id="liveRoomsList"></div>
+          <div class="hub-grid">
+            <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
+              <span style="font-size:20px;">🎙️</span>
+              <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Rooms</span>
+              <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Friend • Love • Breakup</span>
+            </button>
 
-          <div id="createRoomBox" class="hidden" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
-            <select id="newRoomTypeSel" style="width:auto; min-width:130px; padding:10px 11px; font-size:12px;">
-              <option value="friend_making">🤝 Friend Making</option>
-              <option value="love">❤️ Love Room</option>
-              <option value="breakup">💔 Break-up Room</option>
-              <option value="rj">🎧 RJ Room</option>
-            </select>
-            <input type="text" id="newRoomTitleInp" placeholder="New room name..." style="flex:1; min-width:140px; padding:10px 12px; font-size:13px;" />
-            <button type="button" class="pill-btn live-pulse" id="btnCreateRoom" onclick="createOwnRoom()">+ Room</button>
+            <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
+              <span style="font-size:20px;">🎧</span>
+              <span style="font-size:12px; font-weight:900;" id="modeRjTitle">RJ Room</span>
+              <span style="font-size:10px; color:#5eead4;" id="modeRjSub">RJ & Requests</span>
+            </button>
+
+            <button type="button" class="hub-card" id="hubVideoBtn" onclick="selectHubMode('video')">
+              <span style="font-size:20px;">📹</span>
+              <span style="font-size:12px; font-weight:900;" id="modeVideoTitle">Video Rooms</span>
+              <span style="font-size:10px; color:#86efac;" id="modeVideoSub">Live Host & PiP</span>
+            </button>
+
+            <button type="button" class="hub-card coming-soon" id="hubGamingBtn" onclick="selectHubMode('gaming')">
+              <span style="font-size:20px;">🎮</span>
+              <span style="font-size:12px; font-weight:900;" id="modeGamingTitle">Gaming</span>
+              <span class="soon-tag" id="soonTagGaming">Coming Soon</span>
+            </button>
+          </div>
+
+          <div id="comingSoonBox" class="lock-alert hidden" style="border-color:rgba(245,158,11,0.5); background:rgba(245,158,11,0.12); margin-bottom:12px;">
+            <div id="comingSoonTitle" style="font-weight:900; color:#fcd34d; font-size:14px;">Coming Soon</div>
+            <div id="comingSoonDesc" style="color:var(--muted); font-size:12px; margin-top:4px;">Coming soon in a future update.</div>
+          </div>
+
+          <div id="voiceRoomsSection" class="hidden">
+            <div class="panel-title" style="font-size:14px; margin-bottom:8px;">
+              <span id="roomsListHeading">Available Rooms</span>
+              <span style="font-size:11px; color:#5eead4;" id="activeRoomsCount">0 Rooms</span>
+            </div>
+
+            <div class="filter-chips" id="roomTypeFilterChips">
+              <button type="button" class="filter-chip active" id="rtChipAll" onclick="setRoomCategoryFilter('all')">All</button>
+              <button type="button" class="filter-chip" id="rtChipFriend" onclick="setRoomCategoryFilter('friend_making')">🤝 Friend Making</button>
+              <button type="button" class="filter-chip" id="rtChipLove" onclick="setRoomCategoryFilter('love')">❤️ Love</button>
+              <button type="button" class="filter-chip" id="rtChipBreakup" onclick="setRoomCategoryFilter('breakup')">💔 Break-up</button>
+            </div>
+
+            <div class="live-rooms-list" id="liveRoomsList"></div>
+
+            <div id="createRoomBox" class="hidden" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+              <select id="newRoomTypeSel" style="width:auto; min-width:130px; padding:10px 11px; font-size:12px;">
+                <option value="friend_making">🤝 Friend Making</option>
+                <option value="love">❤️ Love Room</option>
+                <option value="breakup">💔 Break-up Room</option>
+                <option value="rj">🎧 RJ Room</option>
+                <option value="video">📹 Video Room</option>
+              </select>
+              <input type="text" id="newRoomTitleInp" placeholder="New room name..." style="flex:1; min-width:140px; padding:10px 12px; font-size:13px;" />
+              <button type="button" class="pill-btn live-pulse" id="btnCreateRoom" onclick="createOwnRoom()">+ Room</button>
+            </div>
           </div>
         </div>
       </div>
 
+      <!-- Active Room Stage (Shown exclusively when inside a room) -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -1415,6 +1539,26 @@
         </div>
 
         <div id="roomLiveGiftBanner" class="room-gift-banner hidden"></div>
+
+        <!-- Video Room Live Stage + Guest PiP -->
+        <div id="videoRoomSection" class="hidden">
+          <div class="video-live-stage" id="videoLiveStageBox">
+            <div class="video-overlay-tag" id="videoHostOverlayLabel">📹 Waiting for Host / RJ</div>
+            <video id="mainHostVideoEl" class="video-main-player" autoplay playsinline></video>
+            <div class="video-guest-pip hidden" id="guestPipBox">
+              <video id="guestPipVideoEl" class="video-main-player" autoplay playsinline></video>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:10px; justify-content:center;">
+            <button type="button" class="pill-btn live-pulse" id="btnGoLiveVideo" onclick="startVideoHostStream()">📹 Go Live (Host/RJ)</button>
+            <button type="button" class="pill-btn" id="btnSwitchCam" onclick="switchVideoCamera()">🔄 Flip Cam</button>
+            <button type="button" class="pill-btn" id="btnReqVideoJoin" onclick="requestVideoGuestJoin()">✋ Request Join</button>
+            <button type="button" class="pill-btn muted-state" id="btnStopVideoStream" onclick="stopVideoMedia()">⏹ Stop Cam</button>
+          </div>
+
+          <div id="videoJoinRequestsBox" style="margin-bottom:12px;"></div>
+        </div>
 
         <div class="stage-box" id="roomStageBox">
           <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -1521,7 +1665,7 @@
         </div>
 
         <div style="font-size:11px; color:var(--muted); margin-bottom:10px;" id="chatHintBanner">
-          Tap any online user's DP to view profile. 4 messages each way = Friends!
+          Tap any user's DP to view profile. 4 messages each way = Friends!
         </div>
 
         <div class="filter-chips">
@@ -1674,7 +1818,7 @@
           <span style="font-size:11px; color:#5eead4;" id="profileRoleBadge">User</span>
         </div>
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-          <div class="dp-circle" style="width:58px;height:58px;font-size:22px;" id="profilePageDp">P</div>
+          <div class="dp-circle" style="width:58px;height:58px;font-size:22px;" id="profilePageDp" onclick="openUserProfileModal(me?._id)">P</div>
           <div>
             <div style="font-size:16px; font-weight:900;" id="profilePageName">User</div>
             <div style="font-size:12px; color:var(--muted);" id="profilePagePhone"></div>
@@ -1692,6 +1836,8 @@
           <span><span id="lblFollowersCount">Followers</span>: <strong style="color:#86efac;" id="profileFollowersCount">0</strong></span>
           <span>Gifts: <strong style="color:#fcd34d;" id="profileGiftsStats">0 / 0</strong></span>
         </div>
+
+        <div class="gift-breakdown-grid" id="myProfileGiftBreakdownGrid"></div>
       </div>
 
       <div class="panel">
@@ -1855,8 +2001,19 @@
       friend_making: { label: '🤝 Friend Making', short: 'Friend Making' },
       love: { label: '❤️ Love', short: 'Love' },
       breakup: { label: '💔 Break-up', short: 'Break-up' },
-      rj: { label: '🎧 RJ Room', short: 'RJ Room' }
+      rj: { label: '🎧 RJ Room', short: 'RJ Room' },
+      video: { label: '📹 Video Room', short: 'Video Room' }
     };
+
+    const GIFT_DISPLAY_ITEMS = [
+      { id: 'chappal', emoji: '🩴', label: 'Chappal' },
+      { id: 'gulab', emoji: '🌹', label: 'Gulab' },
+      { id: 'chocolate', emoji: '🍫', label: 'Choco' },
+      { id: 'dil', emoji: '💖', label: 'Dil' },
+      { id: 'ring', emoji: '💍', label: 'Ring' }
+    ];
+
+    const WEEKLY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
 
     function getRoomTypeMeta(type) {
       const key = type === 'voice' ? 'friend_making' : (type || 'friend_making');
@@ -1934,13 +2091,13 @@
         dashTitle: 'Pankhi Dashboard',
         voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
-        videoCall: 'Video Call',
+        videoCall: 'Video Rooms',
         gaming: 'Gaming',
         availableRooms: 'Available Rooms',
         noRoomsWaitMsg: 'All rooms are full or no room is live right now. Please wait for a new room or for a user to exit.',
         seatLockNotice: '🔒 Take a seat first to hear room audio and chat.',
         chatsHeading: 'Online & Chats',
-        chatHintBanner: "Tap any online user's DP to view profile. 4 messages each way = Friends!",
+        chatHintBanner: "Tap any user's DP to view profile. 4 messages each way = Friends!",
         chipAll: 'All',
         chipFriends: 'Friends',
         chipOnline: 'Online',
@@ -1971,7 +2128,7 @@
         dashTitle: 'Pankhi डैशबोर्ड',
         voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
-        videoCall: 'Video Call',
+        videoCall: 'Video Rooms',
         gaming: 'Gaming',
         availableRooms: 'उपलब्ध रूम्स',
         noRoomsWaitMsg: 'सभी रूम फुल हैं या अभी कोई रूम उपलब्ध नहीं है। नए रूम या किसी यूज़र के एग्ज़िट होने का इंतज़ार करें।',
@@ -2008,7 +2165,7 @@
         dashTitle: 'Pankhi डैशबोर्ड',
         voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
-        videoCall: 'Video Call',
+        videoCall: 'Video Rooms',
         gaming: 'Gaming',
         availableRooms: 'उपलब्ध रूम',
         noRoomsWaitMsg: 'सभे रूम फुल बा या अभी कवनो रूम उपलब्ध नइखे। नया रूम या केहू के निकले के इंतज़ार करीं।',
@@ -2045,7 +2202,7 @@
         dashTitle: 'Pankhi Dashboard',
         voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
-        videoCall: 'Video Call',
+        videoCall: 'Video Rooms',
         gaming: 'Gaming',
         availableRooms: 'Available Rooms',
         noRoomsWaitMsg: 'Sabhi room full hain ya abhi koi room available nahi hai. Naye room ya kisi user ke exit hone ka wait karein.',
@@ -2108,7 +2265,7 @@
       setTxt('modeRjTitle', t('rjRoom'));
       setTxt('modeVideoTitle', t('videoCall'));
       setTxt('modeGamingTitle', t('gaming'));
-      setTxt('roomsListHeading', currentHubTab === 'rj' ? t('rjRoom') : t('availableRooms'));
+      setTxt('roomsListHeading', currentHubTab === 'rj' ? t('rjRoom') : (currentHubTab === 'video' ? t('videoCall') : t('availableRooms')));
       setTxt('roomSeatLockNotice', t('seatLockNotice'));
       setTxt('chatsHeading', t('chatsHeading'));
       setTxt('chatHintBanner', t('chatHintBanner'));
@@ -2132,6 +2289,7 @@
       renderLanguageGrids();
       renderLiveRoomsList();
       if (me) {
+        renderCheckinUI();
         renderChatInbox();
         drawRoom();
       }
@@ -2246,9 +2404,15 @@
       hostSeats: [null, null],
       seats: Array(6).fill(null),
       seatRequests: [],
+      videoJoinRequests: [],
+      videoGuestId: '',
+      videoGuestName: '',
       messages: [],
       music: { currentTrack: null, isPlaying: false, startedAt: 0, pausedAtSec: 0, queue: [] }
     };
+
+    let localVideoStream = null;
+    let videoFacingMode = 'user';
 
     let musicDrawerOpen = false;
     let musicSearchTracks = [];
@@ -2302,6 +2466,209 @@
       packs: FALLBACK_PACKS
     };
 
+    // ================= 7-DAY DAILY CHECK-IN SYSTEM =================
+
+    function getDayKeyIST(offsetDays = 0) {
+      const now = new Date(Date.now() + offsetDays * 86400000);
+      return now.toISOString().slice(0, 10);
+    }
+
+    function getCheckinState() {
+      const uid = me?._id ? String(me._id) : 'guest';
+      const storageKey = `pankhi_checkin_${uid}`;
+      let state = { streakDayIndex: 0, lastClaimDate: '' };
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) state = JSON.parse(raw);
+      } catch (_) {}
+
+      const todayKey = getDayKeyIST(0);
+      const yesterdayKey = getDayKeyIST(-1);
+
+      let streakDayIndex = Number(state.streakDayIndex || 0);
+      const lastClaimDate = String(state.lastClaimDate || '');
+
+      // If missed yesterday and didn't claim today, reset streak back to Day 1 (index 0)
+      if (lastClaimDate && lastClaimDate !== todayKey && lastClaimDate !== yesterdayKey) {
+        streakDayIndex = 0;
+      }
+
+      const claimedToday = lastClaimDate === todayKey;
+      const activeDayIndex = claimedToday
+        ? Math.max(0, Math.min(6, streakDayIndex - 1))
+        : Math.max(0, Math.min(6, streakDayIndex));
+
+      return {
+        storageKey,
+        streakDayIndex,
+        activeDayIndex,
+        claimedToday,
+        todayKey
+      };
+    }
+
+    function renderCheckinUI() {
+      const gridEl = document.getElementById('checkinDaysGrid');
+      const btnEl = document.getElementById('btnClaimCheckin');
+      const badgeEl = document.getElementById('checkinStreakBadge');
+      const subEl = document.getElementById('checkinSubStatus');
+      if (!gridEl || !btnEl || !badgeEl) return;
+
+      const st = getCheckinState();
+      badgeEl.textContent = `Day ${st.activeDayIndex + 1}/7`;
+
+      gridEl.innerHTML = WEEKLY_CHECKIN_REWARDS.map((coins, idx) => {
+        const isDone = st.claimedToday ? idx <= st.activeDayIndex : idx < st.activeDayIndex;
+        const isToday = !st.claimedToday && idx === st.activeDayIndex;
+        const cls = isDone ? 'done' : (isToday ? 'today' : '');
+        return `
+          <div class="checkin-day ${cls}">
+            <span style="font-size:9px; color:var(--muted);">D${idx + 1}</span>
+            <span style="font-size:11px; font-weight:900; color:#fcd34d;">+${coins}</span>
+            <span style="font-size:9px;">${isDone ? '✅' : (isToday ? '🎁' : '•')}</span>
+          </div>
+        `;
+      }).join('');
+
+      const rewardToday = WEEKLY_CHECKIN_REWARDS[st.activeDayIndex] || 10;
+      if (st.claimedToday) {
+        btnEl.disabled = true;
+        btnEl.textContent = `✅ Claimed Today (+${WEEKLY_CHECKIN_REWARDS[st.activeDayIndex]}c)`;
+        if (subEl) subEl.textContent = 'Come back tomorrow to continue streak';
+      } else {
+        btnEl.disabled = false;
+        btnEl.textContent = `🎁 Claim Day ${st.activeDayIndex + 1} (+${rewardToday} Coins)`;
+        if (subEl) subEl.textContent = 'Miss a day = resets to Day 1 (10c)';
+      }
+    }
+
+    async function claimDailyCheckin() {
+      if (!me?._id) return;
+      const st = getCheckinState();
+      if (st.claimedToday) return showToast('Already claimed today');
+
+      const rewardCoins = WEEKLY_CHECKIN_REWARDS[st.activeDayIndex] || 10;
+      const nextStreak = (st.activeDayIndex + 1) >= 7 ? 0 : (st.activeDayIndex + 1);
+
+      localStorage.setItem(st.storageKey, JSON.stringify({
+        streakDayIndex: nextStreak,
+        lastClaimDate: st.todayKey
+      }));
+
+      if (me.gender === 'female') {
+        me.earnedCoins = Number(me.earnedCoins || 0) + rewardCoins;
+      } else {
+        me.coins = Number(me.coins || 0) + rewardCoins;
+      }
+      refreshHeader();
+      renderCheckinUI();
+      showToast(`+${rewardCoins} Coins Claimed ✅`);
+    }
+
+    // ================= GIFT BREAKDOWN RENDERER =================
+
+    function renderGiftBreakdownHtml(countsObj = {}) {
+      return GIFT_DISPLAY_ITEMS.map((item) => {
+        const val = Number(countsObj?.[item.id] || 0);
+        return `
+          <div class="gift-mini-card">
+            <div style="font-size:15px;">${item.emoji}</div>
+            <div style="color:#fcd34d; font-size:12px;">${val}</div>
+            <div style="color:var(--muted);">${item.label}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ================= VIDEO ROOM MEDIA & GUEST PiP =================
+
+    function stopVideoMedia() {
+      if (localVideoStream) {
+        localVideoStream.getTracks().forEach((tr) => {
+          try { tr.stop(); } catch (_) {}
+        });
+        localVideoStream = null;
+      }
+      const mainVid = document.getElementById('mainHostVideoEl');
+      const pipVid = document.getElementById('guestPipVideoEl');
+      const pipBox = document.getElementById('guestPipBox');
+      if (mainVid) mainVid.srcObject = null;
+      if (pipVid) pipVid.srcObject = null;
+      if (pipBox) pipBox.classList.add('hidden');
+    }
+
+    async function startVideoHostStream() {
+      if (!me) return;
+      if (me.gender !== 'female' && !me.isRj) {
+        return showToast('Live Video Host sirf Female Host ya RJ ban sakte hain');
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return showToast('Camera not supported');
+      }
+
+      try {
+        if (localVideoStream) {
+          localVideoStream.getTracks().forEach((t) => t.stop());
+        }
+        localVideoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: videoFacingMode },
+          audio: true
+        });
+        const mainVid = document.getElementById('mainHostVideoEl');
+        if (mainVid) {
+          mainVid.srcObject = localVideoStream;
+          mainVid.muted = true;
+          mainVid.play().catch(() => {});
+        }
+        document.getElementById('videoHostOverlayLabel').textContent = `📹 LIVE: ${me.name}`;
+        socket.emit('video:host_live', {
+          roomId: currentRoomId,
+          hostUserId: me._id,
+          hostName: me.name
+        });
+        showToast('Video Live Started ✅');
+      } catch (_) {
+        showToast('Camera permission denied');
+      }
+    }
+
+    async function switchVideoCamera() {
+      videoFacingMode = videoFacingMode === 'user' ? 'environment' : 'user';
+      if (localVideoStream) {
+        await startVideoHostStream();
+      } else {
+        showToast(`Camera: ${videoFacingMode === 'user' ? 'Front' : 'Back'}`);
+      }
+    }
+
+    function requestVideoGuestJoin() {
+      if (!me || !currentRoomId) return;
+      socket.emit('video:request_join', {
+        roomId: currentRoomId,
+        userId: me._id,
+        name: me.name
+      });
+      showToast('Join request sent to Host');
+    }
+
+    function approveVideoGuest(targetUserId, targetName) {
+      if (!me || !currentRoomId) return;
+      socket.emit('video:approve_guest', {
+        roomId: currentRoomId,
+        hostUserId: me._id,
+        targetUserId,
+        targetName
+      });
+    }
+
+    function removeVideoGuest() {
+      if (!me || !currentRoomId) return;
+      socket.emit('video:remove_guest', {
+        roomId: currentRoomId,
+        hostUserId: me._id
+      });
+    }
+
     // ================= USER PROFILE MODAL ON DP CLICK =================
 
     async function openUserProfileModal(targetUserId) {
@@ -2335,6 +2702,11 @@
         document.getElementById('modalFollowingCount').textContent = `${p.followingCount ?? 0}`;
         document.getElementById('modalGiftsGivenCount').textContent = `${p.giftsSentCount ?? 0}`;
         document.getElementById('modalGiftsReceivedCount').textContent = `${p.giftsReceivedCount ?? 0}`;
+
+        const breakdownEl = document.getElementById('modalGiftBreakdownGrid');
+        if (breakdownEl) {
+          breakdownEl.innerHTML = renderGiftBreakdownHtml(p.giftCountsReceived || {});
+        }
 
         const isSelf = me && String(me._id) === String(p._id);
         const followBtn = document.getElementById('btnModalFollow');
@@ -2829,6 +3201,7 @@
 
     function resetRoomClientState(nextRoomId = '') {
       stopRoomMusicAudio();
+      stopVideoMedia();
       applyMusicDuckingState(false);
       currentRoomId = nextRoomId;
       activeSpeakersMap.clear();
@@ -2840,6 +3213,9 @@
         hostSeats: [null, null],
         seats: Array(6).fill(null),
         seatRequests: [],
+        videoJoinRequests: [],
+        videoGuestId: '',
+        videoGuestName: '',
         messages: [],
         music: { currentTrack: null, isPlaying: false, startedAt: 0, pausedAtSec: 0, queue: [] }
       };
@@ -2908,6 +3284,8 @@
         if (rjOpt) rjOpt.disabled = !Boolean(me?.isRj);
         if (currentHubTab === 'rj' && me?.isRj) {
           typeSel.value = 'rj';
+        } else if (currentHubTab === 'video') {
+          typeSel.value = 'video';
         } else if (typeSel.value === 'rj' && !me?.isRj) {
           typeSel.value = 'friend_making';
         }
@@ -2936,12 +3314,7 @@
       const voiceSec = document.getElementById('voiceRoomsSection');
       const filterRow = document.getElementById('roomTypeFilterChips');
 
-      if (mode === 'video') {
-        voiceSec.classList.add('hidden');
-        soonBox.classList.remove('hidden');
-        soonTitle.textContent = `📹 ${t('videoCall')}`;
-        soonDesc.textContent = 'Coming soon';
-      } else if (mode === 'gaming') {
+      if (mode === 'gaming') {
         voiceSec.classList.add('hidden');
         soonBox.classList.remove('hidden');
         soonTitle.textContent = `🎮 ${t('gaming')}`;
@@ -2949,9 +3322,9 @@
       } else {
         soonBox.classList.add('hidden');
         voiceSec.classList.remove('hidden');
-        if (filterRow) filterRow.classList.toggle('hidden', mode === 'rj');
+        if (filterRow) filterRow.classList.toggle('hidden', mode !== 'voice');
         document.getElementById('roomsListHeading').textContent =
-          mode === 'rj' ? t('rjRoom') : t('availableRooms');
+          mode === 'rj' ? t('rjRoom') : (mode === 'video' ? t('videoCall') : t('availableRooms'));
         syncCreateRoomButtonVisibility();
         renderLiveRoomsList();
       }
@@ -3236,6 +3609,7 @@
 
     window.addEventListener('pagehide', () => {
       stopRoomMusicAudio();
+      stopVideoMedia();
       leaveAudioChannel();
       if (me?._id && navigator.sendBeacon) {
         navigator.sendBeacon('/api/auth/logout', new Blob([JSON.stringify({ userId: me._id })], { type: 'application/json' }));
@@ -3797,6 +4171,7 @@
       startPresenceHeartbeat();
       startRoomClock();
       startMusicTicker();
+      renderCheckinUI();
 
       document.getElementById('loginPanel').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'flex';
@@ -3808,12 +4183,13 @@
       if (incomingRoomParam && !(isNormalMobileBrowser && !isSecretAdminUrl)) {
         activeRoomOpened = true;
         resetRoomClientState(incomingRoomParam);
-        document.getElementById('voiceRoomsSection').classList.remove('hidden');
+        document.getElementById('roomLobbyContainer').classList.add('hidden');
         document.getElementById('activeRoomStagePanel').classList.remove('hidden');
         socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
       } else {
         activeRoomOpened = false;
         resetRoomClientState('');
+        document.getElementById('roomLobbyContainer').classList.remove('hidden');
         document.getElementById('voiceRoomsSection').classList.add('hidden');
         document.getElementById('activeRoomStagePanel').classList.add('hidden');
       }
@@ -3919,6 +4295,7 @@
     async function logoutUser() {
       await hangupPrivateCall();
       stopAllBillingTimers();
+      stopVideoMedia();
       await leaveAudioChannel();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       if (roomClockTimer) clearInterval(roomClockTimer);
@@ -3984,6 +4361,10 @@
         const gStatsEl = document.getElementById('profileGiftsStats');
         if (gStatsEl) {
           gStatsEl.textContent = `Sent ${u.giftsSentCount || 0} / Rec ${u.giftsReceivedCount || 0}`;
+        }
+        const myBreakEl = document.getElementById('myProfileGiftBreakdownGrid');
+        if (myBreakEl) {
+          myBreakEl.innerHTML = renderGiftBreakdownHtml(u.giftCountsReceived || {});
         }
 
         document.getElementById('profileFriendsList').innerHTML = !frnds.length
@@ -4070,7 +4451,8 @@
       const filtered = (roomsList || []).filter((r) => {
         const rType = r.roomType === 'voice' ? 'friend_making' : (r.roomType || 'friend_making');
         if (currentHubTab === 'rj') return rType === 'rj';
-        if (rType === 'rj') return false;
+        if (currentHubTab === 'video') return rType === 'video';
+        if (rType === 'rj' || rType === 'video') return false;
         if (roomCategoryFilter !== 'all') return rType === roomCategoryFilter;
         return true;
       });
@@ -4104,13 +4486,16 @@
     async function selectRoom(roomId) {
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
+        stopVideoMedia();
         await leaveAudioChannel();
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
       }
       stopAllBillingTimers();
+      stopVideoMedia();
       await leaveAudioChannel();
       resetRoomClientState(roomId);
       activeRoomOpened = true;
+      document.getElementById('roomLobbyContainer').classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       drawRoom();
       renderLiveRoomsList();
@@ -4119,6 +4504,7 @@
 
     async function exitCurrentRoom() {
       stopAllBillingTimers();
+      stopVideoMedia();
       await leaveAudioChannel();
       if (currentRoomId) {
         socket.emit('room:exit', { roomId: currentRoomId, userId: me?._id });
@@ -4126,12 +4512,14 @@
       activeRoomOpened = false;
       resetRoomClientState('');
       document.getElementById('activeRoomStagePanel').classList.add('hidden');
+      document.getElementById('roomLobbyContainer').classList.remove('hidden');
+      selectHubMode(currentHubTab);
       renderLiveRoomsList();
     }
 
     async function createOwnRoom() {
       if (!me || !canCurrentUserCreateRoom()) return;
-      const selType = document.getElementById('newRoomTypeSel')?.value || (currentHubTab === 'rj' ? 'rj' : 'friend_making');
+      const selType = document.getElementById('newRoomTypeSel')?.value || (currentHubTab === 'rj' ? 'rj' : (currentHubTab === 'video' ? 'video' : 'friend_making'));
       if (selType === 'rj' && !me.isRj) {
         return showToast('RJ Room केवल Approved RJ बना सकते हैं');
       }
@@ -4141,9 +4529,11 @@
       const meta = getRoomTypeMeta(selType);
       const finalTitle = customName || `${me.name} ${meta.short}`;
       stopAllBillingTimers();
+      stopVideoMedia();
       await leaveAudioChannel();
       resetRoomClientState('');
       activeRoomOpened = true;
+      document.getElementById('roomLobbyContainer').classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       socket.emit('room:create', {
         userId: me._id,
@@ -4388,7 +4778,7 @@
       const isRjRoom = room.roomType === 'rj';
       if (isRjRoom) {
         if (!me.isRj) return;
-      } else if (me.gender !== 'female') {
+      } else if (me.gender !== 'female' && !me.isRj) {
         return;
       }
 
@@ -4472,15 +4862,53 @@
 
     function drawRoom() {
       if (!activeRoomOpened) return;
+      document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
       const isRjRoom = rType === 'rj';
+      const isVideoRoom = rType === 'video';
       const typeMeta = getRoomTypeMeta(rType);
 
-      document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? t('rjRoom') : t('voiceChat'));
+      document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? t('rjRoom') : (isVideoRoom ? t('videoCall') : t('voiceChat')));
       const catBadge = document.getElementById('roomCategoryBadge');
       if (catBadge) catBadge.textContent = typeMeta.label;
       document.getElementById('hostStageLabel').textContent = 'HOST SEATS';
       document.getElementById('seatsLabel').textContent = 'Member Seats';
+
+      const videoSec = document.getElementById('videoRoomSection');
+      if (videoSec) {
+        videoSec.classList.toggle('hidden', !isVideoRoom);
+        if (isVideoRoom) {
+          const activeHost = (room.hostSeats || []).find(Boolean);
+          document.getElementById('videoHostOverlayLabel').textContent = activeHost
+            ? `📹 LIVE: ${activeHost.name}`
+            : '📹 Waiting for Female / RJ Host';
+
+          const pipBox = document.getElementById('guestPipBox');
+          if (pipBox) {
+            pipBox.classList.toggle('hidden', !room.videoGuestId);
+          }
+
+          const isHostMe = amIHostInCurrentRoom();
+          const reqs = room.videoJoinRequests || [];
+          const reqBox = document.getElementById('videoJoinRequestsBox');
+          if (reqBox) {
+            const guestRemoveBtn = room.videoGuestId && isHostMe
+              ? `<button type="button" class="pill-btn muted-state" onclick="removeVideoGuest()">Remove PiP (${room.videoGuestName || 'Guest'})</button>`
+              : '';
+
+            const itemsHtml = reqs.map((rq) => `
+              <div class="user-row">
+                <span><strong>${rq.name}</strong></span>
+                ${isHostMe
+                  ? `<button type="button" class="pill-btn live-pulse" onclick='approveVideoGuest("${rq.userId}", ${JSON.stringify(rq.name)})'>Add to Screen</button>`
+                  : `<span style="font-size:11px; color:#fcd34d;">Requested</span>`}
+              </div>
+            `).join('');
+
+            reqBox.innerHTML = `${guestRemoveBtn}${itemsHtml}`;
+          }
+        }
+      }
 
       const isSeatedMe = amISeatedInCurrentRoom();
       const isHostMe = amIHostInCurrentRoom();
@@ -5527,6 +5955,7 @@
       room = newRoom;
       activeSpeakersMap.clear();
       applyMusicDuckingState(false);
+      document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
       drawRoom();
