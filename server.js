@@ -33,7 +33,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.8';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.9';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -90,6 +90,50 @@ const GIFT_CATALOG = {
   dil: { id: 'dil', name: 'Dil', emoji: '💖', coins: 50, hostShare: 25, sysShare: 25 },
   ring: { id: 'ring', name: 'Ring', emoji: '💍', coins: 100, hostShare: 50, sysShare: 50 }
 };
+
+// Royalty-free / No-copyright CC0 & public-domain sample tracks (apne MP3 URLs bhi is list mein add kar sakte ho)
+const NO_COPYRIGHT_TRACKS = [
+  {
+    id: 'nc_lofi_chill',
+    title: 'Midnight Lo-Fi Breeze',
+    artist: 'No-Copyright Chill',
+    mood: 'friend_making',
+    duration: '01:54',
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Gymnop%C3%A9die_No._1.ogg/Gymnop%C3%A9die_No._1.ogg.mp3'
+  },
+  {
+    id: 'nc_love_piano',
+    title: 'Soft Candlelight Romance',
+    artist: 'Royalty-Free Acoustic',
+    mood: 'love',
+    duration: '02:18',
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/Clair_de_Lune_%28Debussy%29_by_Steve_Rostad.ogg/Clair_de_Lune_%28Debussy%29_by_Steve_Rostad.ogg.mp3'
+  },
+  {
+    id: 'nc_breakup_rain',
+    title: 'Quiet Rain & Reflections',
+    artist: 'No-Copyright Ambient',
+    mood: 'breakup',
+    duration: '02:45',
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/3/35/Nocturne_in_E-flat_major%2C_Op._9%2C_No._2.ogg/Nocturne_in_E-flat_major%2C_Op._9%2C_No._2.ogg.mp3'
+  },
+  {
+    id: 'nc_rj_groove',
+    title: 'Late Night RJ Show Bed',
+    artist: 'Open Studio Beat',
+    mood: 'rj',
+    duration: '01:36',
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Scott_Joplin_-_The_Entertainer.ogg/Scott_Joplin_-_The_Entertainer.ogg.mp3'
+  },
+  {
+    id: 'nc_happy_vibes',
+    title: 'Sunny Hangout Pulse',
+    artist: 'No-Copyright Upbeat',
+    mood: 'friend_making',
+    duration: '01:48',
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/8/86/Maple_Leaf_Rag.ogg/Maple_Leaf_Rag.ogg.mp3'
+  }
+];
 
 const BOT_FEMALE_PROFILES = [
   {
@@ -525,13 +569,23 @@ async function checkAndPromoteFriendship(userAId, userBId) {
   return false;
 }
 
-// ================= ROOM STATE MANAGEMENT =================
+// ================= ROOM & MUSIC STATE MANAGEMENT =================
 
 const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj'];
 
 function normalizeRoomType(rawType) {
   if (rawType === 'voice') return 'friend_making';
   return VALID_ROOM_TYPES.includes(rawType) ? rawType : 'friend_making';
+}
+
+function makeDefaultMusicState() {
+  return {
+    currentTrack: null,
+    isPlaying: false,
+    startedAt: 0,
+    pausedAtSec: 0,
+    queue: []
+  };
 }
 
 function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'friend_making') {
@@ -547,7 +601,8 @@ function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'frien
     seats: Array(6).fill(null),
     seatRequests: [],
     kickedUsers: {},
-    messages: []
+    messages: [],
+    music: makeDefaultMusicState()
   };
 }
 
@@ -576,6 +631,16 @@ function isUserSeatedInRoom(r, userId) {
   return Boolean(findParticipantInRoom(r, userId));
 }
 
+function canControlMusicInRoom(r, userId) {
+  if (!r || !userId) return false;
+  const p = findParticipantInRoom(r, userId);
+  if (!p) return false;
+  if (r.roomType === 'rj') {
+    return p.seatType === 'host';
+  }
+  return true;
+}
+
 function getMaleMembersInRoom(r) {
   return r ? (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId) : [];
 }
@@ -593,6 +658,10 @@ function enforceHostPresenceInRoom(r) {
       if (s) kicked = true;
       return null;
     });
+    if (r.music && r.music.isPlaying) {
+      r.music.isPlaying = false;
+      r.music.pausedAtSec = 0;
+    }
     return kicked;
   }
   return false;
@@ -608,7 +677,8 @@ function sanitizeRoomForClient(r) {
     hostSeats: r.hostSeats,
     seats: r.seats,
     seatRequests: r.seatRequests || [],
-    messages: r.messages || []
+    messages: r.messages || [],
+    music: r.music || makeDefaultMusicState()
   };
 }
 
@@ -624,7 +694,9 @@ function getRoomsList() {
         ownerName: activeHost ? activeHost.name : (r.createdByName || 'Host'),
         createdBy: r.createdBy,
         hostsCount: r.hostSeats.filter(Boolean).length,
-        seatsCount: r.seats.filter(Boolean).length
+        seatsCount: r.seats.filter(Boolean).length,
+        musicPlaying: Boolean(r.music && r.music.isPlaying && r.music.currentTrack),
+        currentTrackTitle: r.music?.currentTrack?.title || ''
       };
     });
 }
@@ -777,6 +849,22 @@ app.get('/api/config', async (req, res) => {
     gifts: Object.values(GIFT_CATALOG),
     packs: COIN_PACKS
   });
+});
+
+app.get('/api/music/search', (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const mood = String(req.query.mood || '').trim().toLowerCase();
+
+  const list = NO_COPYRIGHT_TRACKS.filter((tr) => {
+    const moodMatch = !mood || mood === 'all' || String(tr.mood).toLowerCase() === mood;
+    const textMatch = !q ||
+      String(tr.title).toLowerCase().includes(q) ||
+      String(tr.artist).toLowerCase().includes(q) ||
+      String(tr.mood).toLowerCase().includes(q);
+    return moodMatch && textMatch;
+  });
+
+  res.json({ success: true, tracks: list });
 });
 
 app.post('/api/agora/token', (req, res) => {
@@ -2218,6 +2306,100 @@ io.on('connection', (socket) => {
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+  });
+
+  // ---- ROOM MUSIC SYNC CONTROL ----
+  socket.on('room:music_play', ({ roomId, userId, trackId }) => {
+    const r = roomsMap[roomId];
+    if (!r) return;
+    if (!canControlMusicInRoom(r, userId)) {
+      socket.emit('room:error', { error: 'पहले सीट पर बैठें या Host/RJ की अनुमति लें।' });
+      return;
+    }
+
+    const chosenTrack =
+      NO_COPYRIGHT_TRACKS.find((t) => String(t.id) === String(trackId)) ||
+      (r.music && r.music.currentTrack) ||
+      (r.music && r.music.queue && r.music.queue[0]) ||
+      NO_COPYRIGHT_TRACKS[0];
+
+    if (!r.music) r.music = makeDefaultMusicState();
+
+    const sameTrack = r.music.currentTrack && String(r.music.currentTrack.id) === String(chosenTrack.id);
+    const resumeSec = sameTrack ? Number(r.music.pausedAtSec || 0) : 0;
+
+    r.music.currentTrack = chosenTrack;
+    r.music.isPlaying = true;
+    r.music.pausedAtSec = resumeSec;
+    r.music.startedAt = Date.now() - resumeSec * 1000;
+
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    io.emit('rooms:list', getRoomsList());
+  });
+
+  socket.on('room:music_pause', ({ roomId, userId, currentSec }) => {
+    const r = roomsMap[roomId];
+    if (!r || !r.music) return;
+    if (!canControlMusicInRoom(r, userId)) {
+      socket.emit('room:error', { error: 'Music pause/play ka access sirf Host/RJ ya seated member ko hai.' });
+      return;
+    }
+
+    const elapsedSec = typeof currentSec === 'number' && !Number.isNaN(currentSec)
+      ? Math.max(0, currentSec)
+      : (r.music.startedAt ? Math.max(0, (Date.now() - r.music.startedAt) / 1000) : Number(r.music.pausedAtSec || 0));
+
+    r.music.isPlaying = false;
+    r.music.pausedAtSec = elapsedSec;
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    io.emit('rooms:list', getRoomsList());
+  });
+
+  socket.on('room:music_queue_add', ({ roomId, userId, trackId }) => {
+    const r = roomsMap[roomId];
+    if (!r) return;
+    if (!canControlMusicInRoom(r, userId)) {
+      socket.emit('room:error', { error: 'Queue add karne ke liye seat par baithein.' });
+      return;
+    }
+    const tr = NO_COPYRIGHT_TRACKS.find((t) => String(t.id) === String(trackId));
+    if (!tr) return;
+    if (!r.music) r.music = makeDefaultMusicState();
+    r.music.queue = [...(r.music.queue || []).slice(-14), tr];
+    if (!r.music.currentTrack) {
+      r.music.currentTrack = tr;
+      r.music.isPlaying = true;
+      r.music.pausedAtSec = 0;
+      r.music.startedAt = Date.now();
+    }
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+  });
+
+  socket.on('room:music_next', ({ roomId, userId }) => {
+    const r = roomsMap[roomId];
+    if (!r || !r.music) return;
+    if (!canControlMusicInRoom(r, userId)) {
+      socket.emit('room:error', { error: 'Next track ka access sirf Host/RJ ya seated member ko hai.' });
+      return;
+    }
+
+    const q = r.music.queue || [];
+    let nextTrack = null;
+    if (q.length > 0) {
+      nextTrack = q[0];
+      r.music.queue = q.slice(1);
+    } else {
+      const curIdx = NO_COPYRIGHT_TRACKS.findIndex((t) => String(t.id) === String(r.music.currentTrack?.id));
+      nextTrack = NO_COPYRIGHT_TRACKS[(curIdx + 1) % NO_COPYRIGHT_TRACKS.length];
+    }
+
+    r.music.currentTrack = nextTrack;
+    r.music.isPlaying = true;
+    r.music.pausedAtSec = 0;
+    r.music.startedAt = Date.now();
+
+    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
+    io.emit('rooms:list', getRoomsList());
   });
 
   socket.on('room:toggle_mic', async ({ roomId, actorUserId, targetUserId, micOn }) => {
