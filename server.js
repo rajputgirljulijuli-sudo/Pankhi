@@ -24,14 +24,16 @@ const io = new Server(server, {
 });
 
 app.use(cors());
-app.use(express.json({ limit: '12mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use(express.static(__dirname));
 
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
-const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
+const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
+const SECRET_ADMIN_SLUG = 'maka-bhosda';
+const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.5';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.6';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -148,6 +150,52 @@ const botReplyCountMap = new Map();
 const memOtpStore = new Map();
 const memSmsLogs = [];
 
+// ================= ADMIN SECURITY STATE =================
+const adminSessions = new Map(); // token -> expiresAt
+const adminFailedAttempts = new Map(); // ip -> { count, lockUntil }
+let runtimeAdminPin = String(ENV_ADMIN_PIN || '1234').trim();
+
+function getClientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.ip || 'unknown';
+}
+
+function createAdminSessionToken() {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = Date.now() + 4 * 60 * 60 * 1000; // 4 hours
+  adminSessions.set(token, expiresAt);
+  return { token, expiresAt };
+}
+
+function verifyAdminToken(req) {
+  const authHeader = String(req.headers['authorization'] || '');
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const headerToken = String(req.headers['x-admin-token'] || '').trim();
+  const token = bearerToken || headerToken;
+  if (!token) return false;
+
+  const exp = adminSessions.get(token);
+  if (!exp) return false;
+  if (Date.now() > exp) {
+    adminSessions.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function requireAdminAuth(req, res, next) {
+  if (!verifyAdminToken(req)) {
+    return res.status(401).json({ success: false, error: 'Unauthorized admin session' });
+  }
+  return next();
+}
+
+function safeCompareSecret(a, b) {
+  const aBuf = Buffer.from(String(a || ''));
+  const bBuf = Buffer.from(String(b || ''));
+  return aBuf.length > 0 && aBuf.length === bBuf.length && crypto.timingSafeEqual(aBuf, bBuf);
+}
+
 // ================= MONGOOSE MODELS =================
 
 const userSchema = new mongoose.Schema({
@@ -232,7 +280,11 @@ const Withdrawal = mongoose.model('Withdrawal', withdrawalSchema);
 const configSchema = new mongoose.Schema({
   key: { type: String, default: 'main', unique: true },
   freeMode: { type: Boolean, default: false },
+  adminPin: { type: String, default: '' },
   adminUpiId: { type: String, default: '' },
+  adminQrImage: { type: String, default: '' },
+  adminUpiId2: { type: String, default: '' },
+  adminQrImage2: { type: String, default: '' },
   adminPayeeName: { type: String, default: 'Pankhi Official' },
   paymentNote: { type: String, default: 'Pankhi Coins Recharge' },
   whatsappNumber: { type: String, default: DEFAULT_WHATSAPP },
@@ -262,7 +314,7 @@ const smsLogSchema = new mongoose.Schema({
   phone: { type: String, required: true, index: true },
   deviceId: { type: String, default: '' },
   gatewaySmsId: { type: String, default: '' },
-  status: { type: String, required: true }, // queued | sent | failed | blocked | verified
+  status: { type: String, required: true },
   attempts: { type: Number, default: 1 },
   error: { type: String, default: '' }
 }, { timestamps: true });
@@ -273,6 +325,17 @@ const SmsLog = mongoose.model('SmsLog', smsLogSchema);
 
 function isDbReady() {
   return mongoose.connection.readyState === 1;
+}
+
+async function getEffectiveAdminPin() {
+  if (isDbReady()) {
+    const cfg = await AppConfig.findOne({ key: 'main' }).select('adminPin');
+    if (cfg && cfg.adminPin && String(cfg.adminPin).trim()) {
+      runtimeAdminPin = String(cfg.adminPin).trim();
+      return runtimeAdminPin;
+    }
+  }
+  return runtimeAdminPin;
 }
 
 async function recordSmsLog(entry) {
@@ -369,11 +432,28 @@ function safeUserPayload(u) {
   return obj;
 }
 
+function sanitizePublicConfig(cfg) {
+  return {
+    freeMode: Boolean(cfg.freeMode),
+    adminUpiId: cfg.adminUpiId || '',
+    adminQrImage: cfg.adminQrImage || '',
+    adminUpiId2: cfg.adminUpiId2 || '',
+    adminQrImage2: cfg.adminQrImage2 || '',
+    adminPayeeName: cfg.adminPayeeName || 'Pankhi Official',
+    paymentNote: cfg.paymentNote || 'Pankhi Coins Recharge',
+    whatsappNumber: cfg.whatsappNumber || DEFAULT_WHATSAPP
+  };
+}
+
 async function getConfig() {
   if (!isDbReady()) {
     return {
       freeMode: false,
+      adminPin: runtimeAdminPin,
       adminUpiId: '',
+      adminQrImage: '',
+      adminUpiId2: '',
+      adminQrImage2: '',
       adminPayeeName: 'Pankhi Official',
       paymentNote: 'Pankhi Coins Recharge',
       whatsappNumber: DEFAULT_WHATSAPP,
@@ -382,7 +462,7 @@ async function getConfig() {
   }
   let cfg = await AppConfig.findOne({ key: 'main' });
   if (!cfg) {
-    cfg = await AppConfig.create({ key: 'main', whatsappNumber: DEFAULT_WHATSAPP });
+    cfg = await AppConfig.create({ key: 'main', adminPin: runtimeAdminPin, whatsappNumber: DEFAULT_WHATSAPP });
   }
   return cfg;
 }
@@ -679,12 +759,8 @@ app.get('/api/config', async (req, res) => {
     appVersion: APP_VERSION,
     agoraAppId: AGORA_APP_ID,
     initialFreeCoins: INITIAL_FREE_COINS,
-    freeMode: cfg.freeMode,
     otpRequiredForSignup: REQUIRE_OTP_FOR_SIGNUP,
-    adminUpiId: cfg.adminUpiId,
-    adminPayeeName: cfg.adminPayeeName,
-    paymentNote: cfg.paymentNote,
-    whatsappNumber: cfg.whatsappNumber || DEFAULT_WHATSAPP,
+    ...sanitizePublicConfig(cfg),
     gifts: Object.values(GIFT_CATALOG),
     packs: COIN_PACKS
   });
@@ -1565,13 +1641,45 @@ app.post('/api/dm/unlock-photo', async (req, res) => {
   }
 });
 
-// ================= ADMIN ROUTES =================
+// ================= SECRET ADMIN ROUTES (/api/maka-bhosda/*) =================
 
-app.post('/api/admin/dashboard', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/login`, async (req, res) => {
   try {
-    if (String(req.body.pin || '').trim() !== String(ADMIN_PIN)) {
-      return res.status(401).json({ error: 'गलत Admin PIN' });
+    const ip = getClientIp(req);
+    const now = Date.now();
+    const rec = adminFailedAttempts.get(ip) || { count: 0, lockUntil: 0 };
+
+    if (now < rec.lockUntil) {
+      const secLeft = Math.ceil((rec.lockUntil - now) / 1000);
+      return res.status(429).json({
+        success: false,
+        error: `बहुत बार गलत प्रयास, ${secLeft} सेकंड बाद कोशिश करें`
+      });
     }
+
+    const submittedPin = String(req.body?.pin || '').trim();
+    const expectedPin = await getEffectiveAdminPin();
+
+    if (!safeCompareSecret(submittedPin, expectedPin)) {
+      rec.count += 1;
+      if (rec.count >= 5) {
+        rec.lockUntil = now + 15 * 60 * 1000;
+        rec.count = 0;
+      }
+      adminFailedAttempts.set(ip, rec);
+      return res.status(401).json({ success: false, error: 'गलत Password / PIN' });
+    }
+
+    adminFailedAttempts.delete(ip);
+    const session = createAdminSessionToken();
+    return res.json({ success: true, token: session.token, expiresAt: session.expiresAt });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post(`${SECRET_ADMIN_API_BASE}/dashboard`, requireAdminAuth, async (req, res) => {
+  try {
     const cfg = await getConfig();
     const recharges = await RechargeRequest.find({}).sort({ createdAt: -1 }).limit(50);
     const users = await User.find({}).select('-passwordHash').sort({ createdAt: -1 }).limit(100);
@@ -1579,18 +1687,53 @@ app.post('/api/admin/dashboard', async (req, res) => {
     const smsLogs = isDbReady()
       ? await SmsLog.find({}).sort({ createdAt: -1 }).limit(60)
       : memSmsLogs.slice(0, 60);
-    res.json({ success: true, config: cfg, recharges, users, withdrawals, smsLogs });
+
+    const safeCfg = cfg.toObject ? cfg.toObject() : { ...cfg };
+    delete safeCfg.adminPin;
+
+    res.json({ success: true, config: safeCfg, recharges, users, withdrawals, smsLogs });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.get('/api/admin/sms-logs', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/change-pin`, requireAdminAuth, async (req, res) => {
   try {
-    const pin = String(req.query.pin || req.headers['x-admin-pin'] || '').trim();
-    if (pin !== String(ADMIN_PIN)) {
-      return res.status(401).json({ success: false, error: 'Invalid Admin PIN' });
+    const currentPin = String(req.body?.currentPin || '').trim();
+    const newPin = String(req.body?.newPin || '').trim();
+
+    if (newPin.length < 4 || newPin.length > 64) {
+      return res.status(400).json({ success: false, error: 'नया पासवर्ड कम से कम 4 अक्षर का रखें' });
     }
+
+    const expectedPin = await getEffectiveAdminPin();
+    if (!safeCompareSecret(currentPin, expectedPin)) {
+      return res.status(401).json({ success: false, error: 'पुराना पासवर्ड गलत है' });
+    }
+
+    runtimeAdminPin = newPin;
+    if (isDbReady()) {
+      await AppConfig.findOneAndUpdate(
+        { key: 'main' },
+        { $set: { adminPin: newPin } },
+        { upsert: true }
+      );
+    }
+
+    adminSessions.clear();
+    const freshSession = createAdminSessionToken();
+    return res.json({
+      success: true,
+      token: freshSession.token,
+      message: 'नया पासवर्ड सेव हो गया है'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get(`${SECRET_ADMIN_API_BASE}/sms-logs`, requireAdminAuth, async (req, res) => {
+  try {
     const logs = isDbReady()
       ? await SmsLog.find({}).sort({ createdAt: -1 }).limit(80)
       : memSmsLogs.slice(0, 80);
@@ -1600,10 +1743,9 @@ app.get('/api/admin/sms-logs', async (req, res) => {
   }
 });
 
-app.post('/api/admin/recharge-action', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/recharge-action`, requireAdminAuth, async (req, res) => {
   try {
-    const { pin, rechargeId, status } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) return res.status(401).json({ error: 'Invalid PIN' });
+    const { rechargeId, status } = req.body;
     const rDoc = await RechargeRequest.findById(rechargeId);
     if (!rDoc) return res.status(404).json({ error: 'Not found' });
 
@@ -1627,32 +1769,45 @@ app.post('/api/admin/recharge-action', async (req, res) => {
   }
 });
 
-app.post('/api/admin/settings', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/settings`, requireAdminAuth, async (req, res) => {
   try {
-    const { pin, freeMode, adminUpiId, adminPayeeName, paymentNote, whatsappNumber } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) return res.status(401).json({ error: 'Invalid PIN' });
+    const {
+      freeMode,
+      adminUpiId,
+      adminQrImage,
+      adminUpiId2,
+      adminQrImage2,
+      adminPayeeName,
+      paymentNote,
+      whatsappNumber
+    } = req.body;
+
     const updated = await AppConfig.findOneAndUpdate(
       { key: 'main' },
       {
         freeMode: Boolean(freeMode),
         adminUpiId: String(adminUpiId || '').trim(),
+        adminQrImage: String(adminQrImage || '').trim(),
+        adminUpiId2: String(adminUpiId2 || '').trim(),
+        adminQrImage2: String(adminQrImage2 || '').trim(),
         adminPayeeName: String(adminPayeeName || 'Pankhi Official').trim(),
         paymentNote: String(paymentNote || 'Pankhi Coins Recharge').trim(),
         whatsappNumber: String(whatsappNumber || DEFAULT_WHATSAPP).trim()
       },
       { new: true, upsert: true }
     );
-    io.emit('config:updated', updated);
-    res.json({ success: true, config: updated });
+
+    const publicCfg = sanitizePublicConfig(updated);
+    io.emit('config:updated', publicCfg);
+    res.json({ success: true, config: publicCfg });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/admin/device-action', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/device-action`, requireAdminAuth, async (req, res) => {
   try {
-    const { pin, userId, action } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) return res.status(401).json({ error: 'Invalid PIN' });
+    const { userId, action } = req.body;
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ error: 'Not found' });
     if (action === 'reset') { user.deviceId = ''; user.deviceApproved = true; }
@@ -1666,10 +1821,9 @@ app.post('/api/admin/device-action', async (req, res) => {
   }
 });
 
-app.post('/api/admin/withdrawal-action', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/withdrawal-action`, requireAdminAuth, async (req, res) => {
   try {
-    const { pin, withdrawalId, status } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) return res.status(401).json({ error: 'Invalid PIN' });
+    const { withdrawalId, status } = req.body;
     const wd = await Withdrawal.findById(withdrawalId);
     if (!wd) return res.status(404).json({ error: 'Not found' });
     if (wd.status === 'pending' && status === 'rejected') {
@@ -1683,9 +1837,8 @@ app.post('/api/admin/withdrawal-action', async (req, res) => {
   }
 });
 
-app.post('/api/admin/reset-offline', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/reset-offline`, requireAdminAuth, async (req, res) => {
   try {
-    if (String(req.body.pin || '').trim() !== String(ADMIN_PIN)) return res.status(401).json({ error: 'Invalid PIN' });
     await User.updateMany({}, { $set: { isOnline: false } });
     io.emit('presence:updated');
     res.json({ success: true });
@@ -1694,10 +1847,9 @@ app.post('/api/admin/reset-offline', async (req, res) => {
   }
 });
 
-app.post('/api/admin/delete-user', async (req, res) => {
+app.post(`${SECRET_ADMIN_API_BASE}/delete-user`, requireAdminAuth, async (req, res) => {
   try {
-    const { pin, userId } = req.body;
-    if (String(pin || '').trim() !== String(ADMIN_PIN)) return res.status(401).json({ error: 'Invalid PIN' });
+    const { userId } = req.body;
     removeUserFromAllRooms(userId);
     await User.findByIdAndDelete(userId);
     io.emit('presence:updated');
