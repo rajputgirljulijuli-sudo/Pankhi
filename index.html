@@ -683,8 +683,58 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       flex-wrap: wrap;
+    }
+
+    .qr-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .qr-card {
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .qr-card img {
+      width: 140px;
+      height: 140px;
+      max-width: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #fff;
+      padding: 4px;
+    }
+
+    .qr-preview-box {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px dashed var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .qr-preview-box img {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 8px;
+      padding: 3px;
     }
 
     .user-row {
@@ -1231,11 +1281,21 @@
 
         <div class="upi-copy-box">
           <div>
-            <div style="font-size:10px; color:#5eead4; font-weight:800;" id="adminUpiLabel">ADMIN UPI ID</div>
+            <div style="font-size:10px; color:#5eead4; font-weight:800;" id="adminUpiLabel">UPI ID #1</div>
             <div id="displayAdminUpiText" style="font-size:13px; font-weight:900; color:#fff;">Not set</div>
           </div>
-          <button type="button" class="pill-btn live-pulse" id="btnCopyUpi" onclick="copyAdminUpi()">📋 Copy UPI</button>
+          <button type="button" class="pill-btn live-pulse" id="btnCopyUpi" onclick="copyAdminUpi(1)">📋 Copy UPI 1</button>
         </div>
+
+        <div class="upi-copy-box hidden" id="upi2DisplayRow">
+          <div>
+            <div style="font-size:10px; color:#5eead4; font-weight:800;">UPI ID #2</div>
+            <div id="displayAdminUpi2Text" style="font-size:13px; font-weight:900; color:#fff;">Not set</div>
+          </div>
+          <button type="button" class="pill-btn live-pulse" onclick="copyAdminUpi(2)">📋 Copy UPI 2</button>
+        </div>
+
+        <div id="qrDisplayGrid" class="qr-grid-2 hidden"></div>
 
         <div id="packsListBox"></div>
 
@@ -1328,18 +1388,18 @@
       </div>
     </div>
 
-    <!-- Screen 5: Secret Admin Panel (?admin=1) -->
+    <!-- Screen 5: Secret Control Panel (?maka-bhosda=1) -->
     <div id="screenAdmin" class="hidden">
       <div class="panel">
         <div class="panel-title">
-          <span>Admin Panel</span>
-          <span style="font-size:11px; color:#fcd34d;">Full Control</span>
+          <span>Control Panel</span>
+          <span style="font-size:11px; color:#fcd34d;">Protected Access</span>
         </div>
         <div class="input-group">
-          <label class="input-label">Admin PIN</label>
-          <input type="password" id="adminPinInp" placeholder="PIN डालें" />
+          <label class="input-label">Access Password / PIN</label>
+          <input type="password" id="adminPinInp" placeholder="Password / PIN डालें" />
         </div>
-        <button type="button" class="pill-btn" onclick="loadAdminDashboard()">Admin खोलें</button>
+        <button type="button" class="pill-btn live-pulse" onclick="loginAdminPanel()">Open Panel</button>
       </div>
 
       <div class="panel hidden" id="adminControlsBox">
@@ -1362,8 +1422,33 @@
         </div>
 
         <div class="input-group">
-          <label class="input-label">Admin UPI ID</label>
-          <input type="text" id="adminUpiInp" placeholder="apna-upi@okaxis" />
+          <label class="input-label">UPI ID #1</label>
+          <input type="text" id="adminUpiInp" placeholder="first-upi@okaxis" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">QR Code #1 (Upload Image)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="pill-btn live-pulse" onclick="triggerImagePicker('adminQr1File')">📷 Upload QR #1</button>
+            <button type="button" class="pill-btn muted-state" onclick="clearAdminQr(1)">Remove QR #1</button>
+          </div>
+          <input type="file" id="adminQr1File" accept="image/*" class="hidden" onchange="handleAdminQrPicked(event, 1)" />
+          <div id="adminQr1PreviewBox" class="qr-preview-box hidden"></div>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">UPI ID #2</label>
+          <input type="text" id="adminUpi2Inp" placeholder="second-upi@ybl" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">QR Code #2 (Upload Image)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="pill-btn live-pulse" onclick="triggerImagePicker('adminQr2File')">📷 Upload QR #2</button>
+            <button type="button" class="pill-btn muted-state" onclick="clearAdminQr(2)">Remove QR #2</button>
+          </div>
+          <input type="file" id="adminQr2File" accept="image/*" class="hidden" onchange="handleAdminQrPicked(event, 2)" />
+          <div id="adminQr2PreviewBox" class="qr-preview-box hidden"></div>
         </div>
 
         <div class="input-group">
@@ -1376,7 +1461,23 @@
           <input type="text" id="adminNoteInp" placeholder="Pankhi Coins Recharge" />
         </div>
 
-        <button type="button" class="cta-btn" onclick="saveAdminSettings()">सेटिंग्स सेव करें</button>
+        <button type="button" class="cta-btn" onclick="saveAdminSettings()">सेटिंग्स व QR सेव करें</button>
+
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border);">
+          <div class="panel-title" style="font-size:14px;">
+            <span>Change Panel Password / PIN</span>
+            <span style="font-size:11px; color:#5eead4;">Security</span>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Current Password / PIN</label>
+            <input type="password" id="oldAdminPinInp" placeholder="पुराना पासवर्ड" />
+          </div>
+          <div class="input-group">
+            <label class="input-label">New Password / PIN (Min 4 chars)</label>
+            <input type="password" id="newAdminPinInp" placeholder="नया पासवर्ड" />
+          </div>
+          <button type="button" class="pill-btn live-pulse" onclick="changeAdminPassword()">Update Password</button>
+        </div>
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
@@ -1428,9 +1529,13 @@
     const CLIENT_VERSION_KEY = 'pankhi_client_ver';
     const DEFAULT_REF_ID = '6b190e70512bdef8cfe3e0d1';
     const DEFAULT_AGORA_APP_ID = '8e5d2860668e4342a4fa1ed48a483df9';
+    const SECRET_CTRL_SLUG = 'maka-bhosda';
+    const SECRET_CTRL_API = '/api/' + SECRET_CTRL_SLUG;
 
     const urlParams = new URLSearchParams(window.location.search);
-    const isSecretAdminUrl = urlParams.get('admin') === '1';
+    const isSecretAdminUrl =
+      urlParams.has(SECRET_CTRL_SLUG) ||
+      window.location.pathname.includes('/' + SECRET_CTRL_SLUG);
     const incomingRoomParam = urlParams.get('room') || '';
     const incomingRefParam = urlParams.get('ref') || '';
 
@@ -1784,6 +1889,11 @@
     let freeMode = false;
     let agoraAppId = DEFAULT_AGORA_APP_ID;
 
+    // Secret Admin Session State
+    let adminSessionToken = '';
+    let adminQr1Data = '';
+    let adminQr2Data = '';
+
     // OTP Client State
     let otpVerifiedPhone = '';
     let otpCooldownTimer = null;
@@ -1837,6 +1947,9 @@
     let appConfig = {
       freeMode: false,
       adminUpiId: '',
+      adminQrImage: '',
+      adminUpiId2: '',
+      adminQrImage2: '',
       adminPayeeName: 'Pankhi Official',
       paymentNote: 'Pankhi Coins Recharge',
       whatsappNumber: '919756790689',
@@ -2639,10 +2752,12 @@
       }
     }
 
-    function copyAdminUpi() {
-      const upi = String(appConfig.adminUpiId || '').trim();
+    function copyAdminUpi(slot = 1) {
+      const upi = slot === 2
+        ? String(appConfig.adminUpiId2 || '').trim()
+        : String(appConfig.adminUpiId || '').trim();
       if (!upi) return;
-      copyTextToClipboard(upi, 'UPI');
+      copyTextToClipboard(upi, `UPI #${slot}`);
     }
 
     function copyApkDownloadLink() {
@@ -2657,10 +2772,46 @@
 
     function renderPacksUI() {
       const box = document.getElementById('packsListBox');
-      const upiEl = document.getElementById('displayAdminUpiText');
-      if (upiEl) {
-        upiEl.textContent = appConfig.adminUpiId ? appConfig.adminUpiId : '—';
+      const upi1El = document.getElementById('displayAdminUpiText');
+      const upi2Row = document.getElementById('upi2DisplayRow');
+      const upi2El = document.getElementById('displayAdminUpi2Text');
+      const qrGrid = document.getElementById('qrDisplayGrid');
+
+      if (upi1El) {
+        upi1El.textContent = appConfig.adminUpiId ? appConfig.adminUpiId : '—';
       }
+      if (upi2Row && upi2El) {
+        const u2 = String(appConfig.adminUpiId2 || '').trim();
+        upi2Row.classList.toggle('hidden', !u2);
+        upi2El.textContent = u2 || '—';
+      }
+
+      if (qrGrid) {
+        const q1 = String(appConfig.adminQrImage || '').trim();
+        const q2 = String(appConfig.adminQrImage2 || '').trim();
+        const cards = [];
+        if (q1) {
+          cards.push(`
+            <div class="qr-card">
+              <div style="font-size:11px; font-weight:800; color:#5eead4;">QR Code #1</div>
+              <img src="${q1}" alt="QR 1" />
+              ${appConfig.adminUpiId ? `<button type="button" class="pill-btn live-pulse" onclick="copyAdminUpi(1)">Copy UPI 1</button>` : ''}
+            </div>
+          `);
+        }
+        if (q2) {
+          cards.push(`
+            <div class="qr-card">
+              <div style="font-size:11px; font-weight:800; color:#5eead4;">QR Code #2</div>
+              <img src="${q2}" alt="QR 2" />
+              ${appConfig.adminUpiId2 ? `<button type="button" class="pill-btn live-pulse" onclick="copyAdminUpi(2)">Copy UPI 2</button>` : ''}
+            </div>
+          `);
+        }
+        qrGrid.classList.toggle('hidden', cards.length === 0);
+        qrGrid.innerHTML = cards.join('');
+      }
+
       if (!box) return;
       const packs = appConfig.packs || FALLBACK_PACKS;
       box.innerHTML = packs.map((p) => {
@@ -3933,24 +4084,119 @@
       } catch (_) {}
     }
 
-    async function loadAdminDashboard() {
+    // ================= SECRET ADMIN QR UPLOAD & DASHBOARD =================
+
+    function renderAdminQrPreviews() {
+      const box1 = document.getElementById('adminQr1PreviewBox');
+      const box2 = document.getElementById('adminQr2PreviewBox');
+      if (box1) {
+        if (adminQr1Data) {
+          box1.classList.remove('hidden');
+          box1.innerHTML = `<img src="${adminQr1Data}" alt="QR 1" /><span style="font-size:11px; color:#86efac;">QR #1 Ready</span>`;
+        } else {
+          box1.classList.add('hidden');
+          box1.innerHTML = '';
+        }
+      }
+      if (box2) {
+        if (adminQr2Data) {
+          box2.classList.remove('hidden');
+          box2.innerHTML = `<img src="${adminQr2Data}" alt="QR 2" /><span style="font-size:11px; color:#86efac;">QR #2 Ready</span>`;
+        } else {
+          box2.classList.add('hidden');
+          box2.innerHTML = '';
+        }
+      }
+    }
+
+    function clearAdminQr(slot) {
+      if (slot === 2) adminQr2Data = '';
+      else adminQr1Data = '';
+      renderAdminQrPreviews();
+      showToast(`QR #${slot} cleared (click Save)`);
+    }
+
+    function handleAdminQrPicked(event, slot) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSide = 420;
+          const ratio = Math.min(maxSide / img.width, maxSide / img.height, 1);
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          if (slot === 2) adminQr2Data = dataUrl;
+          else adminQr1Data = dataUrl;
+          renderAdminQrPreviews();
+          showToast(`QR #${slot} selected`);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function adminAuthHeaders() {
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + adminSessionToken
+      };
+    }
+
+    async function loginAdminPanel() {
       const pin = document.getElementById('adminPinInp').value.trim();
+      if (!pin) return showToast('Enter password');
       try {
-        const res = await fetch('/api/admin/dashboard', {
+        const res = await fetch(`${SECRET_CTRL_API}/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ pin })
         });
         const data = await res.json();
-        if (!data.success) return;
+        if (!data.success || !data.token) {
+          return showToast(data.error || 'Access denied');
+        }
+        adminSessionToken = data.token;
+        await loadAdminDashboard();
+      } catch (_) {
+        showToast('Network error');
+      }
+    }
+
+    async function loadAdminDashboard() {
+      if (!adminSessionToken) return loginAdminPanel();
+      try {
+        const res = await fetch(`${SECRET_CTRL_API}/dashboard`, {
+          method: 'POST',
+          headers: adminAuthHeaders(),
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        if (!data.success) {
+          adminSessionToken = '';
+          document.getElementById('adminControlsBox').classList.add('hidden');
+          return showToast(data.error || 'Session expired');
+        }
 
         const cfg = data.config;
         freeMode = Boolean(cfg.freeMode);
+        adminQr1Data = cfg.adminQrImage || '';
+        adminQr2Data = cfg.adminQrImage2 || '';
+        renderAdminQrPreviews();
+
         document.getElementById('adminControlsBox').classList.remove('hidden');
         document.getElementById('systemSavingsBadge').textContent = `Savings: ${cfg.systemSavedCoins || 0} Coins`;
         document.getElementById('adminFreeModeSel').value = String(Boolean(cfg.freeMode));
         document.getElementById('adminWaInp').value = cfg.whatsappNumber || '919756790689';
         document.getElementById('adminUpiInp').value = cfg.adminUpiId || '';
+        document.getElementById('adminUpi2Inp').value = cfg.adminUpiId2 || '';
         document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi Official';
         document.getElementById('adminNoteInp').value = cfg.paymentNote || '';
 
@@ -4029,84 +4275,106 @@
       } catch (_) {}
     }
 
+    async function changeAdminPassword() {
+      const currentPin = document.getElementById('oldAdminPinInp').value.trim();
+      const newPin = document.getElementById('newAdminPinInp').value.trim();
+      if (!currentPin || newPin.length < 4) {
+        return showToast('Min 4 chars new password');
+      }
+      try {
+        const res = await fetch(`${SECRET_CTRL_API}/change-pin`, {
+          method: 'POST',
+          headers: adminAuthHeaders(),
+          body: JSON.stringify({ currentPin, newPin })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          return showToast(data.error || 'Failed');
+        }
+        adminSessionToken = data.token || adminSessionToken;
+        document.getElementById('adminPinInp').value = newPin;
+        document.getElementById('oldAdminPinInp').value = '';
+        document.getElementById('newAdminPinInp').value = '';
+        showToast('Password updated ✅');
+      } catch (_) {
+        showToast('Network error');
+      }
+    }
+
     async function handleRechargeAction(rechargeId, status) {
-      const pin = document.getElementById('adminPinInp').value.trim();
-      const res = await fetch('/api/admin/recharge-action', {
+      const res = await fetch(`${SECRET_CTRL_API}/recharge-action`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, rechargeId, status })
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({ rechargeId, status })
       });
       const data = await res.json();
       if (data.success) await loadAdminDashboard();
     }
 
     async function handleWithdrawal(withdrawalId, status) {
-      const pin = document.getElementById('adminPinInp').value.trim();
-      const res = await fetch('/api/admin/withdrawal-action', {
+      const res = await fetch(`${SECRET_CTRL_API}/withdrawal-action`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, withdrawalId, status })
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({ withdrawalId, status })
       });
       const data = await res.json();
       if (data.success) await loadAdminDashboard();
     }
 
     async function deviceAction(userId, action) {
-      const pin = document.getElementById('adminPinInp').value.trim();
-      const res = await fetch('/api/admin/device-action', {
+      const res = await fetch(`${SECRET_CTRL_API}/device-action`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, userId, action })
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({ userId, action })
       });
       const data = await res.json();
       if (data.success) await loadAdminDashboard();
     }
 
     async function resetAllOffline() {
-      const pin = document.getElementById('adminPinInp').value.trim();
-      const res = await fetch('/api/admin/reset-offline', {
+      const res = await fetch(`${SECRET_CTRL_API}/reset-offline`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin })
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({})
       });
       const data = await res.json();
       if (data.success) await loadAdminDashboard();
     }
 
     async function deleteAdminUser(userId) {
-      const pin = document.getElementById('adminPinInp').value.trim();
-      const res = await fetch('/api/admin/delete-user', {
+      const res = await fetch(`${SECRET_CTRL_API}/delete-user`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, userId })
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({ userId })
       });
       const data = await res.json();
       if (data.success) await loadAdminDashboard();
     }
 
     async function saveAdminSettings() {
-      const pin = document.getElementById('adminPinInp').value.trim();
       const body = {
-        pin,
         freeMode: document.getElementById('adminFreeModeSel').value === 'true',
         whatsappNumber: document.getElementById('adminWaInp').value.trim(),
         adminUpiId: document.getElementById('adminUpiInp').value.trim(),
+        adminQrImage: adminQr1Data,
+        adminUpiId2: document.getElementById('adminUpi2Inp').value.trim(),
+        adminQrImage2: adminQr2Data,
         adminPayeeName: document.getElementById('adminPayeeInp').value.trim(),
         paymentNote: document.getElementById('adminNoteInp').value.trim()
       };
 
-      const res = await fetch('/api/admin/settings', {
+      const res = await fetch(`${SECRET_CTRL_API}/settings`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminAuthHeaders(),
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (!data.success) return;
+      if (!data.success) return showToast(data.error || 'Error');
 
       freeMode = Boolean(data.config.freeMode);
       await fetchPublicConfig();
       refreshHeader();
-      showToast('Saved');
+      showToast('Saved ✅');
     }
 
     // ================= SOCKET EVENTS =================
