@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.2';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.3';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -735,7 +735,7 @@ function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'frien
     seats: normType === 'video' ? [] : Array(6).fill(null),
     seatRequests: [],
     videoJoinRequests: [],
-    videoGuests: [], // Max 2 approved side-video guests
+    videoGuests: [],
     viewers: [],
     kickedUsers: {},
     messages: [],
@@ -1035,8 +1035,6 @@ app.get('/api/music/search', async (req, res) => {
   }
 });
 
-// ================= DAILY CHECK-IN ROUTES =================
-
 app.get('/api/checkin/status', async (req, res) => {
   try {
     const userId = String(req.query.userId || '').trim();
@@ -1085,8 +1083,6 @@ app.post('/api/checkin/claim', async (req, res) => {
   }
 });
 
-// ================= USER PUBLIC PROFILE & FOLLOW =================
-
 app.get('/api/user/profile', async (req, res) => {
   try {
     const targetId = String(req.query.targetUserId || '').trim();
@@ -1120,8 +1116,11 @@ app.get('/api/user/profile', async (req, res) => {
     const targetUser = await User.findById(targetId).select('-passwordHash');
     if (!targetUser) return res.status(404).json({ error: 'User not found' });
 
-    const followersCount = await User.countDocuments({ following: String(targetUser._id) });
-    const followingCount = (targetUser.following || []).length;
+    const followerDocs = await User.find({ following: String(targetUser._id) }).select('name gender isRj avatar isOnline language');
+    const followingDocs = (targetUser.following || []).length
+      ? await User.find({ _id: { $in: targetUser.following } }).select('name gender isRj avatar isOnline language')
+      : [];
+
     const viewerDoc = viewerId && !viewerId.startsWith('bot_') ? await User.findById(viewerId) : null;
     const isFollowing = Boolean(viewerDoc && (viewerDoc.following || []).includes(String(targetUser._id)));
 
@@ -1135,8 +1134,10 @@ app.get('/api/user/profile', async (req, res) => {
         avatar: targetUser.avatar || '',
         language: targetUser.language || 'Hindi',
         isOnline: Boolean(targetUser.isOnline),
-        followersCount,
-        followingCount,
+        followersCount: followerDocs.length,
+        followingCount: followingDocs.length,
+        followersList: followerDocs,
+        followingList: followingDocs,
         giftsSentCount: Number(targetUser.giftsSentCount || 0),
         giftsReceivedCount: Number(targetUser.giftsReceivedCount || 0),
         giftCountsReceived: targetUser.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
@@ -1585,15 +1586,19 @@ app.get('/api/profile/summary', async (req, res) => {
     const me = await User.findById(userId).select('-passwordHash');
     if (!me) return res.status(404).json({ error: 'User not found' });
 
-    const followerDocs = await User.find({ following: String(me._id) }).select('name gender isRj avatar isOnline');
+    const followerDocs = await User.find({ following: String(me._id) }).select('name gender isRj avatar isOnline language');
+    const followingDocs = (me.following || []).length
+      ? await User.find({ _id: { $in: me.following } }).select('name gender isRj avatar isOnline language')
+      : [];
     const friendDocs = (me.friends || []).length
-      ? await User.find({ _id: { $in: me.friends } }).select('name gender isRj avatar isOnline')
+      ? await User.find({ _id: { $in: me.friends } }).select('name gender isRj avatar isOnline language')
       : [];
 
     res.json({
       success: true,
       user: me,
       followersList: followerDocs,
+      followingList: followingDocs,
       friendsList: friendDocs
     });
   } catch (err) {
@@ -2630,7 +2635,6 @@ io.on('connection', (socket) => {
     } catch (_) {}
   });
 
-  // ---- VIDEO ROOM SIGNALING (NO SEATS, MAX 2 SIDE GUESTS, JOIN REQUEST) ----
   socket.on('video:host_live', async ({ roomId, hostUserId, hostName }) => {
     const r = roomsMap[roomId];
     if (!r || r.roomType !== 'video' || !hostUserId) return;
@@ -2953,7 +2957,6 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const clean = String(text || '').trim();
     if (!r || !clean || detectContactOrSocialLeak(clean)) return;
-    // In Video Room, any viewer can comment; in Voice/RJ rooms, seated user can chat
     if (r.roomType !== 'video' && senderId && !isUserSeatedInRoom(r, senderId)) {
       socket.emit('room:chat_blocked', { error: 'पहले सीट पर बैठें' });
       return;
