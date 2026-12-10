@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.3';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.4';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -703,9 +703,9 @@ async function checkAndPromoteFriendship(userAId, userBId) {
   return false;
 }
 
-// ================= ROOM, MUSIC & VIDEO STATE MANAGEMENT =================
+// ================= ROOM & AUDIO STATE MANAGEMENT =================
 
-const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj', 'video'];
+const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj'];
 
 function normalizeRoomType(rawType) {
   if (rawType === 'voice') return 'friend_making';
@@ -732,11 +732,8 @@ function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'frien
     createdByName: creatorName || 'Host',
     createdAt: Date.now(),
     hostSeats: [null, null],
-    seats: normType === 'video' ? [] : Array(6).fill(null),
+    seats: Array(6).fill(null),
     seatRequests: [],
-    videoJoinRequests: [],
-    videoGuests: [],
-    viewers: [],
     kickedUsers: {},
     messages: [],
     music: makeDefaultMusicState()
@@ -747,8 +744,7 @@ const roomsMap = {
   'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Friend Making Adda', null, 'Host', 'friend_making'),
   'pankhi-love-room': makeRoomObject('pankhi-love-room', 'Dil Ki Baat Love Room', null, 'Host', 'love'),
   'pankhi-breakup-room': makeRoomObject('pankhi-breakup-room', 'Healing & Break-up Room', null, 'Host', 'breakup'),
-  'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj'),
-  'pankhi-video-live': makeRoomObject('pankhi-video-live', 'Pankhi Live Video Stage', null, 'Host', 'video')
+  'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj')
 };
 
 function findParticipantInRoom(r, userId) {
@@ -757,13 +753,6 @@ function findParticipantInRoom(r, userId) {
   const hIdx = (r.hostSeats || []).findIndex((h) => h && String(h.userId) === uid);
   if (hIdx >= 0) {
     return { ...r.hostSeats[hIdx], seatType: 'host', seatIndex: hIdx };
-  }
-  if (r.roomType === 'video') {
-    const gIdx = (r.videoGuests || []).findIndex((g) => g && String(g.userId) === uid);
-    if (gIdx >= 0) {
-      return { ...r.videoGuests[gIdx], seatType: 'guest', seatIndex: gIdx };
-    }
-    return null;
   }
   const sIdx = (r.seats || []).findIndex((s) => s && String(s.userId) === uid);
   if (sIdx >= 0) {
@@ -777,18 +766,17 @@ function isUserSeatedInRoom(r, userId) {
 }
 
 function canControlMusicInRoom(r, userId) {
-  if (!r || !userId || r.roomType === 'video') return false;
+  if (!r || !userId) return false;
   const p = findParticipantInRoom(r, userId);
   if (!p) return false;
   if (r.roomType === 'rj') {
     return p.seatType === 'host';
   }
-  return true;
+  return p.seatType === 'host';
 }
 
 function getMaleMembersInRoom(r) {
-  if (!r || r.roomType === 'video') return [];
-  return (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId);
+  return r ? (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId) : [];
 }
 
 function getFemaleHostsInRoom(r) {
@@ -800,15 +788,10 @@ function enforceHostPresenceInRoom(r) {
   const hasHost = (r.hostSeats || []).some(Boolean);
   if (!hasHost) {
     let kicked = false;
-    if (r.roomType !== 'video') {
-      r.seats = (r.seats || []).map((s) => {
-        if (s) kicked = true;
-        return null;
-      });
-    } else if ((r.videoGuests || []).length > 0) {
-      r.videoGuests = [];
-      kicked = true;
-    }
+    r.seats = (r.seats || []).map((s) => {
+      if (s) kicked = true;
+      return null;
+    });
     if (r.music && r.music.isPlaying) {
       r.music.isPlaying = false;
       r.music.pausedAtSec = 0;
@@ -826,13 +809,10 @@ function sanitizeRoomForClient(r) {
     createdBy: r.createdBy,
     createdByName: r.createdByName,
     hostSeats: r.hostSeats,
-    seats: r.roomType === 'video' ? [] : (r.seats || []),
+    seats: r.seats,
     seatRequests: r.seatRequests || [],
-    videoJoinRequests: r.videoJoinRequests || [],
-    videoGuests: (r.videoGuests || []).slice(0, 2),
-    viewersCount: (r.viewers || []).length,
     messages: r.messages || [],
-    music: r.roomType === 'video' ? makeDefaultMusicState() : (r.music || makeDefaultMusicState())
+    music: r.music || makeDefaultMusicState()
   };
 }
 
@@ -848,9 +828,8 @@ function getRoomsList() {
         ownerName: activeHost ? activeHost.name : (r.createdByName || 'Host'),
         createdBy: r.createdBy,
         hostsCount: r.hostSeats.filter(Boolean).length,
-        seatsCount: r.roomType === 'video' ? (r.videoGuests || []).length : (r.seats || []).filter(Boolean).length,
-        viewersCount: (r.viewers || []).length,
-        musicPlaying: Boolean(r.roomType !== 'video' && r.music && r.music.isPlaying && r.music.currentTrack),
+        seatsCount: r.seats.filter(Boolean).length,
+        musicPlaying: Boolean(r.music && r.music.isPlaying && r.music.currentTrack),
         currentTrackTitle: r.music?.currentTrack?.title || ''
       };
     });
@@ -858,13 +837,7 @@ function getRoomsList() {
 
 function cleanupEmptyDynamicRooms(exceptRoomId = '') {
   let changed = false;
-  const permanentRooms = [
-    'pankhi-main-room',
-    'pankhi-love-room',
-    'pankhi-breakup-room',
-    'pankhi-rj-studio',
-    'pankhi-video-live'
-  ];
+  const permanentRooms = ['pankhi-main-room', 'pankhi-love-room', 'pankhi-breakup-room', 'pankhi-rj-studio'];
   Object.keys(roomsMap).forEach((rid) => {
     const r = roomsMap[rid];
     enforceHostPresenceInRoom(r);
@@ -891,23 +864,12 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipEmit = false) {
       if (h && String(h.userId) === uidStr) { roomChanged = true; return null; }
       return h;
     });
-    if (Array.isArray(r.seats)) {
-      r.seats = r.seats.map((s) => {
-        if (s && String(s.userId) === uidStr) { roomChanged = true; return null; }
-        return s;
-      });
-    }
-    const beforeGuests = (r.videoGuests || []).length;
-    r.videoGuests = (r.videoGuests || []).filter((g) => String(g.userId) !== uidStr);
-    if (r.videoGuests.length !== beforeGuests) roomChanged = true;
-
-    const beforeViewers = (r.viewers || []).length;
-    r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uidStr);
-    if (r.viewers.length !== beforeViewers) roomChanged = true;
-
+    r.seats = r.seats.map((s) => {
+      if (s && String(s.userId) === uidStr) { roomChanged = true; return null; }
+      return s;
+    });
     if (enforceHostPresenceInRoom(r)) roomChanged = true;
     r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uidStr);
-    r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uidStr);
 
     if (roomChanged) {
       anyChanged = true;
@@ -946,7 +908,6 @@ setInterval(async () => {
     let listDirty = false;
 
     for (const r of Object.values(roomsMap)) {
-      if (r.roomType === 'video') continue;
       const hosts = getFemaleHostsInRoom(r);
       const maleSeats = getMaleMembersInRoom(r);
       if (!hosts.length || !maleSeats.length) continue;
@@ -1105,6 +1066,8 @@ app.get('/api/user/profile', async (req, res) => {
           isOnline: true,
           followersCount: bot.followersCount + (isFollowing ? 1 : 0),
           followingCount: bot.followingCount,
+          followersList: [],
+          followingList: [],
           giftsSentCount: bot.giftsSentCount,
           giftsReceivedCount: bot.giftsReceivedCount,
           giftCountsReceived: bot.giftCountsReceived,
@@ -1787,7 +1750,7 @@ app.post('/api/billing/seat-minute', async (req, res) => {
       return res.json({ success: true, freeMode: true, coins: male.coins });
     }
     const r = roomsMap[roomId];
-    if (!r || r.roomType === 'video' || !isUserSeatedInRoom(r, userId) || getFemaleHostsInRoom(r).length === 0) {
+    if (!r || !isUserSeatedInRoom(r, userId) || getFemaleHostsInRoom(r).length === 0) {
       return res.json({ success: true, skipped: true, coins: male.coins });
     }
     if ((male.coins || 0) < 4) {
@@ -2453,9 +2416,8 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:join', async ({ roomId, userId, name }) => {
+  socket.on('room:join', ({ roomId, userId }) => {
     const targetId = roomsMap[roomId] ? roomId : 'pankhi-main-room';
-    const r = roomsMap[targetId];
     const uid = String(userId || socket.data.userId || '');
     if (socket.data.joinedRoom && socket.data.joinedRoom !== targetId) {
       socket.leave(socket.data.joinedRoom);
@@ -2463,16 +2425,7 @@ io.on('connection', (socket) => {
     if (uid) removeUserFromAllRooms(uid, targetId, true);
     socket.data.joinedRoom = targetId;
     socket.join(targetId);
-
-    if (uid && r.roomType === 'video') {
-      let uDoc = null;
-      try { uDoc = await User.findById(uid); } catch (_) {}
-      const vName = (uDoc && uDoc.name) || name || 'Viewer';
-      r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uid);
-      r.viewers.push({ userId: uid, name: vName, avatar: (uDoc && uDoc.avatar) || '' });
-    }
-
-    socket.emit('room:state', sanitizeRoomForClient(r));
+    socket.emit('room:state', sanitizeRoomForClient(roomsMap[targetId]));
     io.emit('rooms:list', getRoomsList());
   });
 
@@ -2481,14 +2434,9 @@ io.on('connection', (socket) => {
     const uid = String(userId || socket.data.userId || '');
     if (uid && r) {
       r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uid ? null : h));
-      if (Array.isArray(r.seats)) {
-        r.seats = r.seats.map((s) => (s && String(s.userId) === uid ? null : s));
-      }
-      r.videoGuests = (r.videoGuests || []).filter((g) => String(g.userId) !== uid);
-      r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== uid);
+      r.seats = r.seats.map((s) => (s && String(s.userId) === uid ? null : s));
       enforceHostPresenceInRoom(r);
       r.seatRequests = (r.seatRequests || []).filter((req) => String(req.userId) !== uid);
-      r.videoJoinRequests = (r.videoJoinRequests || []).filter((req) => String(req.userId) !== uid);
       io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
     }
     if (r) socket.leave(r.roomId);
@@ -2517,7 +2465,6 @@ io.on('connection', (socket) => {
       type === 'love' ? `${creatorName} Love Room`
       : type === 'breakup' ? `${creatorName} Break-up Room`
       : type === 'rj' ? `${creatorName} RJ`
-      : type === 'video' ? `${creatorName} Video Live`
       : `${creatorName} Friend Room`;
     const cleanTitle = String(title || '').trim().slice(0, 40) || typeDefaultTitle;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
@@ -2565,9 +2512,7 @@ io.on('connection', (socket) => {
     removeUserFromAllRooms(uid, r.roomId, true);
     const idx = hostSeatIndex === 1 ? 1 : 0;
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === uid ? null : h));
-    if (Array.isArray(r.seats)) {
-      r.seats = r.seats.map((s) => (s && String(s.userId) === uid ? null : s));
-    }
+    r.seats = r.seats.map((s) => (s && String(s.userId) === uid ? null : s));
     r.hostSeats[idx] = {
       userId: uid,
       name: (u && u.name) || name || 'Host',
@@ -2635,96 +2580,9 @@ io.on('connection', (socket) => {
     } catch (_) {}
   });
 
-  socket.on('video:host_live', async ({ roomId, hostUserId, hostName }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video' || !hostUserId) return;
-    let u = null;
-    try { u = await User.findById(hostUserId); } catch (_) {}
-    if (u && u.gender !== 'female' && !u.isRj) {
-      socket.emit('room:error', { error: 'केवल Female Host या RJ ही Live Video शुरू कर सकते हैं।' });
-      return;
-    }
-    const uid = String(hostUserId);
-    const alreadyInHost = (r.hostSeats || []).some((h) => h && String(h.userId) === uid);
-    if (!alreadyInHost) {
-      const freeSlot = (r.hostSeats || []).findIndex((h) => !h);
-      const idx = freeSlot >= 0 ? freeSlot : 0;
-      r.hostSeats[idx] = {
-        userId: uid,
-        name: (u && u.name) || hostName || 'Host',
-        avatar: (u && u.avatar) || '',
-        language: (u && u.language) || 'Hindi',
-        micOn: true,
-        joinedAt: Date.now()
-      };
-    }
-    io.emit('rooms:list', getRoomsList());
-    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-  });
-
-  socket.on('video:request_join', async ({ roomId, userId, name }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video' || !userId) return;
-    let u = null;
-    try { u = await User.findById(userId); } catch (_) {}
-    const uid = String(userId);
-    const reqName = (u && u.name) || name || 'User';
-    r.videoJoinRequests = (r.videoJoinRequests || []).filter((q) => String(q.userId) !== uid);
-    r.videoJoinRequests.push({ userId: uid, name: reqName, avatar: (u && u.avatar) || '', requestedAt: Date.now() });
-    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-  });
-
-  socket.on('video:approve_guest', async ({ roomId, hostUserId, targetUserId, targetName }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video') return;
-    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
-    if (!isHost) return;
-
-    let tDoc = null;
-    try { tDoc = await User.findById(targetUserId); } catch (_) {}
-    const tUid = String(targetUserId);
-    const gName = (tDoc && tDoc.name) || targetName || 'Guest';
-
-    r.videoGuests = (r.videoGuests || []).filter((g) => String(g.userId) !== tUid);
-    if (r.videoGuests.length >= 2) {
-      r.videoGuests = r.videoGuests.slice(r.videoGuests.length - 1);
-    }
-    r.videoGuests.push({
-      userId: tUid,
-      name: gName,
-      avatar: (tDoc && tDoc.avatar) || '',
-      micOn: true
-    });
-    r.videoJoinRequests = (r.videoJoinRequests || []).filter((q) => String(q.userId) !== tUid);
-
-    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-    io.to(r.roomId).emit('video:guest_added', {
-      roomId: r.roomId,
-      guestUserId: tUid,
-      guestName: gName
-    });
-  });
-
-  socket.on('video:remove_guest', ({ roomId, hostUserId, targetUserId }) => {
-    const r = roomsMap[roomId];
-    if (!r || r.roomType !== 'video') return;
-    const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
-    if (!isHost) return;
-
-    const tUid = targetUserId ? String(targetUserId) : '';
-    if (tUid) {
-      r.videoGuests = (r.videoGuests || []).filter((g) => String(g.userId) !== tUid);
-    } else {
-      r.videoGuests = [];
-    }
-
-    io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
-    io.to(r.roomId).emit('video:guest_removed', { roomId: r.roomId, guestUserId: tUid });
-  });
-
   socket.on('room:take_seat', async ({ roomId, seatIndex, user }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    if (!r || r.roomType === 'video' || seatIndex < 0 || seatIndex > 5 || !user?.userId) return;
+    if (!r || seatIndex < 0 || seatIndex > 5 || !user?.userId) return;
     let uDoc = null;
     try { uDoc = await User.findById(user.userId); } catch (_) {}
 
@@ -2769,9 +2627,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:leave_seat', ({ roomId, userId }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    if (Array.isArray(r.seats)) {
-      r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
-    }
+    r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -2779,9 +2635,9 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_play', async ({ roomId, userId, trackId, trackData }) => {
     const r = roomsMap[roomId];
-    if (!r || r.roomType === 'video') return;
+    if (!r) return;
     if (!canControlMusicInRoom(r, userId)) {
-      socket.emit('room:error', { error: 'पहले सीट पर बैठें या Host/RJ की अनुमति लें।' });
+      socket.emit('room:error', { error: 'Music sirf Host/RJ chala sakte hain.' });
       return;
     }
 
@@ -2817,9 +2673,9 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_pause', ({ roomId, userId, currentSec }) => {
     const r = roomsMap[roomId];
-    if (!r || !r.music || r.roomType === 'video') return;
+    if (!r || !r.music) return;
     if (!canControlMusicInRoom(r, userId)) {
-      socket.emit('room:error', { error: 'Music pause/play ka access sirf Host/RJ ya seated member ko hai.' });
+      socket.emit('room:error', { error: 'Music control sirf Host/RJ ko hai.' });
       return;
     }
 
@@ -2835,9 +2691,9 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_queue_add', async ({ roomId, userId, trackId, trackData }) => {
     const r = roomsMap[roomId];
-    if (!r || r.roomType === 'video') return;
+    if (!r) return;
     if (!canControlMusicInRoom(r, userId)) {
-      socket.emit('room:error', { error: 'Queue add karne ke liye seat par baithein.' });
+      socket.emit('room:error', { error: 'Music queue sirf Host/RJ ke liye hai.' });
       return;
     }
     const tr =
@@ -2858,9 +2714,9 @@ io.on('connection', (socket) => {
 
   socket.on('room:music_next', async ({ roomId, userId }) => {
     const r = roomsMap[roomId];
-    if (!r || !r.music || r.roomType === 'video') return;
+    if (!r || !r.music) return;
     if (!canControlMusicInRoom(r, userId)) {
-      socket.emit('room:error', { error: 'Next track ka access sirf Host/RJ ya seated member ko hai.' });
+      socket.emit('room:error', { error: 'Next track sirf Host/RJ chala sakte hain.' });
       return;
     }
 
@@ -2897,9 +2753,7 @@ io.on('connection', (socket) => {
 
     const nextMic = Boolean(micOn);
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === targetId ? { ...h, micOn: nextMic } : h));
-    if (Array.isArray(r.seats)) {
-      r.seats = r.seats.map((s) => (s && String(s.userId) === targetId ? { ...s, micOn: nextMic } : s));
-    }
+    r.seats = r.seats.map((s) => (s && String(s.userId) === targetId ? { ...s, micOn: nextMic } : s));
 
     io.to(r.roomId).emit('room:mic_forced', { roomId: r.roomId, targetUserId: targetId, micOn: nextMic });
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
@@ -2907,7 +2761,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:speaking', ({ roomId, userId, speaking }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    if (!r || r.roomType === 'video' || !userId) return;
+    if (!r || !userId) return;
     io.to(r.roomId).emit('room:speaking', {
       roomId: r.roomId,
       userId: String(userId),
@@ -2921,11 +2775,7 @@ io.on('connection', (socket) => {
     if (!isHost) return;
 
     const targetStr = String(targetUserId);
-    if (Array.isArray(r.seats)) {
-      r.seats = r.seats.map((s) => (s && String(s.userId) === targetStr ? null : s));
-    }
-    r.videoGuests = (r.videoGuests || []).filter((g) => String(g.userId) !== targetStr);
-    r.viewers = (r.viewers || []).filter((v) => String(v.userId) !== targetStr);
+    r.seats = r.seats.map((s) => (s && String(s.userId) === targetStr ? null : s));
     r.kickedUsers[targetStr] = Date.now() + 60000;
 
     cleanupEmptyDynamicRooms();
@@ -2957,7 +2807,7 @@ io.on('connection', (socket) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
     const clean = String(text || '').trim();
     if (!r || !clean || detectContactOrSocialLeak(clean)) return;
-    if (r.roomType !== 'video' && senderId && !isUserSeatedInRoom(r, senderId)) {
+    if (senderId && !isUserSeatedInRoom(r, senderId)) {
       socket.emit('room:chat_blocked', { error: 'पहले सीट पर बैठें' });
       return;
     }
