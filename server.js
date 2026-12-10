@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const crypto = require('crypto');
 const path = require('path');
+const https = require('https');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const {
   DEFAULT_GATEWAY_URL,
@@ -33,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.10.9';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.10.10';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -91,49 +92,196 @@ const GIFT_CATALOG = {
   ring: { id: 'ring', name: 'Ring', emoji: '💍', coins: 100, hostShare: 50, sysShare: 50 }
 };
 
-// Royalty-free / No-copyright CC0 & public-domain sample tracks (apne MP3 URLs bhi is list mein add kar sakte ho)
-const NO_COPYRIGHT_TRACKS = [
+// Verified open / public-domain music tracks (no ringtones, direct MP3 streams)
+const FALLBACK_MUSIC_TRACKS = [
   {
-    id: 'nc_lofi_chill',
-    title: 'Midnight Lo-Fi Breeze',
-    artist: 'No-Copyright Chill',
-    mood: 'friend_making',
-    duration: '01:54',
+    id: 'ia_gymnopedie_1',
+    title: 'Gymnopédie No. 1 (Piano)',
+    artist: 'Erik Satie • Public Domain',
+    mood: 'love',
+    durationSec: 194,
     audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Gymnop%C3%A9die_No._1.ogg/Gymnop%C3%A9die_No._1.ogg.mp3'
   },
   {
-    id: 'nc_love_piano',
-    title: 'Soft Candlelight Romance',
-    artist: 'Royalty-Free Acoustic',
+    id: 'ia_clair_de_lune',
+    title: 'Clair de Lune',
+    artist: 'Claude Debussy • Open Audio',
     mood: 'love',
-    duration: '02:18',
+    durationSec: 278,
     audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/4/49/Clair_de_Lune_%28Debussy%29_by_Steve_Rostad.ogg/Clair_de_Lune_%28Debussy%29_by_Steve_Rostad.ogg.mp3'
   },
   {
-    id: 'nc_breakup_rain',
-    title: 'Quiet Rain & Reflections',
-    artist: 'No-Copyright Ambient',
+    id: 'ia_nocturne_eb',
+    title: 'Nocturne in E-flat Major',
+    artist: 'Frédéric Chopin • Open Audio',
     mood: 'breakup',
-    duration: '02:45',
+    durationSec: 265,
     audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/3/35/Nocturne_in_E-flat_major%2C_Op._9%2C_No._2.ogg/Nocturne_in_E-flat_major%2C_Op._9%2C_No._2.ogg.mp3'
   },
   {
-    id: 'nc_rj_groove',
-    title: 'Late Night RJ Show Bed',
-    artist: 'Open Studio Beat',
-    mood: 'rj',
-    duration: '01:36',
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Scott_Joplin_-_The_Entertainer.ogg/Scott_Joplin_-_The_Entertainer.ogg.mp3'
+    id: 'ia_maple_leaf_rag',
+    title: 'Maple Leaf Rag',
+    artist: 'Scott Joplin • Public Domain',
+    mood: 'friend_making',
+    durationSec: 172,
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/8/86/Maple_Leaf_Rag.ogg/Maple_Leaf_Rag.ogg.mp3'
   },
   {
-    id: 'nc_happy_vibes',
-    title: 'Sunny Hangout Pulse',
-    artist: 'No-Copyright Upbeat',
-    mood: 'friend_making',
-    duration: '01:48',
-    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/8/86/Maple_Leaf_Rag.ogg/Maple_Leaf_Rag.ogg.mp3'
+    id: 'ia_entertainer',
+    title: 'The Entertainer',
+    artist: 'Scott Joplin • RJ Show Track',
+    mood: 'rj',
+    durationSec: 186,
+    audioUrl: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e7/Scott_Joplin_-_The_Entertainer.ogg/Scott_Joplin_-_The_Entertainer.ogg.mp3'
   }
 ];
+
+const musicCatalogCache = new Map();
+
+function fetchJsonHttps(urlStr, timeoutMs = 6000) {
+  return new Promise((resolve) => {
+    try {
+      const req = https.get(urlStr, {
+        headers: { 'User-Agent': 'PankhiAudioClub/1.0' }
+      }, (resp) => {
+        if (resp.statusCode && (resp.statusCode < 200 || resp.statusCode >= 300)) {
+          resp.resume();
+          return resolve(null);
+        }
+        let raw = '';
+        resp.setEncoding('utf8');
+        resp.on('data', (chunk) => {
+          raw += chunk;
+          if (raw.length > 2 * 1024 * 1024) {
+            req.destroy();
+            resolve(null);
+          }
+        });
+        resp.on('end', () => {
+          try {
+            resolve(JSON.parse(raw));
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      });
+      req.setTimeout(timeoutMs, () => {
+        req.destroy();
+        resolve(null);
+      });
+      req.on('error', () => resolve(null));
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+function parseDurationToSec(rawLen) {
+  if (typeof rawLen === 'number' && isFinite(rawLen) && rawLen > 0) {
+    return Math.round(rawLen);
+  }
+  const str = String(rawLen || '').trim();
+  if (!str) return 180;
+  const parts = str.split(':').map((n) => Number(n));
+  if (parts.length === 2 && parts.every((n) => !Number.isNaN(n))) {
+    return Math.max(10, parts[0] * 60 + parts[1]);
+  }
+  if (parts.length === 3 && parts.every((n) => !Number.isNaN(n))) {
+    return Math.max(10, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+  }
+  const num = Number(str);
+  return !Number.isNaN(num) && num > 0 ? Math.round(num) : 180;
+}
+
+async function fetchArchiveAudioFileForIdentifier(identifier, fallbackTitle, fallbackArtist, mood) {
+  const metaUrl = `https://archive.org/metadata/${encodeURIComponent(identifier)}`;
+  const meta = await fetchJsonHttps(metaUrl, 5000);
+  if (!meta || !Array.isArray(meta.files)) return null;
+
+  const mp3File = meta.files.find((f) =>
+    f &&
+    typeof f.name === 'string' &&
+    f.name.toLowerCase().endsWith('.mp3') &&
+    !f.name.toLowerCase().includes('_64kb.mp3')
+  ) || meta.files.find((f) =>
+    f &&
+    typeof f.name === 'string' &&
+    (f.name.toLowerCase().endsWith('.mp3') || f.name.toLowerCase().endsWith('.ogg'))
+  );
+
+  if (!mp3File || !mp3File.name) return null;
+
+  const encodedPath = mp3File.name
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+
+  const trackTitle = String(mp3File.title || fallbackTitle || identifier).trim().slice(0, 70);
+  const trackArtist = String(mp3File.creator || meta.metadata?.creator || fallbackArtist || 'Internet Archive').trim().slice(0, 50);
+  const durationSec = parseDurationToSec(mp3File.length);
+
+  return {
+    id: `ia_${identifier}`,
+    title: trackTitle,
+    artist: trackArtist,
+    mood: mood || 'friend_making',
+    durationSec,
+    audioUrl: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodedPath}`
+  };
+}
+
+async function searchMusicCatalog(queryStr = '', moodStr = '') {
+  const q = String(queryStr || '').trim();
+  const mood = String(moodStr || '').trim().toLowerCase();
+  const cacheKey = `${q.toLowerCase()}|${mood}`;
+
+  const cached = musicCatalogCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+    return cached.tracks;
+  }
+
+  const searchTerms = q
+    ? `${q} (mediatype:audio)`
+    : (mood === 'love' ? 'romantic instrumental music (mediatype:audio)'
+      : mood === 'breakup' ? 'sad acoustic piano music (mediatype:audio)'
+      : mood === 'rj' ? 'chill lounge beats music (mediatype:audio)'
+      : 'instrumental music song (mediatype:audio)');
+
+  const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(searchTerms)}&fl[]=identifier,title,creator&sort[]=downloads+desc&rows=8&page=1&output=json`;
+  const searchData = await fetchJsonHttps(apiUrl, 6000);
+  const docs = searchData?.response?.docs;
+
+  const resolvedTracks = [];
+  if (Array.isArray(docs) && docs.length > 0) {
+    const topDocs = docs.slice(0, 6);
+    const promises = topDocs.map((d) =>
+      fetchArchiveAudioFileForIdentifier(
+        d.identifier,
+        Array.isArray(d.title) ? d.title[0] : d.title,
+        Array.isArray(d.creator) ? d.creator[0] : d.creator,
+        mood || 'friend_making'
+      )
+    );
+    const results = await Promise.all(promises);
+    results.forEach((tr) => {
+      if (tr && tr.audioUrl) resolvedTracks.push(tr);
+    });
+  }
+
+  const fallbackFiltered = FALLBACK_MUSIC_TRACKS.filter((tr) => {
+    const qMatch = !q ||
+      tr.title.toLowerCase().includes(q.toLowerCase()) ||
+      tr.artist.toLowerCase().includes(q.toLowerCase()) ||
+      tr.mood.toLowerCase().includes(q.toLowerCase());
+    return qMatch;
+  });
+
+  const combined = [...resolvedTracks, ...fallbackFiltered].slice(0, 10);
+  const finalList = combined.length > 0 ? combined : FALLBACK_MUSIC_TRACKS;
+
+  musicCatalogCache.set(cacheKey, { ts: Date.now(), tracks: finalList });
+  return finalList;
+}
 
 const BOT_FEMALE_PROFILES = [
   {
@@ -569,8 +717,6 @@ async function checkAndPromoteFriendship(userAId, userBId) {
   return false;
 }
 
-// ================= ROOM & MUSIC STATE MANAGEMENT =================
-
 const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj'];
 
 function normalizeRoomType(rawType) {
@@ -851,20 +997,15 @@ app.get('/api/config', async (req, res) => {
   });
 });
 
-app.get('/api/music/search', (req, res) => {
-  const q = String(req.query.q || '').trim().toLowerCase();
-  const mood = String(req.query.mood || '').trim().toLowerCase();
-
-  const list = NO_COPYRIGHT_TRACKS.filter((tr) => {
-    const moodMatch = !mood || mood === 'all' || String(tr.mood).toLowerCase() === mood;
-    const textMatch = !q ||
-      String(tr.title).toLowerCase().includes(q) ||
-      String(tr.artist).toLowerCase().includes(q) ||
-      String(tr.mood).toLowerCase().includes(q);
-    return moodMatch && textMatch;
-  });
-
-  res.json({ success: true, tracks: list });
+app.get('/api/music/search', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const mood = String(req.query.mood || '').trim();
+    const tracks = await searchMusicCatalog(q, mood);
+    res.json({ success: true, tracks });
+  } catch (_) {
+    res.json({ success: true, tracks: FALLBACK_MUSIC_TRACKS });
+  }
 });
 
 app.post('/api/agora/token', (req, res) => {
@@ -2308,8 +2449,7 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
-  // ---- ROOM MUSIC SYNC CONTROL ----
-  socket.on('room:music_play', ({ roomId, userId, trackId }) => {
+  socket.on('room:music_play', async ({ roomId, userId, trackId, trackData }) => {
     const r = roomsMap[roomId];
     if (!r) return;
     if (!canControlMusicInRoom(r, userId)) {
@@ -2317,11 +2457,14 @@ io.on('connection', (socket) => {
       return;
     }
 
+    const catalog = await searchMusicCatalog('', r.roomType);
     const chosenTrack =
-      NO_COPYRIGHT_TRACKS.find((t) => String(t.id) === String(trackId)) ||
+      (trackData && trackData.audioUrl ? trackData : null) ||
+      catalog.find((t) => String(t.id) === String(trackId)) ||
+      FALLBACK_MUSIC_TRACKS.find((t) => String(t.id) === String(trackId)) ||
       (r.music && r.music.currentTrack) ||
       (r.music && r.music.queue && r.music.queue[0]) ||
-      NO_COPYRIGHT_TRACKS[0];
+      FALLBACK_MUSIC_TRACKS[0];
 
     if (!r.music) r.music = makeDefaultMusicState();
 
@@ -2355,15 +2498,20 @@ io.on('connection', (socket) => {
     io.emit('rooms:list', getRoomsList());
   });
 
-  socket.on('room:music_queue_add', ({ roomId, userId, trackId }) => {
+  socket.on('room:music_queue_add', async ({ roomId, userId, trackId, trackData }) => {
     const r = roomsMap[roomId];
     if (!r) return;
     if (!canControlMusicInRoom(r, userId)) {
       socket.emit('room:error', { error: 'Queue add karne ke liye seat par baithein.' });
       return;
     }
-    const tr = NO_COPYRIGHT_TRACKS.find((t) => String(t.id) === String(trackId));
+    const catalog = await searchMusicCatalog('', r.roomType);
+    const tr =
+      (trackData && trackData.audioUrl ? trackData : null) ||
+      catalog.find((t) => String(t.id) === String(trackId)) ||
+      FALLBACK_MUSIC_TRACKS.find((t) => String(t.id) === String(trackId));
     if (!tr) return;
+
     if (!r.music) r.music = makeDefaultMusicState();
     r.music.queue = [...(r.music.queue || []).slice(-14), tr];
     if (!r.music.currentTrack) {
@@ -2375,7 +2523,7 @@ io.on('connection', (socket) => {
     io.to(r.roomId).emit('room:state', sanitizeRoomForClient(r));
   });
 
-  socket.on('room:music_next', ({ roomId, userId }) => {
+  socket.on('room:music_next', async ({ roomId, userId }) => {
     const r = roomsMap[roomId];
     if (!r || !r.music) return;
     if (!canControlMusicInRoom(r, userId)) {
@@ -2389,8 +2537,10 @@ io.on('connection', (socket) => {
       nextTrack = q[0];
       r.music.queue = q.slice(1);
     } else {
-      const curIdx = NO_COPYRIGHT_TRACKS.findIndex((t) => String(t.id) === String(r.music.currentTrack?.id));
-      nextTrack = NO_COPYRIGHT_TRACKS[(curIdx + 1) % NO_COPYRIGHT_TRACKS.length];
+      const catalog = await searchMusicCatalog('', r.roomType);
+      const list = catalog.length ? catalog : FALLBACK_MUSIC_TRACKS;
+      const curIdx = list.findIndex((t) => String(t.id) === String(r.music.currentTrack?.id));
+      nextTrack = list[(curIdx + 1) % list.length];
     }
 
     r.music.currentTrack = nextTrack;
