@@ -377,17 +377,13 @@
     }
 
     .stage-box {
-      padding: 14px;
+      padding: 12px;
       border-radius: 18px;
       background: rgba(20, 184, 166, 0.09);
       border: 1px solid var(--border);
       margin-bottom: 14px;
       position: relative;
       overflow: hidden;
-    }
-
-    .room-stage-container {
-      position: relative;
     }
 
     .host-2-grid {
@@ -399,18 +395,18 @@
 
     .host-seat-card {
       position: relative;
-      padding: 12px 8px;
+      padding: 9px 7px;
       border-radius: 16px;
       border: 1px dashed rgba(245, 158, 11, 0.45);
       background: rgba(255, 255, 255, 0.03);
       text-align: center;
       cursor: pointer;
-      min-height: 124px;
+      min-height: 108px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
     }
 
@@ -431,6 +427,13 @@
       font-weight: 900;
       overflow: hidden;
       flex-shrink: 0;
+    }
+
+    .host-seat-card .mini-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      font-size: 14px;
     }
 
     .mini-avatar img {
@@ -483,9 +486,9 @@
       display: inline-flex;
       align-items: center;
       gap: 3px;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 800;
-      padding: 2px 7px;
+      padding: 2px 6px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.35);
@@ -739,7 +742,7 @@
     }
 
     .filter-chip {
-      padding: 6px 13px;
+      padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
@@ -1057,7 +1060,6 @@
 <body>
   <div id="toastBanner" class="toast-banner hidden"></div>
 
-  <!-- Browser Room Link Gate -->
   <div id="browserApkGatePanel" class="wrap hidden">
     <div class="panel" style="text-align:center; margin-top:24px;">
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
@@ -1070,7 +1072,6 @@
     </div>
   </div>
 
-  <!-- Full-Page Outgoing / Active Voice Call Screen -->
   <div id="fullCallOverlay" class="full-call-overlay hidden">
     <div style="width:100%; max-width:420px;">
       <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:8px;">
@@ -1094,7 +1095,6 @@
     </div>
   </div>
 
-  <!-- Incoming Call Ringing Full-Screen Modal -->
   <div id="incomingCallModal" class="full-call-overlay hidden" style="z-index:85;">
     <div style="margin-top:24px;">
       <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:10px;" id="ringCallKindText">INCOMING AUDIO CALL</div>
@@ -1115,7 +1115,6 @@
     </div>
   </div>
 
-  <!-- Post-Signup Language Picker Modal -->
   <div id="postSignupLangModal" class="ring-modal hidden">
     <div class="ring-card" style="max-width:410px;">
       <div style="font-size:12px; font-weight:900; color:#5eead4; margin-bottom:6px;">🌐 LANGUAGE / भाषा</div>
@@ -1141,7 +1140,6 @@
       </div>
     </div>
 
-    <!-- Signup / OTP + Password Login Panel -->
     <div class="panel" id="loginPanel">
       <div class="panel-title">
         <span id="authTitleText">Join or Login to Pankhi</span>
@@ -1217,7 +1215,6 @@
       </div>
     </div>
 
-    <!-- Screen 1: Home Dashboard -->
     <div id="screenRoom" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1228,8 +1225,8 @@
         <div class="hub-grid">
           <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
             <span style="font-size:20px;">🎙️</span>
-            <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Chat</span>
-            <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Available Rooms</span>
+            <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Rooms</span>
+            <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Friend • Love • Breakup</span>
           </button>
 
           <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
@@ -1262,19 +1259,34 @@
             <span style="font-size:11px; color:#5eead4;" id="activeRoomsCount">0 Rooms</span>
           </div>
 
+          <div class="filter-chips" id="roomTypeFilterChips">
+            <button type="button" class="filter-chip active" id="rtChipAll" onclick="setRoomCategoryFilter('all')">All</button>
+            <button type="button" class="filter-chip" id="rtChipFriend" onclick="setRoomCategoryFilter('friend_making')">🤝 Friend Making</button>
+            <button type="button" class="filter-chip" id="rtChipLove" onclick="setRoomCategoryFilter('love')">❤️ Love</button>
+            <button type="button" class="filter-chip" id="rtChipBreakup" onclick="setRoomCategoryFilter('breakup')">💔 Break-up</button>
+          </div>
+
           <div class="live-rooms-list" id="liveRoomsList"></div>
 
-          <div id="createRoomBox" class="hidden" style="margin-top:8px; display:flex; gap:8px;">
-            <input type="text" id="newRoomTitleInp" placeholder="New room name..." />
+          <div id="createRoomBox" class="hidden" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+            <select id="newRoomTypeSel" style="width:auto; min-width:130px; padding:10px 11px; font-size:12px;">
+              <option value="friend_making">🤝 Friend Making</option>
+              <option value="love">❤️ Love Room</option>
+              <option value="breakup">💔 Break-up Room</option>
+              <option value="rj">🎧 RJ Room</option>
+            </select>
+            <input type="text" id="newRoomTitleInp" placeholder="New room name..." style="flex:1; min-width:140px; padding:10px 12px; font-size:13px;" />
             <button type="button" class="pill-btn live-pulse" id="btnCreateRoom" onclick="createOwnRoom()">+ Room</button>
           </div>
         </div>
       </div>
 
-      <!-- Active Room Stage -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title">
-          <span id="roomHeading">Voice Room</span>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span id="roomHeading">Voice Room</span>
+            <span class="friend-badge" id="roomCategoryBadge">🤝 Friend Making</span>
+          </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button type="button" class="pill-btn" id="btnRoomLink" onclick="shareCurrentRoomLink()">🔗 Room Link</button>
             <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()">🚪 Exit</button>
@@ -1347,7 +1359,6 @@
       </div>
     </div>
 
-    <!-- Screen 2: Online Users Profile & Direct Chat -->
     <div id="screenPeople" class="hidden">
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
@@ -1368,7 +1379,6 @@
         <div id="chatInboxListBox"></div>
       </div>
 
-      <!-- Selected Online User Profile + Chat View -->
       <div class="panel hidden" id="personalChatPanel">
         <div class="panel-title">
           <div style="display:flex; align-items:center; gap:8px;">
@@ -1411,7 +1421,6 @@
       </div>
     </div>
 
-    <!-- Screen 3: Wallet & Single Download Link -->
     <div id="screenWallet" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1504,7 +1513,6 @@
       </div>
     </div>
 
-    <!-- Screen 4: User Profile -->
     <div id="screenProfile" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1545,7 +1553,6 @@
       </div>
     </div>
 
-    <!-- Screen 5: Secret Control Panel (?maka-bhosda=1) -->
     <div id="screenAdmin" class="hidden">
       <div class="panel">
         <div class="panel-title">
@@ -1689,6 +1696,18 @@
     const SECRET_CTRL_SLUG = 'maka-bhosda';
     const SECRET_CTRL_API = '/api/' + SECRET_CTRL_SLUG;
 
+    const ROOM_CATEGORY_META = {
+      friend_making: { label: '🤝 Friend Making', short: 'Friend Making' },
+      love: { label: '❤️ Love', short: 'Love' },
+      breakup: { label: '💔 Break-up', short: 'Break-up' },
+      rj: { label: '🎧 RJ Room', short: 'RJ Room' }
+    };
+
+    function getRoomTypeMeta(type) {
+      const key = type === 'voice' ? 'friend_making' : (type || 'friend_making');
+      return ROOM_CATEGORY_META[key] || ROOM_CATEGORY_META.friend_making;
+    }
+
     const urlParams = new URLSearchParams(window.location.search);
     const isSecretAdminUrl =
       urlParams.has(SECRET_CTRL_SLUG) ||
@@ -1758,7 +1777,7 @@
         btnAuthSubmit: 'Login / Sign Up',
         waHelp: 'Forgot password or need help?',
         dashTitle: 'Pankhi Dashboard',
-        voiceChat: 'Voice Chat',
+        voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
         videoCall: 'Video Call',
         gaming: 'Gaming',
@@ -1795,7 +1814,7 @@
         btnAuthSubmit: 'लॉगिन / साइन-अप करें',
         waHelp: 'पासवर्ड भूल गए या सहायता चाहिए?',
         dashTitle: 'Pankhi डैशबोर्ड',
-        voiceChat: 'Voice Chat',
+        voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
         videoCall: 'Video Call',
         gaming: 'Gaming',
@@ -1832,7 +1851,7 @@
         btnAuthSubmit: 'लॉगिन / साइन-अप करीं',
         waHelp: 'मदद चाहीं या पासवर्ड भुला गइल?',
         dashTitle: 'Pankhi डैशबोर्ड',
-        voiceChat: 'Voice Chat',
+        voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
         videoCall: 'Video Call',
         gaming: 'Gaming',
@@ -1869,7 +1888,7 @@
         btnAuthSubmit: 'Login / Sign Up',
         waHelp: 'Password bhool gaye ya help chahiye?',
         dashTitle: 'Pankhi Dashboard',
-        voiceChat: 'Voice Chat',
+        voiceChat: 'Voice Rooms',
         rjRoom: 'RJ Room',
         videoCall: 'Video Call',
         gaming: 'Gaming',
@@ -2046,31 +2065,29 @@
     let freeMode = false;
     let agoraAppId = DEFAULT_AGORA_APP_ID;
 
-    // Secret Admin Session State
     let adminSessionToken = '';
     let adminQr1Data = '';
     let adminQr2Data = '';
 
-    // OTP Client State
     let otpVerifiedPhone = '';
     let otpCooldownTimer = null;
     let otpCooldownLeft = 0;
 
-    // Room Gift Target & Active Speaker State
     let selectedGiftTargetId = '';
-    const activeSpeakersMap = new Map(); // userId -> boolean
+    const activeSpeakersMap = new Map();
     let lastBroadcastSpeaking = false;
     let speakerLevelPollTimer = null;
     let giftBannerTimer = null;
 
     let currentHubTab = 'voice';
+    let roomCategoryFilter = 'all';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
     let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl);
     let room = {
       roomId: 'pankhi-main-room',
-      roomType: 'voice',
-      title: 'Pankhi Main Voice Room',
+      roomType: 'friend_making',
+      title: 'Friend Making Adda',
       hostSeats: [null, null],
       seats: Array(6).fill(null),
       seatRequests: [],
@@ -2268,7 +2285,7 @@
       lastBroadcastSpeaking = false;
       room = {
         roomId: nextRoomId || 'pankhi-main-room',
-        roomType: 'voice',
+        roomType: 'friend_making',
         title: '',
         hostSeats: [null, null],
         seats: Array(6).fill(null),
@@ -2333,6 +2350,25 @@
       const box = document.getElementById('createRoomBox');
       if (!box) return;
       box.classList.toggle('hidden', !canCurrentUserCreateRoom());
+      const typeSel = document.getElementById('newRoomTypeSel');
+      if (typeSel) {
+        const rjOpt = typeSel.querySelector('option[value="rj"]');
+        if (rjOpt) rjOpt.disabled = !Boolean(me?.isRj);
+        if (currentHubTab === 'rj' && me?.isRj) {
+          typeSel.value = 'rj';
+        } else if (typeSel.value === 'rj' && !me?.isRj) {
+          typeSel.value = 'friend_making';
+        }
+      }
+    }
+
+    function setRoomCategoryFilter(cat) {
+      roomCategoryFilter = cat || 'all';
+      document.getElementById('rtChipAll')?.classList.toggle('active', roomCategoryFilter === 'all');
+      document.getElementById('rtChipFriend')?.classList.toggle('active', roomCategoryFilter === 'friend_making');
+      document.getElementById('rtChipLove')?.classList.toggle('active', roomCategoryFilter === 'love');
+      document.getElementById('rtChipBreakup')?.classList.toggle('active', roomCategoryFilter === 'breakup');
+      renderLiveRoomsList();
     }
 
     function selectHubMode(mode) {
@@ -2346,6 +2382,7 @@
       const soonTitle = document.getElementById('comingSoonTitle');
       const soonDesc = document.getElementById('comingSoonDesc');
       const voiceSec = document.getElementById('voiceRoomsSection');
+      const filterRow = document.getElementById('roomTypeFilterChips');
 
       if (mode === 'video') {
         voiceSec.classList.add('hidden');
@@ -2360,14 +2397,13 @@
       } else {
         soonBox.classList.add('hidden');
         voiceSec.classList.remove('hidden');
+        if (filterRow) filterRow.classList.toggle('hidden', mode === 'rj');
         document.getElementById('roomsListHeading').textContent =
           mode === 'rj' ? t('rjRoom') : t('availableRooms');
         syncCreateRoomButtonVisibility();
         renderLiveRoomsList();
       }
     }
-
-    // ================= AUTO FACE FOCUS DP CROPPER =================
 
     async function detectFaceCropRect(imgEl) {
       const w = imgEl.naturalWidth || imgEl.width;
@@ -2402,7 +2438,6 @@
         } catch (_) {}
       }
 
-      // Portrait / upper-head fallback when FaceDetector isn't available
       const side = Math.min(w, h);
       const sx = Math.max(0, (w - side) / 2);
       const sy = h > w ? Math.max(0, Math.min(h - side, h * 0.14)) : Math.max(0, (h - side) / 2);
@@ -2470,8 +2505,6 @@
       };
       reader.readAsDataURL(file);
     }
-
-    // ================= AGORA RTC ENGINE + ACTIVE SPEAKER DETECTION =================
 
     function startLocalSpeakerMonitor() {
       if (speakerLevelPollTimer) clearInterval(speakerLevelPollTimer);
@@ -3475,8 +3508,11 @@
       if (!box) return;
 
       const filtered = (roomsList || []).filter((r) => {
-        if (currentHubTab === 'rj') return r.roomType === 'rj';
-        return r.roomType !== 'rj';
+        const rType = r.roomType === 'voice' ? 'friend_making' : (r.roomType || 'friend_making');
+        if (currentHubTab === 'rj') return rType === 'rj';
+        if (rType === 'rj') return false;
+        if (roomCategoryFilter !== 'all') return rType === roomCategoryFilter;
+        return true;
       });
 
       if (countEl) countEl.textContent = `${filtered.length}`;
@@ -3489,10 +3525,11 @@
       box.innerHTML = filtered.map((r) => {
         const isCur = activeRoomOpened && r.roomId === currentRoomId;
         const ownerBadge = r.ownerName || r.title;
+        const typeMeta = getRoomTypeMeta(r.roomType);
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
-              <div style="font-weight:900; font-size:13px;">${r.roomType === 'rj' ? '🎧' : '🎙️'} ${r.title || ownerBadge}</div>
+              <div style="font-weight:900; font-size:13px;">${r.title || ownerBadge} <span class="friend-badge" style="margin-left:4px;">${typeMeta.label}</span></div>
               <div style="font-size:11px; color:var(--muted); margin-top:2px;">
                 <strong style="color:#fcd34d;">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6
               </div>
@@ -3533,12 +3570,15 @@
 
     async function createOwnRoom() {
       if (!me || !canCurrentUserCreateRoom()) return;
-      const isRjMode = currentHubTab === 'rj';
-      if (isRjMode && !me.isRj) return;
+      const selType = document.getElementById('newRoomTypeSel')?.value || (currentHubTab === 'rj' ? 'rj' : 'friend_making');
+      if (selType === 'rj' && !me.isRj) {
+        return showToast('RJ Room केवल Approved RJ बना सकते हैं');
+      }
 
       const inp = document.getElementById('newRoomTitleInp');
       const customName = inp.value.trim();
-      const finalTitle = customName || (isRjMode ? `${me.name} RJ` : `${me.name} Room`);
+      const meta = getRoomTypeMeta(selType);
+      const finalTitle = customName || `${me.name} ${meta.short}`;
       stopAllBillingTimers();
       await leaveAudioChannel();
       resetRoomClientState('');
@@ -3548,7 +3588,7 @@
         userId: me._id,
         name: me.name,
         title: finalTitle,
-        roomType: isRjMode ? 'rj' : 'voice'
+        roomType: selType
       });
       inp.value = '';
     }
@@ -3612,8 +3652,6 @@
         targetUserId
       });
     }
-
-    // ================= GIFT & REACTION TARGETING + FLYING ANIMATION =================
 
     function getAllRoomParticipants() {
       const list = [];
@@ -3870,8 +3908,13 @@
 
     function drawRoom() {
       if (!activeRoomOpened) return;
-      const isRjRoom = room.roomType === 'rj';
+      const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
+      const isRjRoom = rType === 'rj';
+      const typeMeta = getRoomTypeMeta(rType);
+
       document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? t('rjRoom') : t('voiceChat'));
+      const catBadge = document.getElementById('roomCategoryBadge');
+      if (catBadge) catBadge.textContent = typeMeta.label;
       document.getElementById('hostStageLabel').textContent = 'HOST SEATS';
       document.getElementById('seatsLabel').textContent = 'Member Seats';
 
@@ -3938,7 +3981,7 @@
           };
         } else {
           card.innerHTML = `
-            <div style="font-size:20px;">${isRjRoom ? '🎧' : '🎙️'}</div>
+            <div style="font-size:16px;">${isRjRoom ? '🎧' : '🎙️'}</div>
             <div class="seat-title">Host #${hIdx + 1}</div>
             <div class="seat-sub">${me?.gender === 'female' || me?.isRj ? 'Host' : '—'}</div>
           `;
@@ -4534,8 +4577,6 @@
       } catch (_) {}
     }
 
-    // ================= SECRET ADMIN QR UPLOAD & DASHBOARD =================
-
     function renderAdminQrPreviews() {
       const box1 = document.getElementById('adminQr1PreviewBox');
       const box2 = document.getElementById('adminQr2PreviewBox');
@@ -4826,8 +4867,6 @@
       refreshHeader();
       showToast('Saved ✅');
     }
-
-    // ================= SOCKET EVENTS =================
 
     socket.on('call:incoming', (data) => {
       if (!me || String(data.calleeId) !== String(me._id)) return;
