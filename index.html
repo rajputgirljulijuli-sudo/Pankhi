@@ -2205,8 +2205,8 @@
         return `${emoji} ${sender} slapped ${target}`;
       }
 
+      if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} पर अंडा फोड़ा`;
       if (g.giftId === 'anda') {
-        if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} पर अंडा फोड़ा`;
         if (currentAppLang === 'bho') return `${emoji} ${sender} ${target} पर अंडा फोड़लें`;
         if (currentAppLang === 'hinglish') return `${emoji} ${sender} ne ${target} par anda phoda`;
         return `${emoji} ${sender} threw an egg at ${target}`;
@@ -3536,7 +3536,7 @@
             vol = 0;
           }
         }
-        const isSpeakingNow = Boolean(micEnabled && vol > 0.085);
+        const isSpeakingNow = Boolean(micEnabled && vol > 0.09);
         if (isSpeakingNow !== lastBroadcastSpeaking) {
           lastBroadcastSpeaking = isSpeakingNow;
           socket.emit('room:speaking', {
@@ -3545,7 +3545,7 @@
             speaking: isSpeakingNow
           });
         }
-      }, 260);
+      }, 280);
     }
 
     function stopLocalSpeakerMonitor() {
@@ -3677,6 +3677,7 @@
             encoderConfig: 'speech_low_quality'
           });
         }
+        // Never play local microphone track locally (prevents self-hearing / echo)
         await agoraLocalAudioTrack.setMuted(!micEnabled);
         await client.publish([agoraLocalAudioTrack]);
 
@@ -4199,7 +4200,7 @@
             me.giftCountsReceived = data.giftCountsReceived || me.giftCountsReceived;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
-            localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me));
+            try { localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me)); } catch (_) {}
             refreshHeader();
             syncCreateRoomButtonVisibility();
           }
@@ -4281,7 +4282,7 @@
       startPresenceHeartbeat();
       startRoomClock();
       startMusicTicker();
-      await fetchCheckinStatus();
+      fetchCheckinStatus();
 
       document.getElementById('loginPanel').classList.add('hidden');
       document.getElementById('dockBar').style.display = 'flex';
@@ -4382,12 +4383,9 @@
     async function tryAutoLoginOnLoad() {
       try {
         const raw = localStorage.getItem(SESSION_KEY);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (!saved?.phone || !saved?.password) return;
-
-        // Immediately enter logged-in UI from cached user if available so login screen never flashes
         const cachedRaw = localStorage.getItem(CACHED_USER_KEY);
+        if (!raw && !cachedRaw) return;
+
         if (cachedRaw) {
           try {
             const cachedUser = JSON.parse(cachedRaw);
@@ -4396,6 +4394,10 @@
             }
           } catch (_) {}
         }
+
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved?.phone || !saved?.password) return;
 
         const res = await fetch('/api/auth/enter', {
           method: 'POST',
@@ -5662,6 +5664,7 @@
         const data = await res.json();
         if (data.success) {
           me = data.user;
+          localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me));
           showToast('Saved');
         }
       } catch (_) {}
@@ -5679,6 +5682,7 @@
         const data = await res.json();
         if (!data.success) return;
         me = data.user;
+        localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me));
         refreshHeader();
         document.getElementById('withdrawCoinsInp').value = '';
         await loadFemaleWithdrawals();
@@ -6280,6 +6284,15 @@
 
     if (isSecretAdminUrl) {
       openScreen('admin');
+    }
+
+    // Hide login panel immediately if session or cached user exists
+    if (!(incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl)) {
+      if (localStorage.getItem(SESSION_KEY) || localStorage.getItem(CACHED_USER_KEY)) {
+        document.getElementById('loginPanel')?.classList.add('hidden');
+        const dockEl = document.getElementById('dockBar');
+        if (dockEl) dockEl.style.display = 'flex';
+      }
     }
 
     (async () => {
