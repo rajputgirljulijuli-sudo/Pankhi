@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.5';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.6';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -1718,19 +1718,7 @@ app.post('/api/room/gift', async (req, res) => {
     const targetName = seatedTarget?.name || receiverUser?.name || getBotProfileById(finalTargetId)?.name || 'User';
     const senderSeatInfo = findParticipantInRoom(r, sender._id);
 
-    const sysMsg = {
-      id: Date.now().toString() + '_' + Math.random().toString(36).slice(2, 5),
-      roomId: r.roomId,
-      senderName: gift.id === 'chappal' ? '🩴 Chappal' : '🎁 Gift',
-      gender: 'system',
-      text: gift.id === 'chappal'
-        ? `🩴 ${sender.name} ने ${targetName} को 4 बार चप्पल मारी (${gift.coins} Coins)!`
-        : `🎉 ${sender.name} ने ${targetName} को ${gift.emoji} ${gift.name} (${gift.coins} Coins) भेजा!`,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    r.messages = [...(r.messages || []).slice(-39), sysMsg];
-
-    io.to(r.roomId).emit('room:gift', {
+    const giftEventPayload = {
       roomId: r.roomId,
       fromUserId: String(sender._id),
       fromName: sender.name,
@@ -1742,10 +1730,10 @@ app.post('/api/room/gift', async (req, res) => {
       toSeatIndex: seatedTarget?.seatIndex ?? null,
       giftId: gift.id,
       giftName: gift.name,
-      emoji: gift.emoji,
-      coins: gift.coins
-    });
-    io.to(r.roomId).emit('room:chat', sysMsg);
+      emoji: gift.emoji
+    };
+
+    io.to(r.roomId).emit('room:gift', giftEventPayload);
 
     res.json({
       success: true,
@@ -2820,7 +2808,7 @@ io.on('connection', (socket) => {
 
   socket.on('room:speaking', ({ roomId, userId, speaking }) => {
     const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
-    if (!r || !userId) return;
+    if (!r || !userId || socket.data.joinedRoom !== r.roomId) return;
     io.to(r.roomId).emit('room:speaking', {
       roomId: r.roomId,
       userId: String(userId),
