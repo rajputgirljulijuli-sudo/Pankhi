@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.6';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.7';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -87,11 +87,27 @@ const COIN_PACKS = [
 
 const GIFT_CATALOG = {
   chappal: { id: 'chappal', name: 'Chappal', emoji: '🩴', coins: 5, hostShare: 0, sysShare: 5 },
+  anda: { id: 'anda', name: 'Anda', emoji: '🥚', coins: 5, hostShare: 0, sysShare: 5 },
+  tamatar: { id: 'tamatar', name: 'Tamatar', emoji: '🍅', coins: 5, hostShare: 0, sysShare: 5 },
+  potty: { id: 'potty', name: 'Potty', emoji: '💩', coins: 10, hostShare: 0, sysShare: 10 },
   gulab: { id: 'gulab', name: 'Gulab', emoji: '🌹', coins: 10, hostShare: 5, sysShare: 5 },
   chocolate: { id: 'chocolate', name: 'Chocolate', emoji: '🍫', coins: 20, hostShare: 10, sysShare: 10 },
   dil: { id: 'dil', name: 'Dil', emoji: '💖', coins: 50, hostShare: 25, sysShare: 25 },
   ring: { id: 'ring', name: 'Ring', emoji: '💍', coins: 100, hostShare: 50, sysShare: 50 }
 };
+
+function makeEmptyGiftCounts() {
+  return {
+    chappal: 0,
+    anda: 0,
+    tamatar: 0,
+    potty: 0,
+    gulab: 0,
+    chocolate: 0,
+    dil: 0,
+    ring: 0
+  };
+}
 
 const WEEKLY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
 
@@ -254,7 +270,7 @@ const BOT_FEMALE_PROFILES = [
     likesCount: 24,
     giftsSentCount: 4,
     giftsReceivedCount: 18,
-    giftCountsReceived: { chappal: 1, gulab: 8, chocolate: 5, dil: 3, ring: 1 },
+    giftCountsReceived: { ...makeEmptyGiftCounts(), gulab: 8, chocolate: 5, dil: 3, ring: 1 },
     followersCount: 42,
     followingCount: 11,
     replies: [
@@ -276,7 +292,7 @@ const BOT_FEMALE_PROFILES = [
     likesCount: 39,
     giftsSentCount: 7,
     giftsReceivedCount: 25,
-    giftCountsReceived: { chappal: 2, gulab: 11, chocolate: 6, dil: 4, ring: 2 },
+    giftCountsReceived: { ...makeEmptyGiftCounts(), gulab: 11, chocolate: 6, dil: 4, ring: 2 },
     followersCount: 64,
     followingCount: 19,
     replies: [
@@ -298,7 +314,7 @@ const BOT_FEMALE_PROFILES = [
     likesCount: 19,
     giftsSentCount: 2,
     giftsReceivedCount: 14,
-    giftCountsReceived: { chappal: 0, gulab: 7, chocolate: 4, dil: 2, ring: 1 },
+    giftCountsReceived: { ...makeEmptyGiftCounts(), gulab: 7, chocolate: 4, dil: 2, ring: 1 },
     followersCount: 31,
     followingCount: 8,
     replies: [
@@ -365,6 +381,9 @@ function safeCompareSecret(a, b) {
 
 const giftBreakdownSchema = new mongoose.Schema({
   chappal: { type: Number, default: 0 },
+  anda: { type: Number, default: 0 },
+  tamatar: { type: Number, default: 0 },
+  potty: { type: Number, default: 0 },
   gulab: { type: Number, default: 0 },
   chocolate: { type: Number, default: 0 },
   dil: { type: Number, default: 0 },
@@ -1109,7 +1128,7 @@ app.get('/api/user/profile', async (req, res) => {
         followingList: followingDocs,
         giftsSentCount: Number(targetUser.giftsSentCount || 0),
         giftsReceivedCount: Number(targetUser.giftsReceivedCount || 0),
-        giftCountsReceived: targetUser.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
+        giftCountsReceived: targetUser.giftCountsReceived || makeEmptyGiftCounts(),
         isFollowing
       }
     });
@@ -1543,7 +1562,7 @@ app.post('/api/auth/enter', async (req, res) => {
         earnedCoins: 0,
         giftsSentCount: 0,
         giftsReceivedCount: 0,
-        giftCountsReceived: { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
+        giftCountsReceived: makeEmptyGiftCounts(),
         referredBy: validRefId,
         isOnline: true,
         lastSeen: new Date()
@@ -1641,7 +1660,7 @@ app.post('/api/presence/ping', async (req, res) => {
       earnedCoins: u?.earnedCoins ?? 0,
       giftsSentCount: u?.giftsSentCount ?? 0,
       giftsReceivedCount: u?.giftsReceivedCount ?? 0,
-      giftCountsReceived: u?.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
+      giftCountsReceived: u?.giftCountsReceived || makeEmptyGiftCounts(),
       referredCount: u?.referredCount ?? 0,
       preferredLanguage: u?.preferredLanguage || 'en',
       isRj: Boolean(u?.isRj),
@@ -1682,9 +1701,7 @@ app.post('/api/room/gift', async (req, res) => {
       sender.giftsSentCount = (sender.giftsSentCount || 0) + 1;
       await sender.save();
 
-      if (gift.id === 'chappal') {
-        await addSystemSavings(gift.coins);
-      } else if (receiverUser && receiverUser.gender === 'female') {
+      if (gift.hostShare > 0 && receiverUser && receiverUser.gender === 'female') {
         receiverUser.earnedCoins = (receiverUser.earnedCoins || 0) + gift.hostShare;
         await addSystemSavings(gift.sysShare);
       } else {
@@ -1698,19 +1715,15 @@ app.post('/api/room/gift', async (req, res) => {
     if (receiverUser) {
       receiverUser.giftsReceivedCount = (receiverUser.giftsReceivedCount || 0) + 1;
       const curCounts = receiverUser.giftCountsReceived || {};
-      receiverUser.giftCountsReceived = {
-        chappal: Number(curCounts.chappal || 0) + (gift.id === 'chappal' ? 1 : 0),
-        gulab: Number(curCounts.gulab || 0) + (gift.id === 'gulab' ? 1 : 0),
-        chocolate: Number(curCounts.chocolate || 0) + (gift.id === 'chocolate' ? 1 : 0),
-        dil: Number(curCounts.dil || 0) + (gift.id === 'dil' ? 1 : 0),
-        ring: Number(curCounts.ring || 0) + (gift.id === 'ring' ? 1 : 0)
-      };
+      const nextCounts = { ...makeEmptyGiftCounts(), ...curCounts };
+      nextCounts[gift.id] = Number(nextCounts[gift.id] || 0) + 1;
+      receiverUser.giftCountsReceived = nextCounts;
       await receiverUser.save();
     } else {
       const bot = getBotProfileById(finalTargetId);
       if (bot) {
         bot.giftsReceivedCount = Number(bot.giftsReceivedCount || 0) + 1;
-        bot.giftCountsReceived = bot.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 };
+        bot.giftCountsReceived = { ...makeEmptyGiftCounts(), ...(bot.giftCountsReceived || {}) };
         bot.giftCountsReceived[gift.id] = Number(bot.giftCountsReceived[gift.id] || 0) + 1;
       }
     }
