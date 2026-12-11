@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.7';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.8';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -457,6 +457,7 @@ const dmSchema = new mongoose.Schema({
   text: { type: String, default: '' },
   mediaData: { type: String, default: '' },
   unlockedBy: [{ type: String }],
+  isRead: { type: Boolean, default: false },
   time: { type: String, required: true }
 }, { timestamps: true });
 
@@ -727,6 +728,7 @@ async function checkAndPromoteFriendship(userAId, userBId) {
 }
 
 const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj'];
+const AMBIENT_ROOM_IDS = ['pankhi-ambient-1', 'pankhi-ambient-2'];
 
 function normalizeRoomType(rawType) {
   if (rawType === 'voice') return 'friend_making';
@@ -743,11 +745,12 @@ function makeDefaultMusicState() {
   };
 }
 
-function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'friend_making') {
+function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'friend_making', isAmbient = false) {
   const normType = normalizeRoomType(roomType);
   return {
     roomId,
     roomType: normType,
+    isAmbient: Boolean(isAmbient),
     title,
     createdBy: creatorId || null,
     createdByName: creatorName || 'Host',
@@ -762,11 +765,63 @@ function makeRoomObject(roomId, title, creatorId, creatorName, roomType = 'frien
 }
 
 const roomsMap = {
-  'pankhi-main-room': makeRoomObject('pankhi-main-room', 'Friend Making Adda', null, 'Host', 'friend_making'),
-  'pankhi-love-room': makeRoomObject('pankhi-love-room', 'Dil Ki Baat Love Room', null, 'Host', 'love'),
-  'pankhi-breakup-room': makeRoomObject('pankhi-breakup-room', 'Healing & Break-up Room', null, 'Host', 'breakup'),
-  'pankhi-rj-studio': makeRoomObject('pankhi-rj-studio', 'Pankhi RJ Live Studio', null, 'RJ Studio', 'rj')
+  'pankhi-ambient-1': (() => {
+    const r = makeRoomObject('pankhi-ambient-1', 'Dil Ki Baat Adda', 'bot_host_riya', 'Riya', 'friend_making', true);
+    r.hostSeats = [
+      { userId: 'bot_host_riya', name: 'Riya', avatar: '', language: 'Hindi', micOn: false, joinedAt: Date.now() - 420000 },
+      { userId: 'bot_host_meera', name: 'Meera', avatar: '', language: 'Hindi', micOn: false, joinedAt: Date.now() - 310000 }
+    ];
+    return r;
+  })(),
+  'pankhi-ambient-2': (() => {
+    const r = makeRoomObject('pankhi-ambient-2', 'Midnight Love Lounge', 'bot_host_tanya', 'Tanya', 'love', true);
+    r.hostSeats = [
+      { userId: 'bot_host_tanya', name: 'Tanya', avatar: '', language: 'Hinglish', micOn: false, joinedAt: Date.now() - 500000 },
+      { userId: 'bot_host_nisha', name: 'Nisha', avatar: '', language: 'Hindi', micOn: false, joinedAt: Date.now() - 240000 }
+    ];
+    return r;
+  })()
 };
+
+async function ensureAmbientRoomsPlaying() {
+  for (const ambId of AMBIENT_ROOM_IDS) {
+    const r = roomsMap[ambId];
+    if (!r) continue;
+    if (!Array.isArray(r.hostSeats) || !r.hostSeats[0] || !r.hostSeats[1]) {
+      if (ambId === 'pankhi-ambient-1') {
+        r.hostSeats = [
+          { userId: 'bot_host_riya', name: 'Riya', avatar: '', language: 'Hindi', micOn: false, joinedAt: Date.now() - 420000 },
+          { userId: 'bot_host_meera', name: 'Meera', avatar: '', language: 'Hindi', micOn: false, joinedAt: Date.now() - 310000 }
+        ];
+      } else {
+        r.hostSeats = [
+          { userId: 'bot_host_tanya', name: 'Tanya', avatar: '', language: 'Hinglish', micOn: false, joinedAt: Date.now() - 500000 },
+          { userId: 'bot_host_nisha', name: 'Nisha', avatar: '', language: 'Hindi', micOn: false, joinedAt: Date.now() - 240000 }
+        ];
+      }
+    } else {
+      r.hostSeats = r.hostSeats.map((h) => (h ? { ...h, micOn: false } : h));
+    }
+
+    if (!r.music) r.music = makeDefaultMusicState();
+    if (!r.music.currentTrack || !r.music.isPlaying) {
+      try {
+        const list = await searchMusicCatalog('', r.roomType);
+        const pick = list[0] || null;
+        if (pick && pick.audioUrl) {
+          r.music.currentTrack = pick;
+          r.music.isPlaying = true;
+          r.music.pausedAtSec = 0;
+          r.music.startedAt = Date.now();
+        }
+      } catch (_) {}
+    }
+  }
+}
+
+setInterval(() => {
+  ensureAmbientRoomsPlaying().catch(() => {});
+}, 25000);
 
 function findParticipantInRoom(r, userId) {
   if (!r || !userId) return null;
@@ -794,7 +849,7 @@ function canControlMusicInRoom(r, userId) {
 }
 
 function getMaleMembersInRoom(r) {
-  return r ? (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId) : [];
+  return r ? (r.seats || []).filter((s) => s && s.gender === 'male' && s.userId && !String(s.userId).startsWith('bot_')) : [];
 }
 
 function getFemaleHostsInRoom(r) {
@@ -802,7 +857,7 @@ function getFemaleHostsInRoom(r) {
 }
 
 function enforceHostPresenceInRoom(r) {
-  if (!r) return false;
+  if (!r || r.isAmbient) return false;
   const hasHost = (r.hostSeats || []).some(Boolean);
   if (!hasHost) {
     let kicked = false;
@@ -834,12 +889,22 @@ function sanitizeRoomForClient(r) {
   };
 }
 
+function isRealUserRoom(r) {
+  if (!r || r.isAmbient) return false;
+  const hasRealHost = (r.hostSeats || []).some((h) => h && h.userId && !String(h.userId).startsWith('bot_'));
+  const hasRealSeat = (r.seats || []).some((s) => s && s.userId && !String(s.userId).startsWith('bot_'));
+  return hasRealHost || hasRealSeat;
+}
+
 function getRoomsList() {
-  return Object.values(roomsMap)
-    .filter((r) => (r.hostSeats || []).some(Boolean))
-    .map((r) => {
+  const realRooms = [];
+  const ambientRooms = [];
+
+  Object.values(roomsMap).forEach((r) => {
+    if (!r) return;
+    if (r.isAmbient) {
       const activeHost = (r.hostSeats || []).find(Boolean);
-      return {
+      ambientRooms.push({
         roomId: r.roomId,
         roomType: normalizeRoomType(r.roomType),
         title: r.title,
@@ -848,19 +913,40 @@ function getRoomsList() {
         hostsCount: r.hostSeats.filter(Boolean).length,
         seatsCount: r.seats.filter(Boolean).length,
         musicPlaying: Boolean(r.music && r.music.isPlaying && r.music.currentTrack),
-        currentTrackTitle: r.music?.currentTrack?.title || ''
-      };
-    });
+        currentTrackTitle: r.music?.currentTrack?.title || '',
+        isReal: false
+      });
+      return;
+    }
+
+    if (isRealUserRoom(r)) {
+      const activeHost = (r.hostSeats || []).find(Boolean);
+      realRooms.push({
+        roomId: r.roomId,
+        roomType: normalizeRoomType(r.roomType),
+        title: r.title,
+        ownerName: activeHost ? activeHost.name : (r.createdByName || 'Host'),
+        createdBy: r.createdBy,
+        hostsCount: r.hostSeats.filter(Boolean).length,
+        seatsCount: r.seats.filter(Boolean).length,
+        musicPlaying: Boolean(r.music && r.music.isPlaying && r.music.currentTrack),
+        currentTrackTitle: r.music?.currentTrack?.title || '',
+        isReal: true
+      });
+    }
+  });
+
+  // Real rooms always appear first; ambient rooms appear after them
+  return [...realRooms, ...ambientRooms];
 }
 
 function cleanupEmptyDynamicRooms(exceptRoomId = '') {
   let changed = false;
-  const permanentRooms = ['pankhi-main-room', 'pankhi-love-room', 'pankhi-breakup-room', 'pankhi-rj-studio'];
   Object.keys(roomsMap).forEach((rid) => {
     const r = roomsMap[rid];
+    if (!r || r.isAmbient || rid === exceptRoomId) return;
     enforceHostPresenceInRoom(r);
-    if (permanentRooms.includes(rid) || rid === exceptRoomId) return;
-    if (!(r.hostSeats || []).some(Boolean)) {
+    if (!isRealUserRoom(r)) {
       delete roomsMap[rid];
       changed = true;
     }
@@ -876,7 +962,7 @@ function removeUserFromAllRooms(uid, keepRoomId = '', skipEmit = false) {
   let anyChanged = false;
 
   Object.values(roomsMap).forEach((r) => {
-    if (keepRoomId && r.roomId === keepRoomId) return;
+    if (!r || (keepRoomId && r.roomId === keepRoomId)) return;
     let roomChanged = false;
     r.hostSeats = r.hostSeats.map((h) => {
       if (h && String(h.userId) === uidStr) { roomChanged = true; return null; }
@@ -926,6 +1012,7 @@ setInterval(async () => {
     let listDirty = false;
 
     for (const r of Object.values(roomsMap)) {
+      if (!r || r.isAmbient) continue;
       const hosts = getFemaleHostsInRoom(r);
       const maleSeats = getMaleMembersInRoom(r);
       if (!hosts.length || !maleSeats.length) continue;
@@ -1677,7 +1764,7 @@ app.post('/api/room/gift', async (req, res) => {
     const gift = GIFT_CATALOG[giftId];
     if (!gift) return res.status(400).json({ error: 'अमान्य गिफ़्ट' });
 
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     const cfg = await getConfig();
     const sender = await User.findById(senderId);
     if (!sender) return res.status(404).json({ error: 'Sender नहीं मिला' });
@@ -2008,18 +2095,31 @@ app.get('/api/dm/history', async (req, res) => {
     const { userA, userB } = req.query;
     if (!userA || !userB) return res.json({ success: true, messages: [], isFriend: false });
     const pairKey = getPairKey(userA, userB);
-    const docs = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
     const viewerStr = String(userA);
+    const partnerStr = String(userB);
+
+    if (!partnerStr.startsWith('bot_')) {
+      await DirectMessage.updateMany(
+        { pairKey, senderId: partnerStr, receiverId: viewerStr, isRead: { $ne: true } },
+        { $set: { isRead: true } }
+      );
+      io.to('user_' + partnerStr).emit('dm:read', { pairKey, readerId: viewerStr, senderId: partnerStr });
+    }
+
+    const docs = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
 
     let isFriend = false;
-    if (!String(userB).startsWith('bot_')) {
+    if (!partnerStr.startsWith('bot_')) {
       const uA = await User.findById(userA);
-      isFriend = Boolean(uA && (uA.friends || []).includes(String(userB)));
+      isFriend = Boolean(uA && (uA.friends || []).includes(partnerStr));
     }
 
     const list = docs.map((d) => {
       const obj = d.toObject();
       const isSender = String(obj.senderId) === viewerStr;
+      if (!isSender && partnerStr.startsWith('bot_')) {
+        obj.isRead = true;
+      }
       const isUnlocked = isSender || (obj.unlockedBy || []).includes(viewerStr);
       if (obj.msgType === 'image' && !isUnlocked) {
         obj.mediaData = '';
@@ -2031,6 +2131,26 @@ app.get('/api/dm/history', async (req, res) => {
     res.json({ success: true, messages: list, isFriend });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/dm/mark-read', async (req, res) => {
+  try {
+    const { userId, partnerId } = req.body;
+    if (!userId || !partnerId) return res.json({ success: false });
+    const viewerStr = String(userId);
+    const partnerStr = String(partnerId);
+    if (partnerStr.startsWith('bot_')) return res.json({ success: true });
+
+    const pairKey = getPairKey(viewerStr, partnerStr);
+    await DirectMessage.updateMany(
+      { pairKey, senderId: partnerStr, receiverId: viewerStr, isRead: { $ne: true } },
+      { $set: { isRead: true } }
+    );
+    io.to('user_' + partnerStr).emit('dm:read', { pairKey, readerId: viewerStr, senderId: partnerStr });
+    res.json({ success: true });
+  } catch (_) {
+    res.json({ success: false });
   }
 });
 
@@ -2086,6 +2206,7 @@ app.post('/api/dm/send', async (req, res) => {
       text: type === 'text' ? cleanText.slice(0, 300) : (type === 'image' ? '📷 Photo' : '🎙️ Voice Note'),
       mediaData: type === 'text' ? '' : String(mediaData),
       unlockedBy: [String(sender._id)],
+      isRead: false,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     });
 
@@ -2102,6 +2223,18 @@ app.post('/api/dm/send', async (req, res) => {
     io.emit('dm:message', outMsg);
 
     if (botReceiver && type === 'text') {
+      setTimeout(async () => {
+        try {
+          await DirectMessage.findByIdAndUpdate(created._id, { $set: { isRead: true } });
+          io.to('user_' + String(sender._id)).emit('dm:read', {
+            pairKey,
+            messageId: String(created._id),
+            readerId: String(botReceiver._id),
+            senderId: String(sender._id)
+          });
+        } catch (_) {}
+      }, 650);
+
       const convKey = `${botReceiver._id}__${sender._id}`;
       const usedCount = botReplyCountMap.get(convKey) || 0;
       if (usedCount < 3) {
@@ -2118,11 +2251,12 @@ app.post('/api/dm/send', async (req, res) => {
               msgType: 'text',
               text: replyText,
               unlockedBy: [String(sender._id)],
+              isRead: true,
               time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             });
             io.emit('dm:message', botMsg.toObject());
           } catch (_) {}
-        }, 900);
+        }, 1050);
       }
     }
 
@@ -2401,7 +2535,11 @@ io.on('connection', (socket) => {
   socket.data.userId = null;
   socket.data.joinedRoom = null;
 
-  socket.emit('rooms:list', getRoomsList());
+  ensureAmbientRoomsPlaying().then(() => {
+    socket.emit('rooms:list', getRoomsList());
+  }).catch(() => {
+    socket.emit('rooms:list', getRoomsList());
+  });
 
   socket.on('user:online', async ({ userId }) => {
     if (!userId) return;
@@ -2476,8 +2614,9 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:join', ({ roomId, userId }) => {
-    const targetId = roomsMap[roomId] ? roomId : 'pankhi-main-room';
+  socket.on('room:join', async ({ roomId, userId }) => {
+    await ensureAmbientRoomsPlaying();
+    const targetId = roomsMap[roomId] ? roomId : 'pankhi-ambient-1';
     const uid = String(userId || socket.data.userId || '');
     if (socket.data.joinedRoom && socket.data.joinedRoom !== targetId) {
       socket.leave(socket.data.joinedRoom);
@@ -2528,7 +2667,7 @@ io.on('connection', (socket) => {
       : `${creatorName} Friend Room`;
     const cleanTitle = String(title || '').trim().slice(0, 40) || typeDefaultTitle;
     const newId = 'room_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const newRoom = makeRoomObject(newId, cleanTitle, userId, creatorName, type);
+    const newRoom = makeRoomObject(newId, cleanTitle, userId, creatorName, type, false);
 
     if (userId) removeUserFromAllRooms(userId, newId, true);
     newRoom.hostSeats[0] = {
@@ -2553,7 +2692,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:become_host', async ({ roomId, hostSeatIndex, userId, name, language }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     if (!r || !userId) return;
     let u = null;
     try { u = await User.findById(userId); } catch (_) {}
@@ -2590,7 +2729,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:leave_host', ({ roomId, userId }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     r.hostSeats = r.hostSeats.map((h) => (h && String(h.userId) === String(userId) ? null : h));
     enforceHostPresenceInRoom(r);
     cleanupEmptyDynamicRooms();
@@ -2641,7 +2780,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:take_seat', async ({ roomId, seatIndex, user }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     if (!r || seatIndex < 0 || seatIndex > 5 || !user?.userId) return;
     let uDoc = null;
     try { uDoc = await User.findById(user.userId); } catch (_) {}
@@ -2686,7 +2825,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:leave_seat', ({ roomId, userId }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     r.seats = r.seats.map((s) => (s && String(s.userId) === String(userId) ? null : s));
     cleanupEmptyDynamicRooms();
     io.emit('rooms:list', getRoomsList());
@@ -2805,7 +2944,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:toggle_mic', async ({ roomId, actorUserId, targetUserId, micOn }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     const targetId = String(targetUserId || actorUserId);
     const actorId = String(actorUserId || '');
     const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === actorId);
@@ -2820,7 +2959,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:speaking', ({ roomId, userId, speaking }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     if (!r || !userId || socket.data.joinedRoom !== r.roomId) return;
     io.to(r.roomId).emit('room:speaking', {
       roomId: r.roomId,
@@ -2830,7 +2969,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:kick_member', ({ roomId, hostUserId, targetUserId }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     const isHost = (r.hostSeats || []).some((h) => h && String(h.userId) === String(hostUserId));
     if (!isHost) return;
 
@@ -2845,7 +2984,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:reaction', ({ roomId, emoji, fromUserId, fromName, toUserId }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     if (!r || !emoji) return;
     const senderInfo = fromUserId ? findParticipantInRoom(r, fromUserId) : null;
     const targetInfo = toUserId ? findParticipantInRoom(r, toUserId) : null;
@@ -2864,7 +3003,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:chat', ({ roomId, senderId, senderName, gender, text }) => {
-    const r = roomsMap[roomId] || roomsMap['pankhi-main-room'];
+    const r = roomsMap[roomId] || roomsMap['pankhi-ambient-1'];
     const clean = String(text || '').trim();
     if (!r || !clean || detectContactOrSocialLeak(clean)) return;
     if (senderId && !isUserSeatedInRoom(r, senderId)) {
@@ -2900,6 +3039,7 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, async () => {
+  await ensureAmbientRoomsPlaying().catch(() => {});
   console.log(`🚀 Pankhi Agora Token server running on port ${PORT} (v${APP_VERSION})`);
 });
