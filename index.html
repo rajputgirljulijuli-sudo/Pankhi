@@ -2577,7 +2577,6 @@
       packs: FALLBACK_PACKS
     };
 
-    // ================= MOBILE HARDWARE BACK BUTTON & NAVIGATION GUARD =================
     function pushNavState(viewTag) {
       try {
         window.history.pushState({ pankhiView: viewTag }, '', window.location.pathname + window.location.search);
@@ -3953,7 +3952,11 @@
     }
 
     function openFullCallOverlay({ peerName, peerAvatar, statusText, isConnected }) {
-      document.getElementById('fullCallOverlay').classList.remove('hidden');
+      const overlay = document.getElementById('fullCallOverlay');
+      if (overlay) {
+        overlay.classList.remove('hidden');
+        overlay.style.display = 'flex';
+      }
       document.getElementById('fullCallModeBadge').textContent = '📞 AGORA LIVE CALL';
       document.getElementById('fullCallPeerName').textContent = peerName || 'User';
       document.getElementById('fullCallStatusLabel').textContent = statusText || 'Ringing...';
@@ -3975,7 +3978,11 @@
 
     function closeFullCallOverlay() {
       stopFullCallTimer();
-      document.getElementById('fullCallOverlay').classList.add('hidden');
+      const overlay = document.getElementById('fullCallOverlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.style.display = '';
+      }
     }
 
     async function toggleCallMic() {
@@ -4102,7 +4109,6 @@
         callType: type
       };
 
-      // Open full-screen call UI immediately on click
       openFullCallOverlay({
         peerName: activeDmPartner.name,
         peerAvatar: activeDmPartner.avatar || '',
@@ -5549,7 +5555,7 @@
                 <div style="font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${p.name}
                 </div>
-                <div style="font-size:11px; color:var(--muted);">
+                <div style="font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${p.lastPreview ? p.lastPreview : (p.language || 'Hindi')} ${p.isFriend ? '• <span style="color:#5eead4; font-weight:800;">Friend</span>' : ''}
                 </div>
               </div>
@@ -5619,6 +5625,9 @@
       if (cachedList.length) {
         dmMessages = cachedList.slice(-20);
         drawDmMessages();
+      } else {
+        dmMessages = [];
+        drawDmMessages();
       }
 
       try {
@@ -5628,8 +5637,6 @@
         if (serverList.length) {
           dmMessages = serverList;
           saveCachedDmMessages(me._id, partner._id, dmMessages);
-        } else if (!cachedList.length) {
-          dmMessages = [];
         }
         if (data.isFriend) {
           document.getElementById('dmFriendBadge').classList.remove('hidden');
@@ -5717,12 +5724,15 @@
               })
             });
             const data = await res.json();
-            if (!data.success) {
+            if (!res.ok || data.error) {
               if (data.lowCoins) openScreen('wallet');
+              else if (data.error) showToast(data.error);
               return;
             }
-            me.coins = data.coins;
-            refreshHeader();
+            if (typeof data.coins === 'number') {
+              me.coins = data.coins;
+              refreshHeader();
+            }
           } catch (_) {}
         };
         img.src = reader.result;
@@ -5765,12 +5775,15 @@
                 })
               });
               const data = await res.json();
-              if (!data.success) {
+              if (!res.ok || data.error) {
                 if (data.lowCoins) openScreen('wallet');
+                else if (data.error) showToast(data.error);
                 return;
               }
-              me.coins = data.coins;
-              refreshHeader();
+              if (typeof data.coins === 'number') {
+                me.coins = data.coins;
+                refreshHeader();
+              }
             } catch (_) {}
           };
           dmRecorder.start();
@@ -5795,6 +5808,7 @@
 
       const tempId = 'temp_' + Date.now();
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const partnerSnapshot = { ...activeDmPartner };
 
       inp.value = '';
       dmMessages = [
@@ -5803,13 +5817,13 @@
           _id: tempId,
           senderId: String(me._id),
           senderName: me.name,
-          receiverId: String(activeDmPartner._id),
+          receiverId: String(partnerSnapshot._id),
           msgType: 'text',
           text: txt,
           time: nowTime
         }
       ].slice(-20);
-      saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
+      saveCachedDmMessages(me._id, partnerSnapshot._id, dmMessages);
       drawDmMessages();
 
       try {
@@ -5818,22 +5832,33 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             senderId: me._id,
-            receiverId: activeDmPartner._id,
+            receiverId: partnerSnapshot._id,
             msgType: 'text',
             text: txt
           })
         });
         const data = await res.json();
-        if (!data.success) {
+        if (!res.ok || data.error) {
           dmMessages = dmMessages.filter((m) => m._id !== tempId);
-          saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
+          saveCachedDmMessages(me._id, partnerSnapshot._id, dmMessages);
           drawDmMessages();
           if (data.lowCoins) openScreen('wallet');
+          else if (data.error) showToast(data.error);
           return;
         }
 
-        dmMessages = dmMessages.map((m) => (m._id === tempId ? data.message : m)).slice(-20);
-        saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
+        const finalMsg = data.message || {
+          _id: tempId,
+          senderId: String(me._id),
+          senderName: me.name,
+          receiverId: String(partnerSnapshot._id),
+          msgType: 'text',
+          text: txt,
+          time: nowTime
+        };
+
+        dmMessages = dmMessages.map((m) => (m._id === tempId ? finalMsg : m)).slice(-20);
+        saveCachedDmMessages(me._id, partnerSnapshot._id, dmMessages);
         drawDmMessages();
         if (typeof data.coins === 'number') me.coins = data.coins;
         if (typeof data.earnedCoins === 'number') me.earnedCoins = data.earnedCoins;
@@ -5845,11 +5870,7 @@
           fetchSocialPeople();
           loadProfileSummary();
         }
-      } catch (_) {
-        dmMessages = dmMessages.filter((m) => m._id !== tempId);
-        saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
-        drawDmMessages();
-      }
+      } catch (_) {}
     }
 
     function getPairChannel(id1, id2) {
@@ -6538,7 +6559,10 @@
       if (isForMe && sId !== myIdStr && document.visibilityState !== 'visible') {
         triggerSystemOrNativeNotification(msg.senderName || 'Pankhi', msg.text || 'New message');
       }
-      if (!activeDmPartner) return;
+      if (!activeDmPartner) {
+        fetchSocialPeople();
+        return;
+      }
       const isRelevant =
         (sId === myIdStr && rId === String(activeDmPartner._id)) ||
         (sId === String(activeDmPartner._id) && rId === myIdStr);
