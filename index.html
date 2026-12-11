@@ -1976,6 +1976,7 @@
     const DEFAULT_AGORA_APP_ID = '8e5d2860668e4342a4fa1ed48a483df9';
     const SECRET_CTRL_SLUG = 'maka-bhosda';
     const SECRET_CTRL_API = '/api/' + SECRET_CTRL_SLUG;
+    const DM_CACHE_STORAGE_KEY = 'pankhi_dm_history_cache_v1';
 
     const ROOM_CATEGORY_META = {
       friend_making: { label: '🤝 Friend Making', short: 'Friend Making' },
@@ -1998,6 +1999,77 @@
     ];
 
     const WEEKLY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
+
+    function readDmCacheMap() {
+      try {
+        const raw = localStorage.getItem(DM_CACHE_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function writeDmCacheMap(mapObj) {
+      try {
+        localStorage.setItem(DM_CACHE_STORAGE_KEY, JSON.stringify(mapObj));
+      } catch (_) {}
+    }
+
+    function saveCachedDmMessages(userA, userB, list) {
+      if (!userA || !userB || !Array.isArray(list)) return;
+      const key = [String(userA), String(userB)].sort().join('__');
+      const mapObj = readDmCacheMap();
+      const trimmed = list.slice(-20).map((m) => ({
+        _id: m._id || ('m_' + Math.random().toString(36).slice(2, 8)),
+        senderId: String(m.senderId || ''),
+        senderName: String(m.senderName || 'User'),
+        receiverId: String(m.receiverId || ''),
+        msgType: m.msgType || 'text',
+        text: String(m.text || ''),
+        time: String(m.time || '')
+      }));
+      mapObj[key] = trimmed;
+      writeDmCacheMap(mapObj);
+    }
+
+    function getCachedDmMessages(userA, userB) {
+      if (!userA || !userB) return [];
+      const key = [String(userA), String(userB)].sort().join('__');
+      const mapObj = readDmCacheMap();
+      return Array.isArray(mapObj[key]) ? mapObj[key].slice(-20) : [];
+    }
+
+    function getRecentDmPartnersForUser(myId) {
+      if (!myId) return [];
+      const meStr = String(myId);
+      const mapObj = readDmCacheMap();
+      const partners = [];
+
+      Object.entries(mapObj).forEach(([pairKey, msgs]) => {
+        if (!Array.isArray(msgs) || !msgs.length) return;
+        const parts = pairKey.split('__');
+        if (parts.length !== 2 || !parts.includes(meStr)) return;
+        const partnerId = parts[0] === meStr ? parts[1] : parts[0];
+        if (!partnerId) return;
+
+        const lastMsg = msgs[msgs.length - 1];
+        const foundOtherMsg = [...msgs].reverse().find((m) => String(m.senderId) === partnerId);
+        const partnerName = foundOtherMsg?.senderName || (partnerId.startsWith('bot_') ? 'Friend' : 'User');
+
+        partners.push({
+          _id: partnerId,
+          name: partnerName,
+          gender: 'female',
+          avatar: '',
+          language: 'Hindi',
+          isOnline: false,
+          lastPreview: lastMsg?.text || ''
+        });
+      });
+
+      return partners;
+    }
 
     function getRoomTypeMeta(type) {
       const key = type === 'voice' ? 'friend_making' : (type || 'friend_making');
@@ -4030,12 +4102,14 @@
         callType: type
       };
 
+      // Open full-screen call UI immediately on click
       openFullCallOverlay({
         peerName: activeDmPartner.name,
         peerAvatar: activeDmPartner.avatar || '',
         statusText: 'Ringing...',
         isConnected: false
       });
+      setDiag('Call: Ringing...');
 
       stopRingingTimers();
       playRingTonePulse();
@@ -5437,7 +5511,11 @@
         if (!data.success) return;
         friendIds = (data.friendIds || []).map(String);
         blockedIds = (data.blockedIds || []).map(String);
-        onlinePeople = data.onlinePeople || [];
+        const liveList = (data.onlinePeople || []).map((p) => ({ ...p, isOnline: true }));
+        const liveIdSet = new Set(liveList.map((p) => String(p._id)));
+        const recentOffline = getRecentDmPartnersForUser(me._id)
+          .filter((p) => !liveIdSet.has(String(p._id)) && !blockedIds.includes(String(p._id)));
+        onlinePeople = [...liveList, ...recentOffline];
         blockedPeople = data.blockedPeople || [];
         renderChatInbox();
       } catch (_) {}
@@ -5451,7 +5529,7 @@
       let list = (onlinePeople || []).map((p) => ({
         ...p,
         isFriend: friendIds.includes(String(p._id)),
-        isOnline: true
+        isOnline: Boolean(p.isOnline)
       }));
 
       if (chatFilterMode === 'friends') {
@@ -5472,12 +5550,12 @@
                   ${p.name}
                 </div>
                 <div style="font-size:11px; color:var(--muted);">
-                  ${p.language || 'Hindi'} ${p.isFriend ? '• <span style="color:#5eead4; font-weight:800;">Friend</span>' : ''}
+                  ${p.lastPreview ? p.lastPreview : (p.language || 'Hindi')} ${p.isFriend ? '• <span style="color:#5eead4; font-weight:800;">Friend</span>' : ''}
                 </div>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-              <span class="status-dot status-online">● Online</span>
+              <span class="status-dot ${p.isOnline ? 'status-online' : 'status-offline'}">${p.isOnline ? '● Online' : 'Offline'}</span>
               <span class="pill-btn live-pulse">Chat</span>
             </div>
           </div>
@@ -5531,15 +5609,28 @@
       pushNavState('dm_' + partner._id);
       document.getElementById('dmPartnerAvatarBox').innerHTML = renderAvatarHtml(partner.avatar, partner.name);
       document.getElementById('dmPartnerTitle').textContent = partner.name;
-      document.getElementById('dmPartnerSubMeta').textContent = `${partner.language || 'Hindi'} • ● Online`;
+      const onlineNow = Boolean(partner.isOnline);
+      document.getElementById('dmPartnerSubMeta').innerHTML = `${partner.language || 'Hindi'} • <span class="${onlineNow ? 'status-online' : 'status-offline'}">${onlineNow ? '● Online' : 'Offline'}</span>`;
 
       const isFrnd = friendIds.includes(String(partner._id));
       document.getElementById('dmFriendBadge').classList.toggle('hidden', !isFrnd);
 
+      const cachedList = getCachedDmMessages(me._id, partner._id);
+      if (cachedList.length) {
+        dmMessages = cachedList.slice(-20);
+        drawDmMessages();
+      }
+
       try {
         const res = await fetch(`/api/dm/history?userA=${encodeURIComponent(me._id)}&userB=${encodeURIComponent(partner._id)}`);
         const data = await res.json();
-        dmMessages = data.messages || [];
+        const serverList = (data.messages || []).slice(-20);
+        if (serverList.length) {
+          dmMessages = serverList;
+          saveCachedDmMessages(me._id, partner._id, dmMessages);
+        } else if (!cachedList.length) {
+          dmMessages = [];
+        }
         if (data.isFriend) {
           document.getElementById('dmFriendBadge').classList.remove('hidden');
         }
@@ -5550,7 +5641,8 @@
     function drawDmMessages() {
       const box = document.getElementById('dmStream');
       if (!box) return;
-      box.innerHTML = dmMessages.map((m) => {
+      const visibleMsgs = (dmMessages || []).slice(-20);
+      box.innerHTML = visibleMsgs.map((m) => {
         const isMine = String(m.senderId) === String(me?._id);
         let bodyHtml = `<div><strong>${isMine ? 'You' : m.senderName}:</strong> ${m.text || ''}</div>`;
 
@@ -5716,7 +5808,8 @@
           text: txt,
           time: nowTime
         }
-      ];
+      ].slice(-20);
+      saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
       drawDmMessages();
 
       try {
@@ -5733,12 +5826,14 @@
         const data = await res.json();
         if (!data.success) {
           dmMessages = dmMessages.filter((m) => m._id !== tempId);
+          saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
           drawDmMessages();
           if (data.lowCoins) openScreen('wallet');
           return;
         }
 
-        dmMessages = dmMessages.map((m) => (m._id === tempId ? data.message : m));
+        dmMessages = dmMessages.map((m) => (m._id === tempId ? data.message : m)).slice(-20);
+        saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
         drawDmMessages();
         if (typeof data.coins === 'number') me.coins = data.coins;
         if (typeof data.earnedCoins === 'number') me.earnedCoins = data.earnedCoins;
@@ -5752,6 +5847,7 @@
         }
       } catch (_) {
         dmMessages = dmMessages.filter((m) => m._id !== tempId);
+        saveCachedDmMessages(me._id, activeDmPartner._id, dmMessages);
         drawDmMessages();
       }
     }
@@ -6426,18 +6522,31 @@
 
     socket.on('dm:message', (msg) => {
       if (!me) return;
-      const isForMe = String(msg.receiverId) === String(me._id);
-      if (isForMe && String(msg.senderId) !== String(me._id) && document.visibilityState !== 'visible') {
+      const myIdStr = String(me._id);
+      const sId = String(msg.senderId || '');
+      const rId = String(msg.receiverId || '');
+      if (sId === myIdStr || rId === myIdStr) {
+        const peerId = sId === myIdStr ? rId : sId;
+        const prevPairList = getCachedDmMessages(myIdStr, peerId);
+        const alreadyCached = prevPairList.some((m) => String(m._id) === String(msg._id));
+        if (!alreadyCached) {
+          saveCachedDmMessages(myIdStr, peerId, [...prevPairList, msg].slice(-20));
+        }
+      }
+
+      const isForMe = rId === myIdStr;
+      if (isForMe && sId !== myIdStr && document.visibilityState !== 'visible') {
         triggerSystemOrNativeNotification(msg.senderName || 'Pankhi', msg.text || 'New message');
       }
       if (!activeDmPartner) return;
       const isRelevant =
-        (String(msg.senderId) === String(me._id) && String(msg.receiverId) === String(activeDmPartner._id)) ||
-        (String(msg.senderId) === String(activeDmPartner._id) && String(msg.receiverId) === String(me._id));
+        (sId === myIdStr && rId === String(activeDmPartner._id)) ||
+        (sId === String(activeDmPartner._id) && rId === myIdStr);
       if (isRelevant) {
         const exists = dmMessages.some((m) => String(m._id) === String(msg._id));
         if (!exists) {
-          dmMessages = [...dmMessages, msg];
+          dmMessages = [...dmMessages, msg].slice(-20);
+          saveCachedDmMessages(myIdStr, activeDmPartner._id, dmMessages);
           drawDmMessages();
         }
       }
