@@ -2042,7 +2042,7 @@
         gaming: 'Gaming',
         availableRooms: 'Available Rooms',
         noRoomsWaitMsg: 'All rooms are full or no room is live right now. Please wait for a new room or for a user to exit.',
-        seatLockNotice: '🔒 Take a seat first to hear room audio and chat.',
+        seatLockNotice: '🔒 Joining seat...',
         chatsHeading: 'Online & Chats',
         chatHintBanner: "Tap any user's DP to view profile. 4 messages each way = Friends!",
         chipAll: 'All',
@@ -2079,7 +2079,7 @@
         gaming: 'Gaming',
         availableRooms: 'उपलब्ध रूम्स',
         noRoomsWaitMsg: 'सभी रूम फुल हैं या अभी कोई रूम उपलब्ध नहीं है। नए रूम या किसी यूज़र के एग्ज़िट होने का इंतज़ार करें।',
-        seatLockNotice: '🔒 पहले सीट पर बैठें, तभी रूम की आवाज़ सुनाई देगी और चैट में लिख पाएंगे।',
+        seatLockNotice: '🔒 सीट जुड़ रही है...',
         chatsHeading: 'ऑनलाइन यूज़र्स व चैट',
         chatHintBanner: 'किसी भी यूज़र की DP पर क्लिक करके प्रोफ़ाइल देखें। 4–4 मैसेज होने पर Friend बनेंगे!',
         chipAll: 'सभी',
@@ -2116,7 +2116,7 @@
         gaming: 'Gaming',
         availableRooms: 'उपलब्ध रूम',
         noRoomsWaitMsg: 'सभे रूम फुल बा या अभी कवनो रूम उपलब्ध नइखे। नया रूम या केहू के निकले के इंतज़ार करीं।',
-        seatLockNotice: '🔒 पहिले सीट पर बइठीं, तबे आवाज सुनाई दी आ लिखाई।',
+        seatLockNotice: '🔒 सीट जुड़त बा...',
         chatsHeading: 'ऑनलाइन लोग आ चैट',
         chatHintBanner: 'कवनो यूज़र के DP पर क्लिक करीं, प्रोफ़ाइल खुली। 4–4 मैसेज पर Friend बनीं!',
         chipAll: 'सभे',
@@ -2153,7 +2153,7 @@
         gaming: 'Gaming',
         availableRooms: 'Available Rooms',
         noRoomsWaitMsg: 'Sabhi room full hain ya abhi koi room available nahi hai. Naye room ya kisi user ke exit hone ka wait karein.',
-        seatLockNotice: '🔒 Pehle seat par baithein, tabhi room audio aur chat chalegi.',
+        seatLockNotice: '🔒 Seat mil rahi hai...',
         chatsHeading: 'Online & Chats',
         chatHintBanner: 'Kisi bhi user ki DP par click karke profile dekhein. 4–4 messages = Friends!',
         chipAll: 'All',
@@ -2363,6 +2363,7 @@
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
     let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl);
+    let autoSeatAttemptedRoomId = '';
     let room = {
       roomId: 'pankhi-main-room',
       roomType: 'friend_making',
@@ -2416,6 +2417,7 @@
     let agoraLocalAudioTrack = null;
     let activeAgoraChannel = null;
     let joiningAgoraChannel = null;
+    const remoteAudioTracksMap = new Map();
 
     let appConfig = {
       freeMode: false,
@@ -3215,6 +3217,7 @@
       stopRoomMusicAudio();
       applyMusicDuckingState(false);
       currentRoomId = nextRoomId;
+      autoSeatAttemptedRoomId = '';
       activeSpeakersMap.clear();
       lastBroadcastSpeaking = false;
       room = {
@@ -3510,6 +3513,13 @@
       }
     }
 
+    function stopAndClearRemoteAudioTracks() {
+      remoteAudioTracksMap.forEach((tr) => {
+        try { tr.stop(); } catch (_) {}
+      });
+      remoteAudioTracksMap.clear();
+    }
+
     async function ensureAgoraClient() {
       if (typeof AgoraRTC === 'undefined') {
         showToast('Agora SDK failed to load');
@@ -3530,6 +3540,12 @@
           try {
             await agoraClient.subscribe(user, mediaType);
             if (mediaType === 'audio' && user.audioTrack) {
+              const uidKey = String(user.uid || '');
+              const prevTrack = remoteAudioTracksMap.get(uidKey);
+              if (prevTrack && prevTrack !== user.audioTrack) {
+                try { prevTrack.stop(); } catch (_) {}
+              }
+              remoteAudioTracksMap.set(uidKey, user.audioTrack);
               user.audioTrack.play();
               setDiag('Agora Audio: PLAYING ✅');
             }
@@ -3537,8 +3553,16 @@
         });
 
         agoraClient.on('user-unpublished', (user, mediaType) => {
-          if (mediaType === 'audio' && user.audioTrack) {
-            try { user.audioTrack.stop(); } catch (_) {}
+          if (mediaType === 'audio') {
+            const uidKey = String(user.uid || '');
+            const prevTrack = remoteAudioTracksMap.get(uidKey);
+            if (prevTrack) {
+              try { prevTrack.stop(); } catch (_) {}
+              remoteAudioTracksMap.delete(uidKey);
+            }
+            if (user.audioTrack) {
+              try { user.audioTrack.stop(); } catch (_) {}
+            }
           }
         });
       }
@@ -3576,7 +3600,8 @@
           agoraLocalAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
             AEC: true,
             ANS: true,
-            AGC: true
+            AGC: true,
+            encoderConfig: 'speech_low_quality'
           });
         }
         await agoraLocalAudioTrack.setMuted(!micEnabled);
@@ -3600,6 +3625,7 @@
 
     async function leaveAudioChannel() {
       stopLocalSpeakerMonitor();
+      stopAndClearRemoteAudioTracks();
       joiningAgoraChannel = null;
       activeAgoraChannel = null;
       try {
@@ -4871,6 +4897,21 @@
       }
     }
 
+    function maybeAutoSeatMemberOnEnter() {
+      if (!me || !activeRoomOpened || !currentRoomId || me.gender === 'female') return;
+      if (amISeatedInCurrentRoom()) return;
+      const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
+      if (rType === 'rj') return;
+      if (!(room.hostSeats || []).some(Boolean)) return;
+      if (autoSeatAttemptedRoomId === currentRoomId) return;
+
+      const freeIdx = (room.seats || []).findIndex((s) => !s);
+      if (freeIdx < 0) return;
+
+      autoSeatAttemptedRoomId = currentRoomId;
+      seatSelfOnMemberOptimistic(freeIdx);
+    }
+
     function drawRoom() {
       if (!activeRoomOpened) return;
       document.getElementById('roomLobbyContainer')?.classList.add('hidden');
@@ -5955,6 +5996,7 @@
       if (state.roomId === currentRoomId) {
         room = state;
         drawRoom();
+        maybeAutoSeatMemberOnEnter();
         if (amISeatedInCurrentRoom() && activeAgoraChannel !== sanitizeAgoraChannelName('audio_' + currentRoomId)) {
           await joinAudioChannel('audio_' + currentRoomId);
         }
