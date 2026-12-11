@@ -34,7 +34,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.4';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.11.5';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -251,6 +251,7 @@ const BOT_FEMALE_PROFILES = [
     language: 'Hindi',
     isOnline: true,
     isBot: true,
+    likesCount: 24,
     giftsSentCount: 4,
     giftsReceivedCount: 18,
     giftCountsReceived: { chappal: 1, gulab: 8, chocolate: 5, dil: 3, ring: 1 },
@@ -272,6 +273,7 @@ const BOT_FEMALE_PROFILES = [
     language: 'Hinglish',
     isOnline: true,
     isBot: true,
+    likesCount: 39,
     giftsSentCount: 7,
     giftsReceivedCount: 25,
     giftCountsReceived: { chappal: 2, gulab: 11, chocolate: 6, dil: 4, ring: 2 },
@@ -293,6 +295,7 @@ const BOT_FEMALE_PROFILES = [
     language: 'Hindi',
     isOnline: true,
     isBot: true,
+    likesCount: 19,
     giftsSentCount: 2,
     giftsReceivedCount: 14,
     giftCountsReceived: { chappal: 0, gulab: 7, chocolate: 4, dil: 2, ring: 1 },
@@ -386,6 +389,7 @@ const userSchema = new mongoose.Schema({
   voiceScore: { type: Number, default: 0 },
   coins: { type: Number, default: INITIAL_FREE_COINS },
   earnedCoins: { type: Number, default: 0 },
+  likedBy: [{ type: String }],
   giftsSentCount: { type: Number, default: 0 },
   giftsReceivedCount: { type: Number, default: 0 },
   giftCountsReceived: { type: giftBreakdownSchema, default: () => ({}) },
@@ -703,8 +707,6 @@ async function checkAndPromoteFriendship(userAId, userBId) {
   return false;
 }
 
-// ================= ROOM & AUDIO STATE MANAGEMENT =================
-
 const VALID_ROOM_TYPES = ['friend_making', 'love', 'breakup', 'rj'];
 
 function normalizeRoomType(rawType) {
@@ -769,9 +771,6 @@ function canControlMusicInRoom(r, userId) {
   if (!r || !userId) return false;
   const p = findParticipantInRoom(r, userId);
   if (!p) return false;
-  if (r.roomType === 'rj') {
-    return p.seatType === 'host';
-  }
   return p.seatType === 'host';
 }
 
@@ -1054,6 +1053,7 @@ app.get('/api/user/profile', async (req, res) => {
     if (bot) {
       const viewerDoc = viewerId && !viewerId.startsWith('bot_') ? await User.findById(viewerId) : null;
       const isFollowing = Boolean(viewerDoc && (viewerDoc.following || []).includes(String(bot._id)));
+      const isLiked = Boolean(viewerDoc && (viewerDoc.following || []).includes('like_' + String(bot._id)));
       return res.json({
         success: true,
         profile: {
@@ -1064,6 +1064,8 @@ app.get('/api/user/profile', async (req, res) => {
           avatar: '',
           language: bot.language,
           isOnline: true,
+          likesCount: Number(bot.likesCount || 0) + (isLiked ? 1 : 0),
+          isLiked,
           followersCount: bot.followersCount + (isFollowing ? 1 : 0),
           followingCount: bot.followingCount,
           followersList: [],
@@ -1086,6 +1088,8 @@ app.get('/api/user/profile', async (req, res) => {
 
     const viewerDoc = viewerId && !viewerId.startsWith('bot_') ? await User.findById(viewerId) : null;
     const isFollowing = Boolean(viewerDoc && (viewerDoc.following || []).includes(String(targetUser._id)));
+    const likedList = (targetUser.likedBy || []).map(String);
+    const isLiked = Boolean(viewerId && likedList.includes(viewerId));
 
     res.json({
       success: true,
@@ -1097,6 +1101,8 @@ app.get('/api/user/profile', async (req, res) => {
         avatar: targetUser.avatar || '',
         language: targetUser.language || 'Hindi',
         isOnline: Boolean(targetUser.isOnline),
+        likesCount: likedList.length,
+        isLiked,
         followersCount: followerDocs.length,
         followingCount: followingDocs.length,
         followersList: followerDocs,
@@ -1106,6 +1112,59 @@ app.get('/api/user/profile', async (req, res) => {
         giftCountsReceived: targetUser.giftCountsReceived || { chappal: 0, gulab: 0, chocolate: 0, dil: 0, ring: 0 },
         isFollowing
       }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/user/like', async (req, res) => {
+  try {
+    const viewerId = String(req.body?.viewerId || '').trim();
+    const targetId = String(req.body?.targetUserId || '').trim();
+    if (!viewerId || !targetId) {
+      return res.status(400).json({ error: 'Invalid like request' });
+    }
+
+    const bot = getBotProfileById(targetId);
+    if (bot) {
+      const viewer = await User.findById(viewerId);
+      const marker = 'like_' + String(bot._id);
+      let isLiked = false;
+      if (viewer) {
+        const has = (viewer.following || []).includes(marker);
+        if (has) {
+          viewer.following = (viewer.following || []).filter((x) => x !== marker);
+          isLiked = false;
+        } else {
+          viewer.following = [...(viewer.following || []), marker];
+          isLiked = true;
+        }
+        await viewer.save();
+      }
+      return res.json({
+        success: true,
+        isLiked,
+        likesCount: Number(bot.likesCount || 0) + (isLiked ? 1 : 0)
+      });
+    }
+
+    const targetUser = await User.findById(targetId);
+    if (!targetUser) return res.status(404).json({ error: 'User not found' });
+
+    const currentLiked = (targetUser.likedBy || []).map(String);
+    const alreadyLiked = currentLiked.includes(viewerId);
+    if (alreadyLiked) {
+      targetUser.likedBy = currentLiked.filter((id) => id !== viewerId);
+    } else {
+      targetUser.likedBy = [...currentLiked, viewerId];
+    }
+    await targetUser.save();
+
+    res.json({
+      success: true,
+      isLiked: !alreadyLiked,
+      likesCount: (targetUser.likedBy || []).length
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1132,7 +1191,7 @@ app.post('/api/user/follow', async (req, res) => {
     await viewer.save();
 
     let followersCount = 0;
-    const followingCount = (viewer.following || []).length;
+    const followingCount = (viewer.following || []).filter((x) => !String(x).startsWith('like_')).length;
 
     const bot = getBotProfileById(targetId);
     if (bot) {
@@ -1665,7 +1724,7 @@ app.post('/api/room/gift', async (req, res) => {
       senderName: gift.id === 'chappal' ? '🩴 Chappal' : '🎁 Gift',
       gender: 'system',
       text: gift.id === 'chappal'
-        ? `🩴 ${sender.name} ने ${targetName} को चप्पल मारी (${gift.coins} Coins)!`
+        ? `🩴 ${sender.name} ने ${targetName} को 4 बार चप्पल मारी (${gift.coins} Coins)!`
         : `🎉 ${sender.name} ने ${targetName} को ${gift.emoji} ${gift.name} (${gift.coins} Coins) भेजा!`,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
