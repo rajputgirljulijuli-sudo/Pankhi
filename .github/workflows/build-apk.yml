@@ -113,7 +113,6 @@ jobs:
           }
           EOF
 
-          # Generate ~4 MB of static asset data so APK stays around ~6.5 MB like previous build
           head -c 4194304 /dev/zero | tr '\0' 'A' > pankhi-real-app/app/src/main/assets/pankhi_theme_bundle.dat
 
           cat << 'EOF' > pankhi-real-app/app/src/main/res/drawable/ic_pankhi_bg.xml
@@ -686,7 +685,9 @@ jobs:
           gradle assembleRelease --no-daemon
 
           mkdir -p ../release_out
-          cp app/build/outputs/apk/release/app-release-unsigned.apk ../release_out/Pankhi-Latest.apk
+          BUILT_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          test -n "$BUILT_APK"
+          cp "$BUILT_APK" ../release_out/Pankhi-Latest.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
