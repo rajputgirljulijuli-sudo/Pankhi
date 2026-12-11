@@ -2352,7 +2352,8 @@ app.get('/api/dm/history', async (req, res) => {
       io.to('user_' + partnerStr).emit('dm:read', { pairKey, readerId: viewerStr, senderId: partnerStr });
     }
 
-    const docs = await DirectMessage.find({ pairKey }).sort({ createdAt: 1 }).limit(60);
+    const latestDocs = await DirectMessage.find({ pairKey }).sort({ createdAt: -1 }).limit(20);
+    const docs = latestDocs.reverse();
 
     let isFriend = false;
     if (!partnerStr.startsWith('bot_')) {
