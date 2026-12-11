@@ -574,7 +574,7 @@
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      background: rgba(6, 16, 21, 0.52);
+      background: rgba(6, 16, 21, 0.56);
       backdrop-filter: blur(1px);
       display: flex;
       flex-direction: column;
@@ -582,13 +582,27 @@
       justify-content: center;
       z-index: 9;
       pointer-events: none;
-      animation: expressionPop 1.2s ease forwards;
+      animation: expressionPop 1.4s ease forwards;
     }
 
     .dp-expression-emoji {
-      font-size: 36px;
+      font-size: 38px;
       line-height: 1;
       filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+    }
+
+    .buzzing-fly-badge {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 16px;
+      animation: flyBuzzMove 0.45s infinite alternate ease-in-out;
+    }
+
+    @keyframes flyBuzzMove {
+      0% { transform: translate(0, 0) rotate(-12deg); }
+      50% { transform: translate(-5px, -4px) rotate(10deg); }
+      100% { transform: translate(4px, 3px) rotate(-8deg); }
     }
 
     .dp-expression-tag {
@@ -696,7 +710,7 @@
 
     .gifts-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 5px;
       margin-bottom: 6px;
     }
@@ -723,7 +737,7 @@
 
     .gift-breakdown-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 5px;
       margin-top: 8px;
     }
@@ -1198,7 +1212,6 @@
   <div id="toastBanner" class="toast-banner hidden"></div>
   <audio id="roomMusicAudioEl" preload="auto" playsinline style="display:none;"></audio>
 
-  <!-- Full-Page User Profile View on DP Click -->
   <div id="userProfileModal" class="full-page-overlay hidden">
     <div style="max-width:480px; margin:0 auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -1262,7 +1275,6 @@
     </div>
   </div>
 
-  <!-- Full-Screen Direct Message Chat -->
   <div id="personalChatPanel" class="full-dm-overlay hidden">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--border);">
       <div style="display:flex; align-items:center; gap:8px; min-width:0;">
@@ -1526,7 +1538,6 @@
         </div>
       </div>
 
-      <!-- Compact Single-Screen Active Room Stage -->
       <div class="panel hidden" id="activeRoomStagePanel">
         <div class="panel-title" style="margin-bottom:6px;">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -1608,10 +1619,13 @@
         </div>
 
         <div style="font-size:10px; font-weight:800; color:#fcd34d; margin-bottom:4px;" id="giftTitleLabel">
-          🎁 Send Gift / Chappal
+          🎁 Send Gift / Throw
         </div>
         <div class="gifts-grid">
           <button type="button" class="gift-btn chappal-btn" onclick="sendGiftToHost('chappal')"><span>🩴</span><span>Chappal</span><span>5c</span></button>
+          <button type="button" class="gift-btn chappal-btn" onclick="sendGiftToHost('anda')"><span>🥚</span><span>Anda</span><span>5c</span></button>
+          <button type="button" class="gift-btn chappal-btn" onclick="sendGiftToHost('tamatar')"><span>🍅</span><span>Tamatar</span><span>5c</span></button>
+          <button type="button" class="gift-btn chappal-btn" onclick="sendGiftToHost('potty')"><span>💩</span><span>Potty</span><span>10c</span></button>
           <button type="button" class="gift-btn" onclick="sendGiftToHost('gulab')"><span>🌹</span><span>Gulab</span><span>10c</span></button>
           <button type="button" class="gift-btn" onclick="sendGiftToHost('chocolate')"><span>🍫</span><span>Choco</span><span>20c</span></button>
           <button type="button" class="gift-btn" onclick="sendGiftToHost('dil')"><span>💖</span><span>Dil</span><span>50c</span></button>
@@ -1629,7 +1643,7 @@
         <div class="chat-stream" id="chatStream"></div>
 
         <div id="roomSeatLockNotice" class="seat-lock-banner">
-          🔒 Take a seat first to hear room audio and chat.
+          🔒 Joining seat...
         </div>
         <div class="chat-form hidden" id="roomChatFormBox">
           <input type="text" id="chatInput" placeholder="Write in room..." style="padding:8px 11px; font-size:12px;" onkeydown="if(event.key==='Enter') sendChat()" />
@@ -1954,6 +1968,9 @@
 
     const GIFT_DISPLAY_ITEMS = [
       { id: 'chappal', emoji: '🩴', label: 'Chappal', coins: 5 },
+      { id: 'anda', emoji: '🥚', label: 'Anda', coins: 5 },
+      { id: 'tamatar', emoji: '🍅', label: 'Tamatar', coins: 5 },
+      { id: 'potty', emoji: '💩', label: 'Potty', coins: 10 },
       { id: 'gulab', emoji: '🌹', label: 'Gulab', coins: 10 },
       { id: 'chocolate', emoji: '🍫', label: 'Choco', coins: 20 },
       { id: 'dil', emoji: '💖', label: 'Dil', coins: 50 },
@@ -2188,6 +2205,27 @@
         return `${emoji} ${sender} slapped ${target}`;
       }
 
+      if (g.giftId === 'anda') {
+        if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} पर अंडा फोड़ा`;
+        if (currentAppLang === 'bho') return `${emoji} ${sender} ${target} पर अंडा फोड़लें`;
+        if (currentAppLang === 'hinglish') return `${emoji} ${sender} ne ${target} par anda phoda`;
+        return `${emoji} ${sender} threw an egg at ${target}`;
+      }
+
+      if (g.giftId === 'tamatar') {
+        if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} पर टमाटर फेंका`;
+        if (currentAppLang === 'bho') return `${emoji} ${sender} ${target} पर टमाटर फेकलें`;
+        if (currentAppLang === 'hinglish') return `${emoji} ${sender} ne ${target} par tamatar fenka`;
+        return `${emoji} ${sender} threw a tomato at ${target}`;
+      }
+
+      if (g.giftId === 'potty') {
+        if (currentAppLang === 'hi') return `${emoji}🪰 ${sender} ने ${target} पर पॉटी फेंकी`;
+        if (currentAppLang === 'bho') return `${emoji}🪰 ${sender} ${target} पर पॉटी फेकलें`;
+        if (currentAppLang === 'hinglish') return `${emoji}🪰 ${sender} ne ${target} par potty fenki`;
+        return `${emoji}🪰 ${sender} threw potty at ${target}`;
+      }
+
       if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} को ${itemName} भेजा`;
       if (currentAppLang === 'bho') return `${emoji} ${sender} ${target} के ${itemName} भेजले`;
       if (currentAppLang === 'hinglish') return `${emoji} ${sender} ne ${target} ko ${itemName} bheja`;
@@ -2334,6 +2372,7 @@
 
     const myDeviceId = getOrCreateDeviceId();
     const SESSION_KEY = 'pankhi_saved_session_v1';
+    const CACHED_USER_KEY = 'pankhi_cached_user_v1';
 
     let me = null;
     let pendingAvatarData = '';
@@ -2455,6 +2494,39 @@
           return;
         }
 
+        if (giftId === 'anda' || giftId === 'tamatar') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(giftId === 'anda' ? 320 : 210, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(55, ctx.currentTime + 0.18);
+          gain.gain.setValueAtTime(0.22, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.21);
+          setTimeout(() => ctx.close().catch(() => {}), 350);
+          return;
+        }
+
+        if (giftId === 'potty') {
+          [0, 0.12, 0.24, 0.36, 0.48].forEach((offsetSec) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(195 + (offsetSec * 90), ctx.currentTime + offsetSec);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime + offsetSec);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offsetSec + 0.08);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + offsetSec);
+            osc.stop(ctx.currentTime + offsetSec + 0.09);
+          });
+          setTimeout(() => ctx.close().catch(() => {}), 700);
+          return;
+        }
+
         const notesMap = {
           gulab: [523.25, 659.25, 783.99],
           chocolate: [440, 554.37, 659.25, 880],
@@ -2571,8 +2643,8 @@
         const val = Number(countsObj?.[item.id] || 0);
         return `
           <div class="gift-mini-card">
-            <div style="font-size:15px;">${item.emoji}</div>
-            <div style="color:#fcd34d; font-size:12px;">${val}</div>
+            <div style="font-size:14px;">${item.emoji}</div>
+            <div style="color:#fcd34d; font-size:11px;">${val}</div>
             <div style="color:var(--muted);">${item.label}</div>
           </div>
         `;
@@ -3430,6 +3502,7 @@
               const data = await res.json();
               if (data.success) {
                 me = data.user;
+                localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me));
                 refreshHeader();
                 loadProfileSummary();
                 showToast('DP updated');
@@ -4126,6 +4199,7 @@
             me.giftCountsReceived = data.giftCountsReceived || me.giftCountsReceived;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
+            localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me));
             refreshHeader();
             syncCreateRoomButtonVisibility();
           }
@@ -4195,6 +4269,7 @@
     async function completeLoginSuccess(userData, isFreeMode, isNewSignup) {
       me = userData;
       freeMode = Boolean(isFreeMode);
+      try { localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me)); } catch (_) {}
 
       if (userData.preferredLanguage) {
         applyLanguage(userData.preferredLanguage);
@@ -4311,6 +4386,17 @@
         const saved = JSON.parse(raw);
         if (!saved?.phone || !saved?.password) return;
 
+        // Immediately enter logged-in UI from cached user if available so login screen never flashes
+        const cachedRaw = localStorage.getItem(CACHED_USER_KEY);
+        if (cachedRaw) {
+          try {
+            const cachedUser = JSON.parse(cachedRaw);
+            if (cachedUser && cachedUser._id) {
+              await completeLoginSuccess(cachedUser, freeMode, false);
+            }
+          } catch (_) {}
+        }
+
         const res = await fetch('/api/auth/enter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -4323,6 +4409,11 @@
         const data = await res.json();
         if (data.success && data.user) {
           await completeLoginSuccess(data.user, data.freeMode, false);
+        } else if (data.blockedByDevice) {
+          localStorage.removeItem(SESSION_KEY);
+          localStorage.removeItem(CACHED_USER_KEY);
+          await logoutUser();
+          showDeviceLockAlert(data.error, data.whatsappNumber);
         }
       } catch (_) {}
     }
@@ -4336,6 +4427,7 @@
       if (musicTickerTimer) clearInterval(musicTickerTimer);
       const oldId = me?._id;
       localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(CACHED_USER_KEY);
       me = null;
       activeRoomOpened = false;
       resetRoomClientState('');
@@ -4746,9 +4838,16 @@
       }, 950);
     }
 
-    function showExpressionOnTargetDp({ targetSeatType, targetSeatIndex, targetUserId, emoji, fromName, repeatCount = 1 }) {
+    function showExpressionOnTargetDp({ targetSeatType, targetSeatIndex, targetUserId, giftId, emoji, fromName, repeatCount = 1 }) {
       const targetEl = getSeatDomElement(targetSeatType, targetSeatIndex, targetUserId);
       if (!targetEl) return;
+
+      const isPotty = giftId === 'potty';
+      const displayEmoji =
+        giftId === 'anda' ? '🍳'
+        : giftId === 'tamatar' ? '🍅💥'
+        : giftId === 'potty' ? '💩'
+        : (emoji || '🎁');
 
       const count = Math.max(1, Math.min(4, Number(repeatCount) || 1));
       for (let idx = 0; idx < count; idx++) {
@@ -4759,14 +4858,15 @@
           const overlay = document.createElement('div');
           overlay.className = 'dp-expression-overlay';
           overlay.innerHTML = `
-            <div class="dp-expression-emoji">${emoji}</div>
+            ${isPotty ? '<span class="buzzing-fly-badge">🪰</span>' : ''}
+            <div class="dp-expression-emoji">${displayEmoji}</div>
             ${fromName ? `<div class="dp-expression-tag">${fromName}</div>` : ''}
           `;
           targetEl.appendChild(overlay);
 
           setTimeout(() => {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-          }, 900);
+          }, isPotty ? 1450 : 900);
         }, idx * 220);
       }
     }
@@ -5984,6 +6084,7 @@
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
       drawRoom();
+      maybeAutoSeatMemberOnEnter();
       if (amISeatedInCurrentRoom()) {
         await joinAudioChannel('audio_' + currentRoomId);
         if (me?.gender === 'female') startFemaleHostBilling();
@@ -6089,6 +6190,7 @@
         targetSeatType: g.toSeatType,
         targetSeatIndex: g.toSeatIndex,
         targetUserId: g.toUserId,
+        giftId: g.giftId,
         emoji: g.emoji || '🎁',
         fromName: g.fromName || '',
         repeatCount: g.giftId === 'chappal' ? 4 : 1
@@ -6181,10 +6283,10 @@
     }
 
     (async () => {
-      await fetchPublicConfig();
       if (!(incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl)) {
         await tryAutoLoginOnLoad();
       }
+      await fetchPublicConfig();
     })();
   </script>
 </body>
