@@ -513,8 +513,8 @@
 
     .speaking-active {
       border-color: #22c55e !important;
-      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.45), 0 0 14px rgba(34, 197, 94, 0.35) !important;
-      animation: speakerPulse 1s infinite alternate;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.55), 0 0 16px rgba(34, 197, 94, 0.45) !important;
+      animation: speakerPulse 0.9s infinite alternate;
     }
 
     @keyframes speakerPulse {
@@ -525,20 +525,23 @@
     .mic-indicator-pill {
       display: inline-flex;
       align-items: center;
-      gap: 2px;
-      font-size: 8px;
+      justify-content: center;
+      width: 24px;
+      height: 18px;
+      font-size: 10px;
       font-weight: 800;
-      padding: 1px 5px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.35);
       color: #cbd5e1;
+      transition: all 0.15s ease;
     }
 
     .mic-indicator-pill.speaking {
-      background: rgba(34, 197, 94, 0.24);
+      background: rgba(34, 197, 94, 0.32);
       border-color: #22c55e;
       color: #86efac;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.75);
     }
 
     .mic-indicator-pill.muted {
@@ -1532,7 +1535,7 @@
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button type="button" class="pill-btn" id="btnRoomLink" onclick="shareCurrentRoomLink()">🔗 Link</button>
-            <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()" title="Exit Room">⏻</button>
+            <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()">Exit</button>
           </div>
         </div>
 
@@ -4932,12 +4935,12 @@
         card.setAttribute('data-host-slot', String(hIdx));
         if (h) {
           card.setAttribute('data-uid-slot', String(h.userId));
-          const micLabel = !h.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
+          const micIcon = !h.micOn ? '🔇' : '🎤';
           const micCls = !h.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
           card.innerHTML = `
             <div class="mini-avatar" data-dp-click="${h.userId}">${renderAvatarHtml(h.avatar, h.name)}</div>
             <div class="seat-title">${h.name}</div>
-            <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
+            <span class="mic-indicator-pill ${micCls}">${micIcon}</span>
             <span class="timer-badge" data-joined-at="${h.joinedAt || 0}">⏱️ ${formatStayTimer(h.joinedAt)}</span>
             <div class="seat-sub">${String(h.userId) === String(me?._id) ? 'Exit Host' : 'Host #' + (hIdx + 1)}</div>
           `;
@@ -4987,12 +4990,12 @@
         if (seat) {
           cell.setAttribute('data-uid-slot', String(seat.userId));
           const isMeSeat = String(seat.userId) === String(me?._id);
-          const micLabel = !seat.micOn ? '🔇 Mute' : (isSpeaking ? '🎤 बोल रहे हैं' : '🎤 Mic');
+          const micIcon = !seat.micOn ? '🔇' : '🎤';
           const micCls = !seat.micOn ? 'muted' : (isSpeaking ? 'speaking' : '');
           cell.innerHTML = `
             <div class="mini-avatar" style="width:30px;height:30px;font-size:12px;" data-dp-click="${seat.userId}">${renderAvatarHtml(seat.avatar, seat.name)}</div>
             <div class="seat-title">${seat.name}</div>
-            <span class="mic-indicator-pill ${micCls}">${micLabel}</span>
+            <span class="mic-indicator-pill ${micCls}">${micIcon}</span>
             <span class="timer-badge" data-joined-at="${seat.joinedAt || 0}">⏱️ ${formatStayTimer(seat.joinedAt)}</span>
           `;
 
@@ -5972,7 +5975,7 @@
         const pill = slotEl.querySelector('.mic-indicator-pill');
         if (pill && !pill.classList.contains('muted')) {
           pill.classList.toggle('speaking', Boolean(speaking));
-          pill.textContent = speaking ? '🎤 बोल रहे हैं' : '🎤 Mic';
+          pill.textContent = '🎤';
         }
       }
     });
