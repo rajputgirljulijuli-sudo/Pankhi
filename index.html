@@ -174,6 +174,11 @@
       background: rgba(20, 184, 166, 0.18);
     }
 
+    .hub-card.founder-card {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(20, 184, 166, 0.1));
+    }
+
     .hub-card.coming-soon {
       opacity: 0.85;
     }
@@ -432,6 +437,10 @@
       margin-top: 5px;
     }
 
+    .host-2-grid.single-host {
+      grid-template-columns: 1fr;
+    }
+
     .host-seat-card {
       position: relative;
       padding: 6px 5px;
@@ -487,6 +496,10 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 8px;
+    }
+
+    .seats-6.single-member {
+      grid-template-columns: 1fr;
     }
 
     .seat-slot {
@@ -1125,9 +1138,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 20px;
+      gap: 16px;
       width: 100%;
-      max-width: 360px;
+      max-width: 380px;
     }
 
     .call-circle-btn {
@@ -1215,7 +1228,7 @@
   <div id="userProfileModal" class="full-page-overlay hidden">
     <div style="max-width:480px; margin:0 auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <button type="button" class="pill-btn" style="padding:8px 14px; font-size:12px;" onclick="closeUserProfileModal()">← Back</button>
+        <button type="button" class="pill-btn" style="padding:8px 14px; font-size:12px;" onclick="closeUserProfileModal(true)">← Back</button>
         <span class="friend-badge" id="modalProfileRoleBadge">Member</span>
       </div>
 
@@ -1278,7 +1291,7 @@
   <div id="personalChatPanel" class="full-dm-overlay hidden">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--border);">
       <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-        <button type="button" class="pill-btn" onclick="closeDmChat()">←</button>
+        <button type="button" class="pill-btn" onclick="returnToDashboardFromDm(true)">←</button>
         <div class="mini-avatar" id="dmPartnerAvatarBox" style="width:36px;height:36px;font-size:14px;" onclick="openUserProfileModal(activeDmPartner?._id)">P</div>
         <div style="min-width:0;">
           <div id="dmPartnerTitle" style="font-size:15px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" onclick="openUserProfileModal(activeDmPartner?._id)">User</div>
@@ -1308,10 +1321,11 @@
   <div id="browserApkGatePanel" class="wrap hidden">
     <div class="panel" style="text-align:center; margin-top:24px;">
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
-      <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Pankhi APK Required</div>
+      <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Open Room in Pankhi App</div>
       <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
-        Room links open inside the Pankhi Android app. Download Pankhi-Latest.apk below to continue.
+        अगर आपके फ़ोन में Pankhi ऐप इंस्टॉल है तो नीचे <strong>Open in App</strong> दबाएं, वरना पहले ऐप डाउनलोड करें।
       </div>
+      <button type="button" class="cta-btn" style="margin-bottom:10px; background:linear-gradient(135deg, #22c55e, #0d9488);" onclick="tryOpenInstalledPankhiApp()">🚀 Open in Pankhi App</button>
       <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px;" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
       <button type="button" class="pill-btn" onclick="copyApkDownloadLink()">📋 Copy APK Link</button>
     </div>
@@ -1336,6 +1350,7 @@
 
     <div class="call-controls-bar">
       <button type="button" class="call-circle-btn" id="fullCallMicBtn" onclick="toggleCallMic()">🎤</button>
+      <button type="button" class="call-circle-btn" title="Audio Refresh" onclick="refreshLiveAudioSession()">🔄</button>
       <button type="button" class="call-circle-btn end-call" onclick="hangupPrivateCall()">📵</button>
     </div>
   </div>
@@ -1482,7 +1497,7 @@
             <button type="button" class="hub-card" id="hubVoiceBtn" onclick="selectHubMode('voice')">
               <span style="font-size:20px;">🎙️</span>
               <span style="font-size:12px; font-weight:900;" id="modeVoiceTitle">Voice Rooms</span>
-              <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Friend • Love • Breakup</span>
+              <span style="font-size:10px; color:#86efac;" id="modeVoiceSub">Friend • Love • Private (2)</span>
             </button>
 
             <button type="button" class="hub-card" id="hubRjBtn" onclick="selectHubMode('rj')">
@@ -1491,16 +1506,16 @@
               <span style="font-size:10px; color:#5eead4;" id="modeRjSub">RJ & Requests</span>
             </button>
 
+            <button type="button" class="hub-card founder-card" id="hubFounderBtn" onclick="selectRoom('pankhi-founders-room')">
+              <span style="font-size:20px;">👑</span>
+              <span style="font-size:12px; font-weight:900; color:#fcd34d;">Founders Room</span>
+              <span style="font-size:10px; color:#fde68a;">Founder List Only</span>
+            </button>
+
             <button type="button" class="hub-card coming-soon" id="hubVideoBtn" onclick="selectHubMode('video')">
               <span style="font-size:20px;">📹</span>
               <span style="font-size:12px; font-weight:900;" id="modeVideoTitle">Video Call</span>
               <span class="soon-tag" id="soonTagVideo">Coming Soon</span>
-            </button>
-
-            <button type="button" class="hub-card coming-soon" id="hubGamingBtn" onclick="selectHubMode('gaming')">
-              <span style="font-size:20px;">🎮</span>
-              <span style="font-size:12px; font-weight:900;" id="modeGamingTitle">Gaming</span>
-              <span class="soon-tag" id="soonTagGaming">Coming Soon</span>
             </button>
           </div>
 
@@ -1520,6 +1535,7 @@
               <button type="button" class="filter-chip" id="rtChipFriend" onclick="setRoomCategoryFilter('friend_making')">🤝 Friend Making</button>
               <button type="button" class="filter-chip" id="rtChipLove" onclick="setRoomCategoryFilter('love')">❤️ Love</button>
               <button type="button" class="filter-chip" id="rtChipBreakup" onclick="setRoomCategoryFilter('breakup')">💔 Break-up</button>
+              <button type="button" class="filter-chip" id="rtChipPrivate" onclick="setRoomCategoryFilter('private')">🔒 Private (2)</button>
             </div>
 
             <div class="live-rooms-list" id="liveRoomsList"></div>
@@ -1529,6 +1545,7 @@
                 <option value="friend_making">🤝 Friend Making</option>
                 <option value="love">❤️ Love Room</option>
                 <option value="breakup">💔 Break-up Room</option>
+                <option value="private">🔒 Private Voice (2 Seats)</option>
                 <option value="rj">🎧 RJ Room</option>
               </select>
               <input type="text" id="newRoomTitleInp" placeholder="New room name..." style="flex:1; min-width:140px; padding:10px 12px; font-size:13px;" />
@@ -1544,7 +1561,8 @@
             <span id="roomHeading">Voice Room</span>
             <span class="friend-badge" id="roomCategoryBadge">🤝 Friend Making</span>
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="pill-btn" onclick="refreshLiveAudioSession()" title="Refresh Audio">🔄 Audio</button>
             <button type="button" class="pill-btn" id="btnRoomLink" onclick="shareCurrentRoomLink()">🔗 Link</button>
             <button type="button" class="pill-btn muted-state" id="btnRoomExit" onclick="exitCurrentRoom()">Exit</button>
           </div>
@@ -1932,7 +1950,7 @@
 
         <div style="margin-top:16px;">
           <div class="panel-title" style="font-size:14px;">
-            <span>Users, RJ Role & Device Locks</span>
+            <span>Users, RJ, Founders & Device Locks</span>
             <div style="display:flex; gap:6px; align-items:center;">
               <button type="button" class="pill-btn" onclick="resetAllOffline()">All Offline</button>
               <span style="font-size:11px; color:#5eead4;" id="adminUserCount">0</span>
@@ -1963,6 +1981,8 @@
       friend_making: { label: '🤝 Friend Making', short: 'Friend Making' },
       love: { label: '❤️ Love', short: 'Love' },
       breakup: { label: '💔 Break-up', short: 'Break-up' },
+      private: { label: '🔒 Private (2 Seats)', short: 'Private' },
+      founder: { label: '👑 Founders Room', short: 'Founders' },
       rj: { label: '🎧 RJ Room', short: 'RJ Room' }
     };
 
@@ -1995,9 +2015,23 @@
     const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
     const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
 
+    function tryOpenInstalledPankhiApp() {
+      const targetRoom = incomingRoomParam || currentRoomId || 'pankhi-ambient-1';
+      const customScheme = `pankhi://room?room=${encodeURIComponent(targetRoom)}`;
+      const intentUrl = `intent://room?room=${encodeURIComponent(targetRoom)}#Intent;scheme=pankhi;package=com.pankhi.app;S.browser_fallback_url=${encodeURIComponent(DIRECT_APK_URL)};end`;
+      if (/Android/i.test(uaStr)) {
+        window.location.href = intentUrl;
+      } else {
+        window.location.href = customScheme;
+      }
+    }
+
     if (incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl) {
       document.getElementById('mainAppContainer').classList.add('hidden');
       document.getElementById('browserApkGatePanel').classList.remove('hidden');
+      setTimeout(() => {
+        tryOpenInstalledPankhiApp();
+      }, 250);
     }
 
     if (incomingRefParam) {
@@ -2205,8 +2239,8 @@
         return `${emoji} ${sender} slapped ${target}`;
       }
 
-      if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} पर अंडा फोड़ा`;
       if (g.giftId === 'anda') {
+        if (currentAppLang === 'hi') return `${emoji} ${sender} ने ${target} पर अंडा फोड़ा`;
         if (currentAppLang === 'bho') return `${emoji} ${sender} ${target} पर अंडा फोड़लें`;
         if (currentAppLang === 'hinglish') return `${emoji} ${sender} ne ${target} par anda phoda`;
         return `${emoji} ${sender} threw an egg at ${target}`;
@@ -2268,7 +2302,6 @@
       setTxt('modeVoiceTitle', t('voiceChat'));
       setTxt('modeRjTitle', t('rjRoom'));
       setTxt('modeVideoTitle', t('videoCall'));
-      setTxt('modeGamingTitle', t('gaming'));
       setTxt('roomsListHeading', currentHubTab === 'rj' ? t('rjRoom') : t('availableRooms'));
       setTxt('roomSeatLockNotice', t('seatLockNotice'));
       setTxt('chatsHeading', t('chatsHeading'));
@@ -2397,6 +2430,7 @@
     let speakerLevelPollTimer = null;
     let giftBannerTimer = null;
 
+    let currentActiveScreen = 'room';
     let currentHubTab = 'voice';
     let roomCategoryFilter = 'all';
     let roomsList = [];
@@ -2404,8 +2438,9 @@
     let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl);
     let autoSeatAttemptedRoomId = '';
     let room = {
-      roomId: 'pankhi-main-room',
+      roomId: 'pankhi-ambient-1',
       roomType: 'friend_making',
+      maxSeats: 8,
       title: 'Friend Making Adda',
       hostSeats: [null, null],
       seats: Array(6).fill(null),
@@ -2469,6 +2504,55 @@
       whatsappNumber: '919756790689',
       packs: FALLBACK_PACKS
     };
+
+    // ================= MOBILE HARDWARE BACK BUTTON & NAVIGATION GUARD =================
+    function pushNavState(viewTag) {
+      try {
+        window.history.pushState({ pankhiView: viewTag }, '', window.location.pathname + window.location.search);
+      } catch (_) {}
+    }
+
+    function setupHardwareBackNavigation() {
+      try {
+        window.history.replaceState({ pankhiView: 'dashboard' }, '', window.location.pathname + window.location.search);
+        window.history.pushState({ pankhiView: 'guard' }, '', window.location.pathname + window.location.search);
+      } catch (_) {}
+
+      window.addEventListener('popstate', () => {
+        if (!me) return;
+
+        if (!document.getElementById('userProfileModal')?.classList.contains('hidden')) {
+          closeUserProfileModal(false);
+          pushNavState('guard');
+          return;
+        }
+
+        if (activeDmPartner || !document.getElementById('personalChatPanel')?.classList.contains('hidden')) {
+          returnToDashboardFromDm(false);
+          pushNavState('guard');
+          return;
+        }
+
+        if (activeRoomOpened) {
+          exitCurrentRoom();
+          pushNavState('guard');
+          return;
+        }
+
+        if (currentActiveScreen !== 'room') {
+          openScreen('room', false);
+          pushNavState('guard');
+          return;
+        }
+      });
+    }
+
+    function returnToDashboardFromDm(fromUiButton = true) {
+      activeDmPartner = null;
+      document.getElementById('personalChatPanel')?.classList.add('hidden');
+      openScreen('room', false);
+      if (fromUiButton) pushNavState('dashboard');
+    }
 
     function playGiftSoundEffect(giftId) {
       try {
@@ -2551,11 +2635,24 @@
       } catch (_) {}
     }
 
-    function triggerNativeMessageAlert(senderName, text) {
-      if (document.visibilityState === 'visible') return;
+    function requestNotificationPermissionSafe() {
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    function triggerSystemOrNativeNotification(title, bodyText) {
+      showToast(`${title}: ${bodyText}`);
       try {
         if (window.PankhiNative && typeof window.PankhiNative.showMessageNotification === 'function') {
-          window.PankhiNative.showMessageNotification(senderName || 'Pankhi', text || 'New message');
+          window.PankhiNative.showMessageNotification(title || 'Pankhi', bodyText || '');
+        }
+      } catch (_) {}
+      try {
+        if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+          new Notification(title || 'Pankhi', { body: bodyText || '' });
         }
       } catch (_) {}
     }
@@ -2699,6 +2796,7 @@
 
       profileFollowTab = 'followers';
       modal.classList.remove('hidden');
+      pushNavState('profileModal');
       document.getElementById('modalProfileName').textContent = 'Loading...';
       document.getElementById('modalProfileSub').textContent = '';
 
@@ -2707,7 +2805,7 @@
         const res = await fetch(`/api/user/profile?targetUserId=${encodeURIComponent(tid)}${viewerParam}`);
         const data = await res.json();
         if (!data.success || !data.profile) {
-          closeUserProfileModal();
+          closeUserProfileModal(false);
           return;
         }
 
@@ -2716,7 +2814,7 @@
 
         document.getElementById('modalProfileDp').innerHTML = renderAvatarHtml(p.avatar, p.name);
         document.getElementById('modalProfileName').textContent = p.name;
-        document.getElementById('modalProfileRoleBadge').textContent = p.isRj ? '🎧 RJ' : (p.gender === 'female' ? '🎙️ Host' : '👤 Member');
+        document.getElementById('modalProfileRoleBadge').textContent = p.isFounder ? '👑 Founder' : (p.isRj ? '🎧 RJ' : (p.gender === 'female' ? '🎙️ Host' : '👤 Member'));
         document.getElementById('modalProfileSub').textContent = `${p.language || 'Hindi'} • ${p.isOnline ? '● Online' : 'Offline'}`;
 
         document.getElementById('modalFollowersCount').textContent = `${p.followersCount ?? 0}`;
@@ -2754,13 +2852,14 @@
           followBtn.classList.toggle('live-pulse', !p.isFollowing);
         }
       } catch (_) {
-        closeUserProfileModal();
+        closeUserProfileModal(false);
       }
     }
 
-    function closeUserProfileModal() {
+    function closeUserProfileModal(fromUiButton = true) {
       inspectedProfileData = null;
       document.getElementById('userProfileModal')?.classList.add('hidden');
+      if (fromUiButton) pushNavState('guard');
     }
 
     async function toggleLikeInModal() {
@@ -2818,14 +2917,14 @@
     function openDmFromProfileModal() {
       if (!inspectedProfileData) return;
       const target = { ...inspectedProfileData };
-      closeUserProfileModal();
+      closeUserProfileModal(false);
       openDmWith(target);
     }
 
     async function blockFromProfileModal() {
       if (!inspectedProfileData?._id) return;
       const tid = inspectedProfileData._id;
-      closeUserProfileModal();
+      closeUserProfileModal(false);
       await toggleBlock(tid);
     }
 
@@ -3293,8 +3392,9 @@
       activeSpeakersMap.clear();
       lastBroadcastSpeaking = false;
       room = {
-        roomId: nextRoomId || 'pankhi-main-room',
+        roomId: nextRoomId || 'pankhi-ambient-1',
         roomType: 'friend_making',
+        maxSeats: 8,
         title: '',
         hostSeats: [null, null],
         seats: Array(6).fill(null),
@@ -3354,7 +3454,7 @@
 
     function canCurrentUserCreateRoom() {
       if (!me) return false;
-      return me.gender === 'female' || Boolean(me.isRj);
+      return me.gender === 'female' || Boolean(me.isRj) || Boolean(me.isFounder);
     }
 
     function syncCreateRoomButtonVisibility() {
@@ -3365,6 +3465,8 @@
       if (typeSel) {
         const rjOpt = typeSel.querySelector('option[value="rj"]');
         if (rjOpt) rjOpt.disabled = !Boolean(me?.isRj);
+        const privOpt = typeSel.querySelector('option[value="private"]');
+        if (privOpt) privOpt.disabled = me?.gender !== 'female';
         if (currentHubTab === 'rj' && me?.isRj) {
           typeSel.value = 'rj';
         } else if (typeSel.value === 'rj' && !me?.isRj) {
@@ -3379,6 +3481,7 @@
       document.getElementById('rtChipFriend')?.classList.toggle('active', roomCategoryFilter === 'friend_making');
       document.getElementById('rtChipLove')?.classList.toggle('active', roomCategoryFilter === 'love');
       document.getElementById('rtChipBreakup')?.classList.toggle('active', roomCategoryFilter === 'breakup');
+      document.getElementById('rtChipPrivate')?.classList.toggle('active', roomCategoryFilter === 'private');
       renderLiveRoomsList();
     }
 
@@ -3387,7 +3490,6 @@
       document.getElementById('hubVoiceBtn').classList.toggle('active-mode', mode === 'voice');
       document.getElementById('hubRjBtn').classList.toggle('active-mode', mode === 'rj');
       document.getElementById('hubVideoBtn').classList.toggle('active-mode', mode === 'video');
-      document.getElementById('hubGamingBtn').classList.toggle('active-mode', mode === 'gaming');
 
       const soonBox = document.getElementById('comingSoonBox');
       const soonTitle = document.getElementById('comingSoonTitle');
@@ -3399,11 +3501,6 @@
         voiceSec.classList.add('hidden');
         soonBox.classList.remove('hidden');
         soonTitle.textContent = `📹 ${t('videoCall')}`;
-        soonDesc.textContent = 'Coming soon';
-      } else if (mode === 'gaming') {
-        voiceSec.classList.add('hidden');
-        soonBox.classList.remove('hidden');
-        soonTitle.textContent = `🎮 ${t('gaming')}`;
         soonDesc.textContent = 'Coming soon';
       } else {
         soonBox.classList.add('hidden');
@@ -3674,10 +3771,9 @@
             AEC: true,
             ANS: true,
             AGC: true,
-            encoderConfig: 'speech_low_quality'
+            encoderConfig: 'speech_standard'
           });
         }
-        // Never play local microphone track locally (prevents self-hearing / echo)
         await agoraLocalAudioTrack.setMuted(!micEnabled);
         await client.publish([agoraLocalAudioTrack]);
 
@@ -3716,6 +3812,18 @@
       } catch (_) {}
       setAudioBadge('Mic Off', false);
       setDiag('Agora RTC: Ready');
+    }
+
+    async function refreshLiveAudioSession() {
+      const targetChannel = activeCallSession?.callKey || (activeRoomOpened && currentRoomId && amISeatedInCurrentRoom() ? 'audio_' + currentRoomId : '');
+      if (!targetChannel) {
+        return showToast('No active voice session');
+      }
+      showToast('Refreshing audio...');
+      await leaveAudioChannel();
+      await new Promise((r) => setTimeout(r, 250));
+      const ok = await joinAudioChannel(targetChannel);
+      if (ok) showToast('Audio refreshed ✅');
     }
 
     window.addEventListener('pagehide', () => {
@@ -4200,6 +4308,7 @@
             me.giftCountsReceived = data.giftCountsReceived || me.giftCountsReceived;
             me.referredCount = data.referredCount;
             me.isRj = Boolean(data.isRj);
+            me.isFounder = Boolean(data.isFounder);
             try { localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me)); } catch (_) {}
             refreshHeader();
             syncCreateRoomButtonVisibility();
@@ -4251,7 +4360,7 @@
         document.getElementById('femaleEarnedRupeesText').textContent = `₹${(ec / 2).toFixed(2)}`;
         if (me.upiId) document.getElementById('upiField').value = me.upiId;
       }
-      document.getElementById('userSubline').textContent = `${me.name}${me.isRj ? ' • RJ' : ''}`;
+      document.getElementById('userSubline').textContent = `${me.name}${me.isFounder ? ' • Founder' : (me.isRj ? ' • RJ' : '')}`;
     }
 
     function showDeviceLockAlert(msgText, waNum) {
@@ -4278,6 +4387,7 @@
         applyLanguage(currentAppLang);
       }
 
+      requestNotificationPermissionSafe();
       socket.emit('user:online', { userId: me._id });
       startPresenceHeartbeat();
       startRoomClock();
@@ -4305,7 +4415,7 @@
         document.getElementById('activeRoomStagePanel').classList.add('hidden');
       }
 
-      openScreen(isSecretAdminUrl ? 'admin' : 'room');
+      openScreen(isSecretAdminUrl ? 'admin' : 'room', false);
 
       if (isNewSignup) {
         renderLanguageGrids();
@@ -4450,10 +4560,11 @@
       }
     }
 
-    function openScreen(name) {
+    function openScreen(name, pushHist = true) {
       if (name === 'admin' && !isSecretAdminUrl) {
         name = 'room';
       }
+      currentActiveScreen = name;
       ['room', 'people', 'wallet', 'profile', 'admin'].forEach((s) => {
         const cap = s[0].toUpperCase() + s.slice(1);
         const scr = document.getElementById('screen' + cap);
@@ -4461,6 +4572,9 @@
         if (scr) scr.classList.toggle('hidden', s !== name);
         if (dck) dck.classList.toggle('active', s === name);
       });
+      if (pushHist && name !== 'room') {
+        pushNavState('screen_' + name);
+      }
       if (name === 'people') fetchSocialPeople();
       if (name === 'profile') loadProfileSummary();
       if (name === 'room' && me?._id && !activeRoomOpened) {
@@ -4483,7 +4597,7 @@
         document.getElementById('profilePageDp').innerHTML = renderAvatarHtml(u.avatar, u.name);
         document.getElementById('profilePageName').textContent = u.name;
         document.getElementById('profilePagePhone').textContent = u.phone;
-        document.getElementById('profileRoleBadge').textContent = u.isRj ? 'RJ' : (u.gender === 'female' ? 'Host' : 'Member');
+        document.getElementById('profileRoleBadge').textContent = u.isFounder ? '👑 Founder' : (u.isRj ? 'RJ' : (u.gender === 'female' ? 'Host' : 'Member'));
 
         const fwers = data.followersList || [];
         const frnds = data.friendsList || [];
@@ -4581,6 +4695,7 @@
 
       const filtered = (roomsList || []).filter((r) => {
         const rType = r.roomType === 'voice' ? 'friend_making' : (r.roomType || 'friend_making');
+        if (rType === 'founder') return Boolean(me?.isFounder);
         if (currentHubTab === 'rj') return rType === 'rj';
         if (rType === 'rj') return false;
         if (roomCategoryFilter !== 'all') return rType === roomCategoryFilter;
@@ -4599,12 +4714,13 @@
         const ownerBadge = r.ownerName || r.title;
         const typeMeta = getRoomTypeMeta(r.roomType);
         const musicTag = r.musicPlaying ? ` • 🎵 ${r.currentTrackTitle || 'Music'}` : '';
+        const seatCapLabel = r.roomType === 'private' ? 'Max 2 (Private)' : `Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6`;
         return `
           <div class="live-room-card ${isCur ? 'current-room' : ''}" onclick="selectRoom('${r.roomId}')">
             <div>
               <div style="font-weight:900; font-size:13px;">${r.title || ownerBadge} <span class="friend-badge" style="margin-left:4px;">${typeMeta.label}</span></div>
               <div style="font-size:11px; color:var(--muted); margin-top:2px;">
-                <strong style="color:#fcd34d;">${ownerBadge}</strong> • Host: ${r.hostsCount || 0}/2 • Seats: ${r.seatsCount || 0}/6${musicTag}
+                <strong style="color:#fcd34d;">${ownerBadge}</strong> • ${seatCapLabel}${musicTag}
               </div>
             </div>
             <span class="pill-btn ${isCur ? 'live-pulse' : ''}">${isCur ? 'Inside' : 'Join'}</span>
@@ -4614,6 +4730,9 @@
     }
 
     async function selectRoom(roomId) {
+      if (roomId === 'pankhi-founders-room' && !me?.isFounder) {
+        return showToast('Founders Room में केवल Founder लिस्ट वाले यूज़र ही जा सकते हैं।');
+      }
       if (currentRoomId && currentRoomId !== roomId) {
         stopAllBillingTimers();
         await leaveAudioChannel();
@@ -4623,6 +4742,7 @@
       await leaveAudioChannel();
       resetRoomClientState(roomId);
       activeRoomOpened = true;
+      pushNavState('room_' + roomId);
       document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       drawRoom();
@@ -4650,6 +4770,9 @@
       if (selType === 'rj' && !me.isRj) {
         return showToast('RJ Room केवल Approved RJ बना सकते हैं');
       }
+      if (selType === 'private' && me.gender !== 'female') {
+        return showToast('Private 2-Seat Room केवल Female Host ही बना सकती हैं');
+      }
 
       const inp = document.getElementById('newRoomTitleInp');
       const customName = inp.value.trim();
@@ -4659,6 +4782,7 @@
       await leaveAudioChannel();
       resetRoomClientState('');
       activeRoomOpened = true;
+      pushNavState('room_new');
       document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       socket.emit('room:create', {
@@ -4914,8 +5038,10 @@
 
     async function seatSelfOnHostOptimistic(hIdx) {
       if (!me) return;
-      const isRjRoom = room.roomType === 'rj';
-      if (isRjRoom) {
+      const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
+      if (rType === 'founder') {
+        if (!me.isFounder) return showToast('Founders Room में केवल Founder ही बैठ सकते हैं');
+      } else if (rType === 'rj') {
         if (!me.isRj) return;
       } else if (me.gender !== 'female') {
         return;
@@ -4927,7 +5053,7 @@
       const uidStr = String(me._id);
       room.hostSeats = (room.hostSeats || [null, null]).map((h) => (h && String(h.userId) === uidStr ? null : h));
       room.seats = (room.seats || Array(6).fill(null)).map((s) => (s && String(s.userId) === uidStr ? null : s));
-      room.hostSeats[hIdx] = {
+      room.hostSeats[rType === 'private' ? 0 : hIdx] = {
         userId: uidStr,
         name: me.name,
         avatar: me.avatar || '',
@@ -4939,7 +5065,7 @@
 
       socket.emit('room:become_host', {
         roomId: currentRoomId,
-        hostSeatIndex: hIdx,
+        hostSeatIndex: rType === 'private' ? 0 : hIdx,
         userId: me._id,
         name: me.name,
         language: me.language
@@ -4953,6 +5079,33 @@
 
     async function seatSelfOnMemberOptimistic(i) {
       if (!me) return;
+      const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
+
+      if (rType === 'founder') {
+        if (!me.isFounder) return showToast('Founders Room में केवल Founder ही बैठ सकते हैं');
+        micEnabled = true;
+        updateMicButtonUI();
+        const uidStr = String(me._id);
+        room.seats = (room.seats || Array(6).fill(null)).map((s) => (s && String(s.userId) === uidStr ? null : s));
+        room.hostSeats = (room.hostSeats || [null, null]).map((h) => (h && String(h.userId) === uidStr ? null : h));
+        room.seats[i] = {
+          userId: uidStr,
+          name: me.name,
+          avatar: me.avatar || '',
+          gender: me.gender,
+          isFounder: true,
+          micOn: true,
+          joinedAt: Date.now()
+        };
+        drawRoom();
+        socket.emit('room:take_seat', {
+          roomId: currentRoomId,
+          seatIndex: i,
+          user: { userId: me._id, name: me.name, avatar: me.avatar || '', gender: me.gender }
+        });
+        await joinAudioChannel('audio_' + currentRoomId);
+        return;
+      }
 
       if (me.gender === 'female') {
         return showToast(t('femaleOnlySeatToast'));
@@ -4963,11 +5116,12 @@
         return showToast(t('maleNoRoomToast'));
       }
 
-      if (room.roomType === 'rj') {
+      if (rType === 'rj') {
         requestSeatInRjRoom();
         return;
       }
-      if (!freeMode && me.gender === 'male' && (me.coins || 0) < 4) {
+      const minCoinsNeeded = rType === 'private' ? 6 : 4;
+      if (!freeMode && me.gender === 'male' && (me.coins || 0) < minCoinsNeeded) {
         return openScreen('wallet');
       }
 
@@ -5003,7 +5157,7 @@
       if (!me || !activeRoomOpened || !currentRoomId || me.gender === 'female') return;
       if (amISeatedInCurrentRoom()) return;
       const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
-      if (rType === 'rj') return;
+      if (rType === 'rj' || rType === 'founder') return;
       if (!(room.hostSeats || []).some(Boolean)) return;
       if (autoSeatAttemptedRoomId === currentRoomId) return;
 
@@ -5019,13 +5173,15 @@
       document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       const rType = room.roomType === 'voice' ? 'friend_making' : (room.roomType || 'friend_making');
       const isRjRoom = rType === 'rj';
+      const isPrivateRoom = rType === 'private';
+      const isFounderRoom = rType === 'founder';
       const typeMeta = getRoomTypeMeta(rType);
 
       document.getElementById('roomHeading').textContent = room.title || (isRjRoom ? t('rjRoom') : t('voiceChat'));
       const catBadge = document.getElementById('roomCategoryBadge');
       if (catBadge) catBadge.textContent = typeMeta.label;
-      document.getElementById('hostStageLabel').textContent = 'HOST SEATS';
-      document.getElementById('seatsLabel').textContent = 'Member Seats';
+      document.getElementById('hostStageLabel').textContent = isPrivateRoom ? 'PRIVATE HOST (1 SEAT)' : 'HOST SEATS';
+      document.getElementById('seatsLabel').textContent = isPrivateRoom ? 'Private Partner Seat (1 Seat)' : 'Member Seats';
 
       const isSeatedMe = amISeatedInCurrentRoom();
       const isHostMe = amIHostInCurrentRoom();
@@ -5065,11 +5221,13 @@
       }
 
       const hSeats = room.hostSeats || [null, null];
+      const hostSlotsToShow = isPrivateRoom ? 1 : 2;
       const hostGrid = document.getElementById('hostSeatsGrid');
+      hostGrid.classList.toggle('single-host', isPrivateRoom);
       hostGrid.innerHTML = '';
 
       let hostCount = 0;
-      for (let hIdx = 0; hIdx < 2; hIdx++) {
+      for (let hIdx = 0; hIdx < hostSlotsToShow; hIdx++) {
         const h = hSeats[hIdx];
         if (h) hostCount++;
         const card = document.createElement('div');
@@ -5106,23 +5264,26 @@
             }
           };
         } else {
+          const canHostHere = isFounderRoom ? Boolean(me?.isFounder) : (isRjRoom ? Boolean(me?.isRj) : (me?.gender === 'female' || Boolean(me?.isRj)));
           card.innerHTML = `
-            <div style="font-size:15px;">${isRjRoom ? '🎧' : '🎙️'}</div>
+            <div style="font-size:15px;">${isFounderRoom ? '👑' : (isRjRoom ? '🎧' : '🎙️')}</div>
             <div class="seat-title">Host #${hIdx + 1}</div>
-            <div class="seat-sub">${me?.gender === 'female' || me?.isRj ? 'Host' : '—'}</div>
+            <div class="seat-sub">${canHostHere ? 'Host' : '—'}</div>
           `;
           card.onclick = () => seatSelfOnHostOptimistic(hIdx);
         }
         hostGrid.appendChild(card);
       }
 
-      document.getElementById('hostSeatCount').textContent = `${hostCount}/2`;
+      document.getElementById('hostSeatCount').textContent = `${hostCount}/${hostSlotsToShow}`;
 
+      const memberSlotsToShow = isPrivateRoom ? 1 : (room.seats?.length || 6);
       const grid = document.getElementById('seatsGrid');
+      grid.classList.toggle('single-member', isPrivateRoom);
       grid.innerHTML = '';
       let seatedCount = 0;
 
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < memberSlotsToShow; i++) {
         const seat = room.seats[i];
         if (seat) seatedCount++;
         const cell = document.createElement('div');
@@ -5214,7 +5375,7 @@
         grid.appendChild(cell);
       }
 
-      document.getElementById('seatCountText').textContent = `${seatedCount}/6 Seated`;
+      document.getElementById('seatCountText').textContent = `${seatedCount}/${memberSlotsToShow} Seated`;
       syncGiftRecipientDropdown();
       syncRoomMusicPlayer();
 
@@ -5351,7 +5512,7 @@
         const data = await res.json();
         if (data.success) {
           if (activeDmPartner && String(activeDmPartner._id) === String(targetUserId)) {
-            closeDmChat();
+            returnToDashboardFromDm(true);
           }
           await fetchSocialPeople();
         }
@@ -5367,6 +5528,7 @@
       if (!me) return;
       activeDmPartner = partner;
       document.getElementById('personalChatPanel').classList.remove('hidden');
+      pushNavState('dm_' + partner._id);
       document.getElementById('dmPartnerAvatarBox').innerHTML = renderAvatarHtml(partner.avatar, partner.name);
       document.getElementById('dmPartnerTitle').textContent = partner.name;
       document.getElementById('dmPartnerSubMeta').textContent = `${partner.language || 'Hindi'} • ● Online`;
@@ -5383,12 +5545,6 @@
         }
         drawDmMessages();
       } catch (_) {}
-    }
-
-    function closeDmChat() {
-      activeDmPartner = null;
-      document.getElementById('personalChatPanel')?.classList.add('hidden');
-      renderChatInbox();
     }
 
     function drawDmMessages() {
@@ -5886,12 +6042,13 @@
         document.getElementById('adminUsersList').innerHTML = users.map((u) => `
           <div class="user-row">
             <div>
-              <strong>${u.name}</strong> (${u.gender}${u.isRj ? ' • RJ' : ''}) • ${u.phone}
+              <strong>${u.name}</strong> (${u.gender}${u.isRj ? ' • RJ' : ''}${u.isFounder ? ' • 👑 Founder' : ''}) • ${u.phone}
               <div style="color:var(--muted); font-size:11px;">
                 ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
               </div>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" class="pill-btn ${u.isFounder ? 'live-pulse' : ''}" onclick="deviceAction('${u._id}', 'mark_founder')">${u.isFounder ? 'Founder: ON' : 'Mark Founder'}</button>
               <button type="button" class="pill-btn ${u.isRj ? 'live-pulse' : ''}" onclick="deviceAction('${u._id}', 'toggle_rj')">${u.isRj ? 'RJ: ON' : 'Make RJ'}</button>
               <button type="button" class="pill-btn" onclick="deviceAction('${u._id}', 'approve')">Approve</button>
               <button type="button" class="pill-btn" onclick="deviceAction('${u._id}', 'reset')">Reset Dev</button>
@@ -6128,7 +6285,12 @@
     });
 
     socket.on('room:error', ({ error }) => {
-      if (error) showToast(error);
+      if (error) {
+        showToast(error);
+        if (currentRoomId === 'pankhi-founders-room') {
+          exitCurrentRoom();
+        }
+      }
     });
 
     socket.on('room:mic_forced', async ({ roomId, targetUserId, micOn }) => {
@@ -6249,11 +6411,24 @@
       }
     });
 
+    socket.on('notify:dm', (evt) => {
+      if (!me || !evt || String(evt.toUserId) !== String(me._id)) return;
+      const isCurrentlyChattingWithSender = activeDmPartner && String(activeDmPartner._id) === String(evt.fromUserId);
+      if (!isCurrentlyChattingWithSender) {
+        triggerSystemOrNativeNotification(`💬 ${evt.fromName || 'Pankhi'}`, evt.preview || 'New message');
+      }
+    });
+
+    socket.on('notify:following_online', (evt) => {
+      if (!me || !evt || String(evt.targetUserId) === String(me._id)) return;
+      triggerSystemOrNativeNotification('🟢 Online Alert', `${evt.targetName || 'Following user'} is online now!`);
+    });
+
     socket.on('dm:message', (msg) => {
       if (!me) return;
       const isForMe = String(msg.receiverId) === String(me._id);
-      if (isForMe && String(msg.senderId) !== String(me._id)) {
-        triggerNativeMessageAlert(msg.senderName || 'Pankhi', msg.text || 'New message');
+      if (isForMe && String(msg.senderId) !== String(me._id) && document.visibilityState !== 'visible') {
+        triggerSystemOrNativeNotification(msg.senderName || 'Pankhi', msg.text || 'New message');
       }
       if (!activeDmPartner) return;
       const isRelevant =
@@ -6280,13 +6455,13 @@
       refreshHeader();
     });
 
+    setupHardwareBackNavigation();
     applyLanguage(currentAppLang);
 
     if (isSecretAdminUrl) {
-      openScreen('admin');
+      openScreen('admin', false);
     }
 
-    // Hide login panel immediately if session or cached user exists
     if (!(incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl)) {
       if (localStorage.getItem(SESSION_KEY) || localStorage.getItem(CACHED_USER_KEY)) {
         document.getElementById('loginPanel')?.classList.add('hidden');
