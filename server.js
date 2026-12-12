@@ -67,7 +67,7 @@ const ENV_ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const SECRET_ADMIN_SLUG = 'maka-bhosda';
 const SECRET_ADMIN_API_BASE = `/api/${SECRET_ADMIN_SLUG}`;
 const DEFAULT_WHATSAPP = '919756790689';
-const APP_VERSION = process.env.APP_VERSION || '2026.12.11.9';
+const APP_VERSION = process.env.APP_VERSION || '2026.12.12.1';
 const AGORA_APP_ID = process.env.AGORA_APP_ID || '8e5d2860668e4342a4fa1ed48a483df9';
 const AGORA_APP_CERTIFICATE = process.env.AGORA_APP_CERTIFICATE || 'd47b900e66254a759e2a2f47026d9b0d';
 const INITIAL_FREE_COINS = 20;
@@ -1413,6 +1413,7 @@ app.get('/api/user/profile', async (req, res) => {
         isFounder: Boolean(targetUser.isFounder),
         avatar: targetUser.avatar || '',
         language: targetUser.language || 'Hindi',
+        preferredLanguage: targetUser.preferredLanguage || 'en',
         isOnline: Boolean(targetUser.isOnline),
         lastSeen: targetUser.lastSeen || targetUser.updatedAt || new Date(),
         likesCount: likedList.length,
@@ -1889,11 +1890,33 @@ app.post('/api/auth/enter', async (req, res) => {
   }
 });
 
+const LANG_LABEL_MAP = {
+  en: 'English',
+  hi: 'Hindi',
+  bho: 'Bhojpuri',
+  hinglish: 'Hinglish',
+  mr: 'Marathi',
+  ta: 'Tamil',
+  te: 'Telugu',
+  bn: 'Bengali',
+  gu: 'Gujarati',
+  kn: 'Kannada',
+  ml: 'Malayalam',
+  pa: 'Punjabi'
+};
+
 app.post('/api/profile/language', async (req, res) => {
   try {
-    const { userId, preferredLanguage } = req.body;
-    const user = await User.findByIdAndUpdate(userId, { preferredLanguage: String(preferredLanguage || 'en').trim() }, { new: true });
+    const { userId, preferredLanguage, language } = req.body;
+    const cleanPref = String(preferredLanguage || '').trim();
+    const cleanLangName = String(language || LANG_LABEL_MAP[cleanPref] || cleanPref || 'Hindi').trim();
+    const updateObj = {
+      language: cleanLangName,
+      ...(cleanPref ? { preferredLanguage: cleanPref } : {})
+    };
+    const user = await User.findByIdAndUpdate(userId, updateObj, { new: true });
     if (!user) return res.status(404).json({ error: 'User not found' });
+    io.emit('presence:updated');
     res.json({ success: true, user: safeUserPayload(user) });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1966,6 +1989,7 @@ app.post('/api/presence/ping', async (req, res) => {
       giftsReceivedCount: u?.giftsReceivedCount ?? 0,
       giftCountsReceived: u?.giftCountsReceived || makeEmptyGiftCounts(),
       referredCount: u?.referredCount ?? 0,
+      language: u?.language || 'Hindi',
       preferredLanguage: u?.preferredLanguage || 'en',
       isRj: Boolean(u?.isRj),
       isFounder: Boolean(u?.isFounder),
