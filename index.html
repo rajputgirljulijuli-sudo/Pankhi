@@ -900,7 +900,7 @@
     }
 
     .status-offline {
-      color: #64748b;
+      color: #94a3b8;
     }
 
     .friend-badge {
@@ -1323,10 +1323,9 @@
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
       <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Open Room in Pankhi App</div>
       <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
-        अगर आपके फ़ोन में Pankhi ऐप पहले से इंस्टॉल है तो नीचे <strong>Open in Pankhi App</strong> दबाएं, या वेब में ही रूम खोलें। ऐप न हो तो <strong>Download APK</strong> दबाएँ।
+        अगर आपके फ़ोन में Pankhi ऐप पहले से इंस्टॉल है तो नीचे <strong>Open in Pankhi App</strong> दबाएं। ऐप न हो तो <strong>Download APK</strong> दबाएँ।
       </div>
       <button type="button" class="cta-btn" style="margin-bottom:10px; background:linear-gradient(135deg, #22c55e, #0d9488);" onclick="tryOpenInstalledPankhiApp()">🚀 Open in Pankhi App</button>
-      <button type="button" class="cta-btn" style="margin-bottom:10px; background:linear-gradient(135deg, #0284c7, #0d9488);" onclick="continueRoomInBrowser()">🌐 Continue in Browser (Join Room)</button>
       <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px; background:rgba(255,255,255,0.08); border:1px solid var(--border);" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
       <button type="button" class="pill-btn" onclick="copyApkDownloadLink()">📋 Copy APK Link</button>
     </div>
@@ -1675,7 +1674,7 @@
       <div class="panel" id="chatInboxView">
         <div class="panel-title">
           <span style="font-size:18px; font-weight:900;" id="chatsHeading">Online & Chats</span>
-          <span style="font-size:11px; color:#86efac; font-weight:800;" id="onlineBadgeText">● Online</span>
+          <span style="font-size:11px; color:#86efac; font-weight:800;" id="onlineBadgeText">● All Users</span>
         </div>
 
         <div style="font-size:11px; color:var(--muted); margin-bottom:10px;" id="chatHintBanner">
@@ -2001,6 +2000,20 @@
 
     const WEEKLY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
 
+    function formatLastSeenAgo(lastSeenVal) {
+      if (!lastSeenVal) return 'Offline';
+      const ts = new Date(lastSeenVal).getTime();
+      if (!ts || Number.isNaN(ts)) return 'Offline';
+      const diffSec = Math.max(5, Math.floor((Date.now() - ts) / 1000));
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 1) return `${diffSec} सेकंड पहले ऑनलाइन`;
+      if (mins < 60) return `${mins} मिनट पहले ऑनलाइन`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs} घंटे पहले ऑनलाइन`;
+      const days = Math.floor(hrs / 24);
+      return `${days} दिन पहले ऑनलाइन`;
+    }
+
     function readDmCacheMap() {
       try {
         const raw = localStorage.getItem(DM_CACHE_STORAGE_KEY);
@@ -2065,6 +2078,7 @@
           avatar: '',
           language: 'Hindi',
           isOnline: false,
+          lastSeen: null,
           lastPreview: lastMsg?.text || ''
         });
       });
@@ -2087,37 +2101,15 @@
     const uaStr = String(navigator.userAgent || '');
     const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
     const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
-    let bypassBrowserGateForRoom = false;
 
+    // App-only deep link scheme without Play Store / APK auto-download
     function tryOpenInstalledPankhiApp() {
       const targetRoom = incomingRoomParam || currentRoomId || 'pankhi-ambient-1';
       const customScheme = `pankhi://room?room=${encodeURIComponent(targetRoom)}`;
       showToast('Opening Pankhi App...');
-
-      if (/Android/i.test(uaStr)) {
-        try {
-          window.location.href = `intent://room?room=${encodeURIComponent(targetRoom)}#Intent;scheme=pankhi;package=com.pankhi.app;end`;
-        } catch (_) {
-          window.location.href = customScheme;
-        }
-      } else {
+      try {
         window.location.href = customScheme;
-      }
-    }
-
-    async function continueRoomInBrowser() {
-      bypassBrowserGateForRoom = true;
-      document.getElementById('browserApkGatePanel')?.classList.add('hidden');
-      document.getElementById('mainAppContainer')?.classList.remove('hidden');
-      if (me && incomingRoomParam) {
-        activeRoomOpened = true;
-        resetRoomClientState(incomingRoomParam);
-        document.getElementById('roomLobbyContainer')?.classList.add('hidden');
-        document.getElementById('activeRoomStagePanel')?.classList.remove('hidden');
-        socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
-      } else {
-        await tryAutoLoginOnLoad();
-      }
+      } catch (_) {}
     }
 
     if (incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl) {
@@ -2526,7 +2518,7 @@
     let roomCategoryFilter = 'all';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
-    let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl && !bypassBrowserGateForRoom);
+    let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl);
     let autoSeatAttemptedRoomId = '';
     let room = {
       roomId: 'pankhi-ambient-1',
@@ -2545,7 +2537,6 @@
     let musicDrawerOpen = false;
     let musicSearchTracks = [];
     let musicVolumeLevel = 0.65;
-    let musicDuckedActive = false;
     let musicTickerTimer = null;
     let lastSyncedTrackId = '';
 
@@ -2868,7 +2859,7 @@
               <div style="font-size:10px; color:var(--muted);">${u.language || 'Hindi'}</div>
             </div>
           </div>
-          <span class="status-dot ${u.isOnline ? 'status-online' : 'status-offline'}">${u.isOnline ? '● Online' : 'Offline'}</span>
+          <span class="status-dot ${u.isOnline ? 'status-online' : 'status-offline'}">${u.isOnline ? '● Online' : formatLastSeenAgo(u.lastSeen)}</span>
         </div>
       `).join('');
     }
@@ -2905,7 +2896,7 @@
         document.getElementById('modalProfileDp').innerHTML = renderAvatarHtml(p.avatar, p.name);
         document.getElementById('modalProfileName').textContent = p.name;
         document.getElementById('modalProfileRoleBadge').textContent = p.isFounder ? '👑 Founder' : (p.isRj ? '🎧 RJ' : (p.gender === 'female' ? '🎙️ Host' : '👤 Member'));
-        document.getElementById('modalProfileSub').textContent = `${p.language || 'Hindi'} • ${p.isOnline ? '● Online' : 'Offline'}`;
+        document.getElementById('modalProfileSub').textContent = `${p.language || 'Hindi'} • ${p.isOnline ? '● Online' : formatLastSeenAgo(p.lastSeen)}`;
 
         document.getElementById('modalFollowersCount').textContent = `${p.followersCount ?? 0}`;
         document.getElementById('modalFollowingCount').textContent = `${p.followingCount ?? 0}`;
@@ -3019,14 +3010,13 @@
     }
 
     function getEffectiveMusicVolume() {
-      return musicDuckedActive ? Math.min(musicVolumeLevel, 0.08) : musicVolumeLevel;
+      return musicVolumeLevel;
     }
 
-    function applyMusicDuckingState(shouldDuck) {
-      musicDuckedActive = Boolean(shouldDuck);
+    function applyMusicDuckingState(_shouldDuck) {
       const audioEl = document.getElementById('roomMusicAudioEl');
       if (audioEl) {
-        audioEl.volume = getEffectiveMusicVolume();
+        audioEl.volume = musicVolumeLevel;
       }
     }
 
@@ -3097,7 +3087,7 @@
       audioEl.__bound = true;
 
       audioEl.addEventListener('playing', () => {
-        setMusicAudioStatus(musicDuckedActive ? 'Playing (Duck) ♪' : 'Playing ♪', '#86efac');
+        setMusicAudioStatus('Playing ♪', '#86efac');
       });
       audioEl.addEventListener('waiting', () => {
         setMusicAudioStatus('Buffering...', '#fcd34d');
@@ -3155,7 +3145,7 @@
         return;
       }
 
-      audioEl.volume = getEffectiveMusicVolume();
+      audioEl.volume = musicVolumeLevel;
       const targetSrc = String(tr.audioUrl);
       const trackKey = `${tr.id}::${targetSrc}`;
       const trackChanged = lastSyncedTrackId !== trackKey;
@@ -3207,7 +3197,7 @@
       const lbl = document.getElementById('musicVolValue');
       if (lbl) lbl.textContent = `${pct}%`;
       const audioEl = document.getElementById('roomMusicAudioEl');
-      if (audioEl) audioEl.volume = getEffectiveMusicVolume();
+      if (audioEl) audioEl.volume = musicVolumeLevel;
     }
 
     function toggleMusicDrawer() {
@@ -4510,7 +4500,7 @@
       renderPacksUI();
       syncCreateRoomButtonVisibility();
 
-      if (incomingRoomParam && (!(isNormalMobileBrowser && !isSecretAdminUrl) || bypassBrowserGateForRoom)) {
+      if (incomingRoomParam && !(isNormalMobileBrowser && !isSecretAdminUrl)) {
         activeRoomOpened = true;
         resetRoomClientState(incomingRoomParam);
         document.getElementById('roomLobbyContainer').classList.add('hidden');
@@ -4732,7 +4722,7 @@
                   <span class="friend-badge">🤝 Friend</span>
                 </div>
               </div>
-              <span class="status-dot ${p.isOnline ? 'status-online' : 'status-offline'}">${p.isOnline ? 'Online' : 'Offline'}</span>
+              <span class="status-dot ${p.isOnline ? 'status-online' : 'status-offline'}">${p.isOnline ? '● Online' : formatLastSeenAgo(p.lastSeen)}</span>
             </div>
           `).join('');
       } catch (_) {}
@@ -5546,11 +5536,11 @@
         if (!data.success) return;
         friendIds = (data.friendIds || []).map(String);
         blockedIds = (data.blockedIds || []).map(String);
-        const liveList = (data.onlinePeople || []).map((p) => ({ ...p, isOnline: true }));
-        const liveIdSet = new Set(liveList.map((p) => String(p._id)));
+        const serverList = data.onlinePeople || [];
+        const existingIdSet = new Set(serverList.map((p) => String(p._id)));
         const recentOffline = getRecentDmPartnersForUser(me._id)
-          .filter((p) => !liveIdSet.has(String(p._id)) && !blockedIds.includes(String(p._id)));
-        onlinePeople = [...liveList, ...recentOffline];
+          .filter((p) => !existingIdSet.has(String(p._id)) && !blockedIds.includes(String(p._id)));
+        onlinePeople = [...serverList, ...recentOffline];
         blockedPeople = data.blockedPeople || [];
         renderChatInbox();
       } catch (_) {}
@@ -5576,25 +5566,27 @@
       if (!list.length) {
         box.innerHTML = '<div style="font-size:12px; color:var(--muted); padding:10px 0;">—</div>';
       } else {
-        box.innerHTML = list.map((p) => `
-          <div class="inbox-row" onclick='openDmWith(${JSON.stringify(p)})'>
-            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-              <div class="mini-avatar" style="width:44px;height:44px;font-size:15px;" onclick='event.stopPropagation(); openUserProfileModal("${p._id}")'>${renderAvatarHtml(p.avatar, p.name)}</div>
-              <div style="min-width:0;">
-                <div style="font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${p.name}
-                </div>
-                <div style="font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${p.lastPreview ? p.lastPreview : (p.language || 'Hindi')} ${p.isFriend ? '• <span style="color:#5eead4; font-weight:800;">Friend</span>' : ''}
+        box.innerHTML = list.map((p) => {
+          const presenceLabel = p.isOnline ? '● Online' : formatLastSeenAgo(p.lastSeen);
+          return `
+            <div class="inbox-row" onclick='openDmWith(${JSON.stringify(p)})'>
+              <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                <div class="mini-avatar" style="width:44px;height:44px;font-size:15px;" onclick='event.stopPropagation(); openUserProfileModal("${p._id}")'>${renderAvatarHtml(p.avatar, p.name)}</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:800; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    ${p.name}
+                  </div>
+                  <div style="font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    ${presenceLabel} ${p.isFriend ? '• <span style="color:#5eead4; font-weight:800;">Friend</span>' : ''}
+                  </div>
                 </div>
               </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <span class="pill-btn live-pulse">Chat</span>
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-              <span class="status-dot ${p.isOnline ? 'status-online' : 'status-offline'}">${p.isOnline ? '● Online' : 'Offline'}</span>
-              <span class="pill-btn live-pulse">Chat</span>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
       if (!blockedPeople.length) {
@@ -5645,7 +5637,7 @@
       document.getElementById('dmPartnerAvatarBox').innerHTML = renderAvatarHtml(partner.avatar, partner.name);
       document.getElementById('dmPartnerTitle').textContent = partner.name;
       const onlineNow = Boolean(partner.isOnline);
-      document.getElementById('dmPartnerSubMeta').innerHTML = `${partner.language || 'Hindi'} • <span class="${onlineNow ? 'status-online' : 'status-offline'}">${onlineNow ? '● Online' : 'Offline'}</span>`;
+      document.getElementById('dmPartnerSubMeta').innerHTML = `<span class="${onlineNow ? 'status-online' : 'status-offline'}">${onlineNow ? '● Online' : formatLastSeenAgo(partner.lastSeen)}</span>`;
 
       const isFrnd = friendIds.includes(String(partner._id));
       document.getElementById('dmFriendBadge').classList.toggle('hidden', !isFrnd);
@@ -6100,6 +6092,54 @@
       }
     }
 
+    function renderAdminRechargesList(recs) {
+      const countEl = document.getElementById('adminRechargeCount');
+      const listEl = document.getElementById('adminRechargesList');
+      if (countEl) countEl.textContent = `${recs.length}`;
+      if (!listEl) return;
+      listEl.innerHTML = !recs.length
+        ? '<div style="font-size:12px; color:var(--muted);">—</div>'
+        : recs.map((r) => `
+          <div class="user-row" id="admin-rc-row-${r._id}">
+            <div>
+              <strong>${r.userName}</strong> (${r.phone}) • <strong>₹${r.rupees} (${r.coins} Coins)</strong>
+              <div style="color:#5eead4; font-size:11px;">UTR: <strong>${r.utrRef}</strong> • ${r.status}</div>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              ${r.status === 'pending' ? `
+                <button type="button" class="pill-btn live-pulse" onclick="handleRechargeAction('${r._id}', 'approved')">Approve</button>
+                <button type="button" class="pill-btn muted-state" onclick="handleRechargeAction('${r._id}', 'rejected')">Reject</button>
+              ` : ''}
+              <button type="button" class="pill-btn" onclick="removeRechargeItem('${r._id}')">Remove</button>
+            </div>
+          </div>
+        `).join('');
+    }
+
+    function renderAdminWithdrawalsList(wds) {
+      const countEl = document.getElementById('adminWdCount');
+      const listEl = document.getElementById('adminWithdrawalsList');
+      if (countEl) countEl.textContent = `${wds.length}`;
+      if (!listEl) return;
+      listEl.innerHTML = !wds.length
+        ? '<div style="font-size:12px; color:var(--muted);">—</div>'
+        : wds.map((w) => `
+          <div class="user-row" id="admin-wd-row-${w._id}">
+            <div>
+              <strong>${w.userName}</strong> (${w.phone}) • <strong>₹${w.rupeesAmount}</strong>
+              <div style="color:#5eead4; font-size:11px;">UPI: ${w.upiId} • ${w.status}</div>
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              ${w.status === 'pending' ? `
+                <button type="button" class="pill-btn live-pulse" onclick="handleWithdrawal('${w._id}', 'paid')">Mark Paid</button>
+                <button type="button" class="pill-btn muted-state" onclick="handleWithdrawal('${w._id}', 'rejected')">Reject</button>
+              ` : ''}
+              <button type="button" class="pill-btn" onclick="removeWithdrawalItem('${w._id}')">Remove</button>
+            </div>
+          </div>
+        `).join('');
+    }
+
     async function loadAdminDashboard() {
       if (!adminSessionToken) return loginAdminPanel();
       try {
@@ -6130,43 +6170,8 @@
         document.getElementById('adminPayeeInp').value = cfg.adminPayeeName || 'Pankhi Official';
         document.getElementById('adminNoteInp').value = cfg.paymentNote || '';
 
-        const recs = data.recharges || [];
-        document.getElementById('adminRechargeCount').textContent = `${recs.length}`;
-        document.getElementById('adminRechargesList').innerHTML = !recs.length
-          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
-          : recs.map((r) => `
-            <div class="user-row">
-              <div>
-                <strong>${r.userName}</strong> (${r.phone}) • <strong>₹${r.rupees} (${r.coins} Coins)</strong>
-                <div style="color:#5eead4; font-size:11px;">UTR: <strong>${r.utrRef}</strong> • ${r.status}</div>
-              </div>
-              ${r.status === 'pending' ? `
-                <div style="display:flex; gap:5px;">
-                  <button type="button" class="pill-btn live-pulse" onclick="handleRechargeAction('${r._id}', 'approved')">Approve</button>
-                  <button type="button" class="pill-btn muted-state" onclick="handleRechargeAction('${r._id}', 'rejected')">Reject</button>
-                </div>
-              ` : `<span>${r.status.toUpperCase()}</span>`}
-            </div>
-          `).join('');
-
-        const wds = data.withdrawals || [];
-        document.getElementById('adminWdCount').textContent = `${wds.length}`;
-        document.getElementById('adminWithdrawalsList').innerHTML = !wds.length
-          ? '<div style="font-size:12px; color:var(--muted);">—</div>'
-          : wds.map((w) => `
-            <div class="user-row">
-              <div>
-                <strong>${w.userName}</strong> (${w.phone}) • <strong>₹${w.rupeesAmount}</strong>
-                <div style="color:#5eead4; font-size:11px;">UPI: ${w.upiId} • ${w.status}</div>
-              </div>
-              ${w.status === 'pending' ? `
-                <div style="display:flex; gap:5px;">
-                  <button type="button" class="pill-btn live-pulse" onclick="handleWithdrawal('${w._id}', 'paid')">Mark Paid</button>
-                  <button type="button" class="pill-btn muted-state" onclick="handleWithdrawal('${w._id}', 'rejected')">Reject</button>
-                </div>
-              ` : `<span>${w.status.toUpperCase()}</span>`}
-            </div>
-          `).join('');
+        renderAdminRechargesList(data.recharges || []);
+        renderAdminWithdrawalsList(data.withdrawals || []);
 
         const smsLogs = data.smsLogs || [];
         document.getElementById('adminSmsLogCount').textContent = `${smsLogs.length}`;
@@ -6190,7 +6195,7 @@
             <div>
               <strong>${u.name}</strong> (${u.gender}${u.isRj ? ' • RJ' : ''}${u.isFounder ? ' • 👑 Founder' : ''}) • ${u.phone}
               <div style="color:var(--muted); font-size:11px;">
-                ${u.isOnline ? 'Online' : 'Offline'} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
+                ${u.isOnline ? 'Online' : formatLastSeenAgo(u.lastSeen)} • Coins: ${u.coins || 0} • Earned: ${u.earnedCoins || 0} • ${u.isBanned ? 'BANNED' : 'Active'}
               </div>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
@@ -6232,6 +6237,16 @@
       }
     }
 
+    function removeRowFromDom(rowId, countId) {
+      const el = document.getElementById(rowId);
+      if (el) el.remove();
+      const cntEl = document.getElementById(countId);
+      if (cntEl) {
+        const cur = Math.max(0, (Number(cntEl.textContent) || 1) - 1);
+        cntEl.textContent = `${cur}`;
+      }
+    }
+
     async function handleRechargeAction(rechargeId, status) {
       const res = await fetch(`${SECRET_CTRL_API}/recharge-action`, {
         method: 'POST',
@@ -6239,7 +6254,23 @@
         body: JSON.stringify({ rechargeId, status })
       });
       const data = await res.json();
-      if (data.success) await loadAdminDashboard();
+      if (data.success) {
+        removeRowFromDom('admin-rc-row-' + rechargeId, 'adminRechargeCount');
+        showToast(status === 'approved' ? 'Approved & removed from list' : 'Rejected & removed from list');
+      }
+    }
+
+    async function removeRechargeItem(rechargeId) {
+      const res = await fetch(`${SECRET_CTRL_API}/recharge-delete`, {
+        method: 'POST',
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({ rechargeId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        removeRowFromDom('admin-rc-row-' + rechargeId, 'adminRechargeCount');
+        showToast('Removed ✅');
+      }
     }
 
     async function handleWithdrawal(withdrawalId, status) {
@@ -6249,7 +6280,23 @@
         body: JSON.stringify({ withdrawalId, status })
       });
       const data = await res.json();
-      if (data.success) await loadAdminDashboard();
+      if (data.success) {
+        removeRowFromDom('admin-wd-row-' + withdrawalId, 'adminWdCount');
+        showToast(status === 'paid' ? 'Marked Paid & removed from list' : 'Rejected & removed from list');
+      }
+    }
+
+    async function removeWithdrawalItem(withdrawalId) {
+      const res = await fetch(`${SECRET_CTRL_API}/withdrawal-delete`, {
+        method: 'POST',
+        headers: adminAuthHeaders(),
+        body: JSON.stringify({ withdrawalId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        removeRowFromDom('admin-wd-row-' + withdrawalId, 'adminWdCount');
+        showToast('Removed ✅');
+      }
     }
 
     async function deviceAction(userId, action) {
@@ -6386,7 +6433,6 @@
       currentRoomId = newRoom.roomId;
       room = newRoom;
       activeSpeakersMap.clear();
-      applyMusicDuckingState(false);
       document.getElementById('roomLobbyContainer')?.classList.add('hidden');
       document.getElementById('activeRoomStagePanel').classList.remove('hidden');
       renderLiveRoomsList();
@@ -6415,9 +6461,6 @@
       if (!activeRoomOpened || roomId !== currentRoomId || !userId) return;
       const uid = String(userId);
       activeSpeakersMap.set(uid, Boolean(speaking));
-
-      const anySpeaking = Array.from(activeSpeakersMap.values()).some(Boolean);
-      applyMusicDuckingState(anySpeaking);
 
       const slotEl = document.querySelector(`[data-uid-slot="${uid}"]`);
       if (slotEl) {
