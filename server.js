@@ -1375,6 +1375,7 @@ app.get('/api/user/profile', async (req, res) => {
           avatar: '',
           language: bot.language,
           isOnline: true,
+          lastSeen: new Date(),
           likesCount: Number(bot.likesCount || 0) + (isLiked ? 1 : 0),
           isLiked,
           followersCount: bot.followersCount + (isFollowing ? 1 : 0),
@@ -1392,9 +1393,9 @@ app.get('/api/user/profile', async (req, res) => {
     const targetUser = await User.findById(targetId).select('-passwordHash');
     if (!targetUser) return res.status(404).json({ error: 'User not found' });
 
-    const followerDocs = await User.find({ following: String(targetUser._id) }).select('name gender isRj isFounder avatar isOnline language');
+    const followerDocs = await User.find({ following: String(targetUser._id) }).select('name gender isRj isFounder avatar isOnline lastSeen language');
     const followingDocs = (targetUser.following || []).length
-      ? await User.find({ _id: { $in: targetUser.following } }).select('name gender isRj isFounder avatar isOnline language')
+      ? await User.find({ _id: { $in: targetUser.following } }).select('name gender isRj isFounder avatar isOnline lastSeen language')
       : [];
 
     const viewerDoc = viewerId && !viewerId.startsWith('bot_') ? await User.findById(viewerId) : null;
@@ -1413,6 +1414,7 @@ app.get('/api/user/profile', async (req, res) => {
         avatar: targetUser.avatar || '',
         language: targetUser.language || 'Hindi',
         isOnline: Boolean(targetUser.isOnline),
+        lastSeen: targetUser.lastSeen || targetUser.updatedAt || new Date(),
         likesCount: likedList.length,
         isLiked,
         followersCount: followerDocs.length,
@@ -1929,12 +1931,12 @@ app.get('/api/profile/summary', async (req, res) => {
     const me = await User.findById(userId).select('-passwordHash');
     if (!me) return res.status(404).json({ error: 'User not found' });
 
-    const followerDocs = await User.find({ following: String(me._id) }).select('name gender isRj isFounder avatar isOnline language');
+    const followerDocs = await User.find({ following: String(me._id) }).select('name gender isRj isFounder avatar isOnline lastSeen language');
     const followingDocs = (me.following || []).length
-      ? await User.find({ _id: { $in: me.following } }).select('name gender isRj isFounder avatar isOnline language')
+      ? await User.find({ _id: { $in: me.following } }).select('name gender isRj isFounder avatar isOnline lastSeen language')
       : [];
     const friendDocs = (me.friends || []).length
-      ? await User.find({ _id: { $in: me.friends } }).select('name gender isRj isFounder avatar isOnline language')
+      ? await User.find({ _id: { $in: me.friends } }).select('name gender isRj isFounder avatar isOnline lastSeen language')
       : [];
 
     res.json({
@@ -2305,30 +2307,54 @@ app.get('/api/social/people', async (req, res) => {
     const blockedByIds = blockers.map((b) => String(b._id));
     const excludeIds = [...new Set([...blockedIds, ...blockedByIds, ...(userId ? [String(userId)] : [])])];
 
-    const realOnline = await User.find({
-      isOnline: true,
+    const allPlatformUsers = await User.find({
       isBanned: { $ne: true },
-      lastSeen: { $gte: activeCutoff },
       _id: { $nin: excludeIds }
-    }).select('name gender isRj isFounder avatar language isOnline');
+    }).select('name gender isRj isFounder avatar language isOnline lastSeen').sort({ isOnline: -1, lastSeen: -1, createdAt: -1 }).limit(80);
+
+    const formattedUsers = allPlatformUsers.map((u) => {
+      const reallyOnline = Boolean(u.isOnline && u.lastSeen && new Date(u.lastSeen).getTime() >= activeCutoff.getTime());
+      return {
+        _id: String(u._id),
+        name: u.name,
+        gender: u.gender,
+        isRj: Boolean(u.isRj),
+        isFounder: Boolean(u.isFounder),
+        avatar: u.avatar || '',
+        language: u.language || 'Hindi',
+        isOnline: reallyOnline,
+        lastSeen: u.lastSeen || u.updatedAt || new Date()
+      };
+    });
 
     const visibleBots = BOT_FEMALE_PROFILES
       .filter((b) => !blockedIds.includes(String(b._id)))
-      .map((b) => ({ _id: b._id, name: b.name, gender: b.gender, isRj: false, isFounder: false, avatar: '', language: b.language, isOnline: true, isBot: true }));
+      .map((b) => ({
+        _id: b._id,
+        name: b.name,
+        gender: b.gender,
+        isRj: false,
+        isFounder: false,
+        avatar: '',
+        language: b.language,
+        isOnline: true,
+        lastSeen: new Date(),
+        isBot: true
+      }));
 
     const blockedBots = BOT_FEMALE_PROFILES
       .filter((b) => blockedIds.includes(String(b._id)))
       .map((b) => ({ _id: b._id, name: b.name, gender: b.gender, avatar: '', language: b.language }));
     const realBlockedIds = blockedIds.filter((id) => !String(id).startsWith('bot_'));
     const realBlockedDocs = realBlockedIds.length
-      ? await User.find({ _id: { $in: realBlockedIds } }).select('name gender avatar language')
+      ? await User.find({ _id: { $in: realBlockedIds } }).select('name gender avatar language lastSeen')
       : [];
 
     res.json({
       success: true,
       friendIds,
       blockedIds,
-      onlinePeople: [...realOnline, ...visibleBots],
+      onlinePeople: [...visibleBots, ...formattedUsers],
       blockedPeople: [...blockedBots, ...realBlockedDocs]
     });
   } catch (err) {
@@ -2666,6 +2692,17 @@ app.post(`${SECRET_ADMIN_API_BASE}/recharge-action`, requireAdminAuth, async (re
   }
 });
 
+app.post(`${SECRET_ADMIN_API_BASE}/recharge-delete`, requireAdminAuth, async (req, res) => {
+  try {
+    const { rechargeId } = req.body;
+    if (!rechargeId) return res.status(400).json({ error: 'rechargeId required' });
+    await RechargeRequest.findByIdAndDelete(rechargeId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post(`${SECRET_ADMIN_API_BASE}/settings`, requireAdminAuth, async (req, res) => {
   try {
     const {
@@ -2740,9 +2777,20 @@ app.post(`${SECRET_ADMIN_API_BASE}/withdrawal-action`, requireAdminAuth, async (
   }
 });
 
+app.post(`${SECRET_ADMIN_API_BASE}/withdrawal-delete`, requireAdminAuth, async (req, res) => {
+  try {
+    const { withdrawalId } = req.body;
+    if (!withdrawalId) return res.status(400).json({ error: 'withdrawalId required' });
+    await Withdrawal.findByIdAndDelete(withdrawalId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post(`${SECRET_ADMIN_API_BASE}/reset-offline`, requireAdminAuth, async (req, res) => {
   try {
-    await User.updateMany({}, { $set: { isOnline: false } });
+    await User.updateMany({}, { $set: { isOnline: false, lastSeen: new Date() } });
     io.emit('presence:updated');
     res.json({ success: true });
   } catch (err) {
