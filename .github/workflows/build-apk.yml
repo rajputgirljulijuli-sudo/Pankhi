@@ -85,8 +85,8 @@ jobs:
                   applicationId "com.pankhi.app"
                   minSdk 24
                   targetSdk 34
-                  versionCode 13
-                  versionName "13.0"
+                  versionCode 14
+                  versionName "14.0"
               }
               buildTypes {
                   debug {
@@ -468,7 +468,7 @@ jobs:
                   ws.allowContentAccess = true
                   ws.cacheMode = WebSettings.LOAD_DEFAULT
                   ws.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                  ws.userAgentString = ws.userAgentString + " PankhiAndroidApp/13.0"
+                  ws.userAgentString = ws.userAgentString + " PankhiAndroidApp/14.0"
 
                   webView.addJavascriptInterface(PankhiNativeBridge(), "PankhiNative")
 
@@ -699,6 +699,6 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           tag_name: latest-apk
-          release_name: Pankhi Latest APK (v13.0)
+          release_name: Pankhi Latest APK (v14.0)
           files: release_out/Pankhi-Latest.apk
           make_latest: true
