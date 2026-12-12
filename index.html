@@ -148,6 +148,120 @@
       flex-wrap: wrap;
     }
 
+    /* Grand Letter Sheet for About Pankhi */
+    .letter-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 98;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.22), transparent 48%),
+        radial-gradient(circle at 15% 85%, rgba(20, 184, 166, 0.18), transparent 45%),
+        linear-gradient(180deg, #091b22, #040c10 85%);
+      overflow-y: auto;
+      padding: 16px 14px 44px;
+    }
+
+    .letter-sheet {
+      max-width: 470px;
+      margin: 0 auto;
+      border-radius: 24px;
+      padding: 22px 18px 24px;
+      background:
+        linear-gradient(165deg, rgba(22, 46, 56, 0.96), rgba(10, 22, 29, 0.98));
+      border: 1.5px solid rgba(245, 158, 11, 0.45);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 1px rgba(94, 234, 212, 0.16);
+      position: relative;
+    }
+
+    .letter-seal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      margin-bottom: 12px;
+    }
+
+    .letter-heading {
+      font-size: 21px;
+      font-weight: 900;
+      line-height: 1.3;
+      color: #5eead4;
+      margin-bottom: 6px;
+    }
+
+    .letter-meaning-box {
+      margin: 12px 0 14px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(20, 184, 166, 0.1);
+      border-left: 4px solid var(--accent);
+      border-top: 1px solid rgba(94, 234, 212, 0.15);
+      border-right: 1px solid rgba(94, 234, 212, 0.15);
+      border-bottom: 1px solid rgba(94, 234, 212, 0.15);
+      font-size: 12.5px;
+      line-height: 1.58;
+      color: #e2e8f0;
+    }
+
+    .letter-point-card {
+      padding: 11px 12px;
+      border-radius: 15px;
+      background: rgba(6, 16, 21, 0.65);
+      border: 1px solid rgba(45, 212, 191, 0.18);
+      margin-bottom: 9px;
+    }
+
+    .letter-point-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: #fcd34d;
+      margin-bottom: 4px;
+    }
+
+    .letter-point-body {
+      font-size: 12px;
+      line-height: 1.52;
+      color: #cbd5e1;
+    }
+
+    .letter-divider {
+      height: 1px;
+      margin: 16px 0 14px;
+      background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.55), rgba(94, 234, 212, 0.45), transparent);
+    }
+
+    .letter-signature-box {
+      text-align: right;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .letter-founder-name {
+      font-size: 17px;
+      font-weight: 900;
+      color: #fcd34d;
+      letter-spacing: 0.3px;
+      margin-top: 2px;
+    }
+
+    .letter-founder-role {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #5eead4;
+      margin-top: 1px;
+    }
+
     .hub-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -1225,6 +1339,30 @@
   <div id="toastBanner" class="toast-banner hidden"></div>
   <audio id="roomMusicAudioEl" preload="auto" playsinline style="display:none;"></audio>
 
+  <div id="aboutLetterModal" class="letter-overlay hidden">
+    <div class="letter-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+        <button type="button" class="pill-btn" style="padding:7px 13px; font-size:12px;" onclick="closeAboutLetterModal(true)">← Back</button>
+        <span class="letter-seal-badge" style="margin-bottom:0;" id="letterBadgeText">🇮🇳 BHARAT EDITION</span>
+      </div>
+
+      <div class="letter-heading" id="letterTitleText">Pankhi — A Letter From The Founder</div>
+      <div style="font-size:11.5px; color:var(--muted); margin-bottom:10px;" id="letterSalutationText">Dear Member,</div>
+
+      <div class="letter-meaning-box" id="letterPurposeMeaningBox"></div>
+
+      <div id="letterPointsContainer"></div>
+
+      <div class="letter-divider"></div>
+
+      <div class="letter-signature-box">
+        <div style="font-size:11px; color:var(--muted);" id="letterSignOffPrefix">With trust & Indian spirit,</div>
+        <div class="letter-founder-name">Vikrant Singh</div>
+        <div class="letter-founder-role" id="letterFounderRoleText">Founder — Pankhi Live Audio Club</div>
+      </div>
+    </div>
+  </div>
+
   <div id="userProfileModal" class="full-page-overlay hidden">
     <div style="max-width:480px; margin:0 auto;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -1818,6 +1956,10 @@
         </div>
 
         <div class="gift-breakdown-grid" id="myProfileGiftBreakdownGrid"></div>
+
+        <button type="button" class="cta-btn" style="margin-top:12px; background:linear-gradient(135deg, #d97706, #0d9488);" id="btnOpenAboutLetter" onclick="openAboutLetterModal()">
+          📜 About Pankhi — Founder's Letter
+        </button>
       </div>
 
       <div class="panel">
@@ -2000,6 +2142,206 @@
 
     const WEEKLY_CHECKIN_REWARDS = [10, 20, 30, 40, 50, 60, 70];
 
+    const ABOUT_LETTER_PACK = {
+      hi: {
+        badge: '🇮🇳 मेक इन इंडिया • Pankhi पत्र',
+        title: 'Pankhi — क्यों बनाया गया और इसका क्या मतलब है?',
+        salutation: 'प्रिय साथी,',
+        meaning: '<b>"Pankhi" का अर्थ है उड़ान, आज़ादी और अपनी आवाज़।</b> इस ऐप को इसलिए बनाया गया ताकि हर व्यक्ति अपनी भाषा, अपने सम्मान और अपने सहज माहौल में बिना किसी झिझक के लाइव ऑडियो रूम और बातचीत से जुड़ सके।',
+        malePoints: [
+          {
+            t: '1. मेक इन इंडिया — देश का पैसा देश में',
+            b: 'कई महँगे विदेशी ऐप्स भारी चार्ज वसूलते हैं और देश का पैसा बाहर चला जाता है। Pankhi एक स्वदेशी भारतीय प्रयास है ताकि देश का पैसा देश के भीतर ही रहे और भारतीय डिजिटल इकोसिस्टम मज़बूत बने।'
+          },
+          {
+            t: '2. लगभग हर प्लेटफ़ॉर्म से कम और किफ़ायती चार्ज',
+            b: 'हमारा उद्देश्य है कि बातचीत, रूम और जुड़ाव आम यूज़र की पहुँच में रहे। इसलिए यहाँ चार्ज को व्यावहारिक और अन्य कई ऐप्स के मुकाबले कम रखा गया है।'
+          },
+          {
+            t: '3. आपकी निजता और गोपनीयता पूरी तरह सुरक्षित',
+            b: 'व्यक्तिगत नंबर, सोशल हैंडल और निजी जानकारी की सुरक्षा के लिए सख़्त नियम रखे गए हैं ताकि हर यूज़र सुरक्षित और भरोसेमंद माहौल में बात कर सके।'
+          },
+          {
+            t: '4. अपनी भाषा, अपने रूम और असली जुड़ाव',
+            b: 'Friend Making, Love, Break-up, Private और RJ रूम्स के ज़रिए आप अपनी पसंद की भाषा में बिना दिखावे के सहज बातचीत कर सकते हैं।'
+          },
+          {
+            t: '5. लगातार सुधार और भविष्य का विज़न',
+            b: 'यह यात्रा यहीं नहीं रुकती—आपके फ़ीडबैक के साथ ऑडियो क्वालिटी, नए फ़ीचर्स और सपोर्ट को लगातार बेहतर बनाया जा रहा है।'
+          }
+        ],
+        femalePoints: [
+          {
+            t: '1. बेहतर और ज़्यादा कमाई का अवसर',
+            b: 'Pankhi को इस तरह तैयार किया गया है कि यहाँ जुड़ने वाली महिलाओं को बातचीत, होस्टिंग और गिफ़्ट्स के माध्यम से बेहतर और पारदर्शी कमाई का अवसर मिल सके।'
+          },
+          {
+            t: '2. शुद्ध भारतीय ऐप (100% Indian Platform)',
+            b: 'यह कोई विदेशी प्लेटफ़ॉर्म नहीं, बल्कि शुद्ध भारतीय ऐप है जिसे अपने देश के लोगों, संस्कृति और भाषाओं की भावना के साथ बनाया गया है।'
+          },
+          {
+            t: '3. पूरी निजता और गोपनीयता (Privacy & Confidentiality)',
+            b: 'आपकी निजता और गोपनीयता हमारी सर्वोच्च प्राथमिकता है। अनावश्यक जानकारी साझा न हो, ब्लॉक/कंट्रोल का अधिकार रहे और सम्मानजनक माहौल बना रहे—इसका पूरा ध्यान रखा गया है।'
+          },
+          {
+            t: '4. अपनी भाषा में सहज और सुरक्षित संवाद',
+            b: 'आप अपनी चुनी हुई भाषा में आराम से रूम होस्ट कर सकती हैं या बातचीत कर सकती हैं।'
+          },
+          {
+            t: '5. विश्वसनीय सपोर्ट और आगे का सफ़र',
+            b: 'टीम लगातार प्लेटफ़ॉर्म को और सुरक्षित, तेज़ व भरोसेमंद बनाने के लिए काम कर रही है।'
+          }
+        ],
+        signOff: 'विश्वास और भारतीय संकल्प के साथ,',
+        founderRole: 'Founder — Pankhi Live Audio Club'
+      },
+      mr: {
+        badge: '🇮🇳 मेक इन इंडिया • Pankhi पत्र',
+        title: 'Pankhi का तयार केले आणि याचा अर्थ काय?',
+        salutation: 'प्रिय सदस्या,',
+        meaning: '<b>"Pankhi" म्हणजे मुक्त भरारी आणि स्वतःचा आवाज.</b> प्रत्येक व्यक्तीने आपल्या भाषेत, आत्मसन्मानाने आणि सुरक्षित वातावरणात सहज संभाषण व ऑडिओ संवाद साधावा, या उद्देशाने Pankhi तयार केले आहे.',
+        malePoints: [
+          {
+            t: '१. मेक इन इंडिया — देशाचा पैसा देशातच',
+            b: 'अनेक महागडी परदेशी अ‍ॅप्स मोठे शुल्क आकारतात आणि पैसा देशाबाहेर जातो. Pankhi हा स्वदेशी उपक्रम असून देशाचा पैसा देशातच राहावा हा मुख्य हेतू आहे.'
+          },
+          {
+            t: '२. इतरांपेक्षा कमी आणि परवडणारे शुल्क',
+            b: 'संवाद आणि रूम्स सर्वांना सहज परवडावेत यासाठी शुल्क वाजवी आणि इतर अनेक अ‍ॅप्सपेक्षा कमी ठेवण्यात आले आहे.'
+          },
+          {
+            t: '३. तुमची खाजगी माहिती आणि गोपनीयता सुरक्षित',
+            b: 'वैयक्तिक तपशील आणि संवादाची गोपनीयता जपण्यासाठी सुरक्षित नियम लागू केले आहेत.'
+          },
+          {
+            t: '४. आवडती भाषा आणि विविध रूम्स',
+            b: 'तुम्ही निवडलेल्या भाषेत विविध रूम्सद्वारे सहज जोडले जाऊ शकता.'
+          },
+          {
+            t: '५. सतत सुधारणा आणि पुढील वाटचाल',
+            b: 'वापरकर्त्यांच्या अनुभवातून ऑडिओ आणि फिचर्स अधिक उत्तम बनवले जात आहेत.'
+          }
+        ],
+        femalePoints: [
+          {
+            t: '१. अधिक आणि चांगल्या कमाईची संधी',
+            b: 'Pankhi वर महिलांना संभाषण, होस्टिंग आणि गिफ्ट्सद्वारे चांगली कमाई करण्याची संधी उपलब्ध करून दिली आहे.'
+          },
+          {
+            t: '२. अस्सल भारतीय अ‍ॅप',
+            b: 'हे पूर्णपणे भारतीय अ‍ॅप असून आपल्या भाषेला आणि संस्कृतीला प्राधान्य देते.'
+          },
+          {
+            t: '३. पूर्ण निजता आणि गोपनीयता',
+            b: 'तुमची खाजगी सुरक्षितता व गोपनीयता पूर्णपणे जपली जाईल याची काळजी घेतली आहे.'
+          },
+          {
+            t: '४. सन्मानजनक आणि सुरक्षित वातावरण',
+            b: 'स्वतःच्या सोयीनुसार आणि भाषेत सुरक्षित संवाद साधता येतो.'
+          },
+          {
+            t: '५. भक्कम साथ आणि प्रगती',
+            b: 'प्लॅटफॉर्म अधिक विश्वासार्ह आणि सोयीस्कर करण्याचे काम सुरू आहे.'
+          }
+        ],
+        signOff: 'विश्वासाने आणि भारतीय ध्येयाने,',
+        founderRole: 'Founder — Pankhi Live Audio Club'
+      },
+      en: {
+        badge: '🇮🇳 MAKE IN INDIA • Pankhi Letter',
+        title: 'Why Pankhi Was Built & What It Means',
+        salutation: 'Dear Member,',
+        meaning: '<b>"Pankhi" stands for freedom, flight, and finding your voice.</b> It was created to give people a safe, welcoming space in their own language for live audio rooms and genuine connection.',
+        malePoints: [
+          {
+            t: '1. Make in India — Money Stays in the Country',
+            b: 'Expensive foreign apps often charge high fees while money flows outside India. Pankhi is built with an Indian vision so value and resources stay within the country.'
+          },
+          {
+            t: '2. Lower Charges Than Most Alternatives',
+            b: 'Designed to keep rooms and conversations affordable with lower charges compared to many other platforms.'
+          },
+          {
+            t: '3. Strong Privacy & Confidentiality',
+            b: 'Your privacy and personal boundaries are protected with safety guardrails and respectful community rules.'
+          },
+          {
+            t: '4. Rooms & Multi-Language Comfort',
+            b: 'Connect across Friend Making, Love, Break-up, Private, and RJ rooms in your chosen language.'
+          },
+          {
+            t: '5. Continuous Growth & Vision',
+            b: 'We are steadily improving audio stability, features, and support based on real user feedback.'
+          }
+        ],
+        femalePoints: [
+          {
+            t: '1. Higher Earning Opportunity',
+            b: 'Built so women can earn more transparently through hosting, conversations, and gifts.'
+          },
+          {
+            t: '2. Purely Indian App',
+            b: 'A proud Indian platform crafted for Indian users and regional languages.'
+          },
+          {
+            t: '3. Complete Privacy & Confidentiality',
+            b: 'Your privacy and confidentiality remain fully protected with safety controls and a respectful environment.'
+          },
+          {
+            t: '4. Comfortable Language & Control',
+            b: 'Use the app in your preferred language with clear controls and support.'
+          },
+          {
+            t: '5. Built for Trust & Long-Term Vision',
+            b: 'Every update aims to make your experience safer, smoother, and more rewarding.'
+          }
+        ],
+        signOff: 'With trust & Indian resolve,',
+        founderRole: 'Founder — Pankhi Live Audio Club'
+      }
+    };
+
+    function resolveAboutLetterContent() {
+      const langKey = ABOUT_LETTER_PACK[currentAppLang]
+        ? currentAppLang
+        : (currentAppLang === 'bho' || currentAppLang === 'hinglish' ? 'hi' : 'hi');
+      const pack = ABOUT_LETTER_PACK[langKey] || ABOUT_LETTER_PACK.hi;
+      const isFemale = me?.gender === 'female';
+      const points = isFemale ? pack.femalePoints : pack.malePoints;
+      return { pack, points };
+    }
+
+    function openAboutLetterModal() {
+      const modal = document.getElementById('aboutLetterModal');
+      if (!modal) return;
+      const { pack, points } = resolveAboutLetterContent();
+
+      document.getElementById('letterBadgeText').textContent = pack.badge;
+      document.getElementById('letterTitleText').textContent = pack.title;
+      document.getElementById('letterSalutationText').textContent = pack.salutation;
+      document.getElementById('letterPurposeMeaningBox').innerHTML = pack.meaning;
+      document.getElementById('letterSignOffPrefix').textContent = pack.signOff;
+      document.getElementById('letterFounderRoleText').textContent = pack.founderRole;
+
+      const ptsBox = document.getElementById('letterPointsContainer');
+      if (ptsBox) {
+        ptsBox.innerHTML = (points || []).map((pt) => `
+          <div class="letter-point-card">
+            <div class="letter-point-title">${pt.t}</div>
+            <div class="letter-point-body">${pt.b}</div>
+          </div>
+        `).join('');
+      }
+
+      modal.classList.remove('hidden');
+      pushNavState('aboutLetter');
+    }
+
+    function closeAboutLetterModal(fromUiButton = true) {
+      document.getElementById('aboutLetterModal')?.classList.add('hidden');
+      if (fromUiButton) pushNavState('guard');
+    }
+
     function formatLastSeenAgo(lastSeenVal) {
       if (!lastSeenVal) return 'Offline';
       const ts = new Date(lastSeenVal).getTime();
@@ -2034,7 +2376,7 @@
       if (!userA || !userB || !Array.isArray(list)) return;
       const key = [String(userA), String(userB)].sort().join('__');
       const mapObj = readDmCacheMap();
-      const trimmed = list.slice(-20).map((m) => ({
+      const trimmed = deduplicateDmList(list).slice(-20).map((m) => ({
         _id: m._id || ('m_' + Math.random().toString(36).slice(2, 8)),
         senderId: String(m.senderId || ''),
         senderName: String(m.senderName || 'User'),
@@ -2051,7 +2393,7 @@
       if (!userA || !userB) return [];
       const key = [String(userA), String(userB)].sort().join('__');
       const mapObj = readDmCacheMap();
-      return Array.isArray(mapObj[key]) ? mapObj[key].slice(-20) : [];
+      return Array.isArray(mapObj[key]) ? deduplicateDmList(mapObj[key]).slice(-20) : [];
     }
 
     function getRecentDmPartnersForUser(myId) {
@@ -2187,6 +2529,7 @@
         navWallet: 'Wallet',
         navProfile: 'Profile',
         profileHeading: 'My Profile',
+        aboutBtn: "📜 About Pankhi — Founder's Letter",
         langHeading: 'App Language',
         friendsHeading: 'Friends (4+ Messages Each)',
         refHeading: 'Refer & Download',
@@ -2224,6 +2567,7 @@
         navWallet: 'Wallet',
         navProfile: 'Profile',
         profileHeading: 'मेरी प्रोफ़ाइल',
+        aboutBtn: '📜 About Pankhi — Founder का पत्र',
         langHeading: 'ऐप की भाषा बदलें',
         friendsHeading: 'Friends (4–4 मैसेज पूरे)',
         refHeading: 'रेफ़र और डाउनलोड',
@@ -2261,6 +2605,7 @@
         navWallet: 'Wallet',
         navProfile: 'Profile',
         profileHeading: 'हमार प्रोफ़ाइल',
+        aboutBtn: '📜 About Pankhi — Founder के चिट्ठी',
         langHeading: 'भाषा बदलीं',
         friendsHeading: 'Friends (4–4 मैसेज)',
         refHeading: 'रेफ़र आ डाउनलोड',
@@ -2298,6 +2643,7 @@
         navWallet: 'Wallet',
         navProfile: 'Profile',
         profileHeading: 'Meri Profile',
+        aboutBtn: "📜 About Pankhi — Founder's Letter",
         langHeading: 'App Language Badlein',
         friendsHeading: 'Friends (4–4 Messages)',
         refHeading: 'Refer & Download',
@@ -2305,6 +2651,44 @@
         waSupportTitle: 'WhatsApp Support',
         femaleOnlySeatToast: 'Ladkiyan sirf Host Seat par baith sakti hain.',
         maleNoRoomToast: 'Sabhi room full hain ya abhi koi room available nahi hai. Naye room ya kisi user ke exit hone ka wait karein.'
+      },
+      mr: {
+        authTitle: 'Pankhi मध्ये स्वागत आहे',
+        lblName: 'नाव',
+        lblPhone: 'मोबाईल व OTP',
+        lblPassword: 'पासवर्ड',
+        lblDp: 'प्रोफाईल फोटो',
+        btnMale: 'पुरुष',
+        btnFemale: 'महिला (Host)',
+        btnAuthSubmit: 'पुढे चला',
+        waHelp: 'मदत हवी आहे?',
+        dashTitle: 'Pankhi डॅशबोर्ड',
+        voiceChat: 'Voice Rooms',
+        rjRoom: 'RJ Room',
+        videoCall: 'Video Call',
+        gaming: 'Gaming',
+        availableRooms: 'उपलब्ध रूम्स',
+        noRoomsWaitMsg: 'सर्व रूम्स फुल आहेत किंवा सध्या कोणताही रूम उपलब्ध नाही.',
+        seatLockNotice: '🔒 सीट जोडली जात आहे...',
+        chatsHeading: 'ऑनलाइन युजर्स व चॅट',
+        chatHintBanner: 'प्रोफाईल पाहण्यासाठी DP वर क्लिक करा. ४-४ मेसेज झाल्यास Friend!',
+        chipAll: 'सर्व',
+        chipFriends: 'Friends',
+        chipOnline: 'Online',
+        blockedHeading: 'ब्लॉक केलेले युजर्स',
+        navHome: 'Home',
+        navChats: 'Chats',
+        navWallet: 'Wallet',
+        navProfile: 'Profile',
+        profileHeading: 'माझे प्रोफाईल',
+        aboutBtn: '📜 About Pankhi — Founder चे पत्र',
+        langHeading: 'अ‍ॅपची भाषा बदला',
+        friendsHeading: 'Friends (४+ मेसेज)',
+        refHeading: 'रेफर व डाउनलोड',
+        depositHeading: 'कॉइन्स खरेदी करा',
+        waSupportTitle: 'WhatsApp मदत',
+        femaleOnlySeatToast: 'महिला फक्त Host Seat वर बसू शकतात.',
+        maleNoRoomToast: 'सर्व रूम्स फुल आहेत किंवा सध्या कोणताही रूम उपलब्ध नाही.'
       }
     };
 
@@ -2397,6 +2781,7 @@
       setTxt('navWallet', t('navWallet'));
       setTxt('navProfile', t('navProfile'));
       setTxt('profileHeading', t('profileHeading'));
+      setTxt('btnOpenAboutLetter', t('aboutBtn'));
       setTxt('langChangeHeading', t('langHeading'));
       setTxt('friendsHeading', t('friendsHeading'));
       setTxt('refHeading', t('refHeading'));
@@ -2407,6 +2792,9 @@
       setTxt('currentLangBadge', langObj.label);
       renderLanguageGrids();
       renderLiveRoomsList();
+      if (!document.getElementById('aboutLetterModal')?.classList.contains('hidden')) {
+        openAboutLetterModal();
+      }
       if (me) {
         renderCheckinUI();
         renderChatInbox();
@@ -2638,6 +3026,12 @@
 
       window.addEventListener('popstate', () => {
         if (!me) return;
+
+        if (!document.getElementById('aboutLetterModal')?.classList.contains('hidden')) {
+          closeAboutLetterModal(false);
+          pushNavState('guard');
+          return;
+        }
 
         if (!document.getElementById('userProfileModal')?.classList.contains('hidden')) {
           closeUserProfileModal(false);
