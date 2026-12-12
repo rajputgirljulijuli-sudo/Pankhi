@@ -2102,7 +2102,6 @@
     const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
     const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
 
-    // App-only deep link scheme without Play Store / APK auto-download
     function tryOpenInstalledPankhiApp() {
       const targetRoom = incomingRoomParam || currentRoomId || 'pankhi-ambient-1';
       const customScheme = `pankhi://room?room=${encodeURIComponent(targetRoom)}`;
@@ -2445,22 +2444,34 @@
       applyLanguage(pendingSelectedLang);
       document.getElementById('postSignupLangModal').classList.add('hidden');
       if (me?._id) {
+        const langObj = SUPPORTED_LANGUAGES.find((x) => x.code === currentAppLang);
+        const cleanLangLabel = (langObj?.label || currentAppLang).replace(/\s*\([^)]*\)/g, '').trim();
+        me.preferredLanguage = currentAppLang;
+        me.language = cleanLangLabel;
+        try { localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me)); } catch (_) {}
         fetch('/api/profile/language', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: me._id, preferredLanguage: currentAppLang })
+          body: JSON.stringify({ userId: me._id, preferredLanguage: currentAppLang, language: cleanLangLabel })
         }).catch(() => {});
       }
     }
 
     async function selectProfileLanguage(code) {
       applyLanguage(code);
+      const langObj = SUPPORTED_LANGUAGES.find((x) => x.code === code);
+      const cleanLangLabel = (langObj?.label || code).replace(/\s*\([^)]*\)/g, '').trim();
+      if (me) {
+        me.preferredLanguage = code;
+        me.language = cleanLangLabel;
+        try { localStorage.setItem(CACHED_USER_KEY, JSON.stringify(me)); } catch (_) {}
+      }
       showToast('Language updated');
       if (me?._id) {
         fetch('/api/profile/language', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: me._id, preferredLanguage: code })
+          body: JSON.stringify({ userId: me._id, preferredLanguage: code, language: cleanLangLabel })
         }).catch(() => {});
       }
     }
@@ -2586,6 +2597,32 @@
       whatsappNumber: '919756790689',
       packs: FALLBACK_PACKS
     };
+
+    function deduplicateDmList(list) {
+      const seenIds = new Set();
+      const out = [];
+      for (const item of (list || [])) {
+        if (!item) continue;
+        const key = String(item._id || '');
+        if (key) {
+          if (seenIds.has(key)) continue;
+          seenIds.add(key);
+        }
+        out.push(item);
+      }
+      return out.slice(-20);
+    }
+
+    function appendUniqueDmMessage(incomingMsg) {
+      if (!incomingMsg) return;
+      const incId = String(incomingMsg._id || '');
+      const hasExactId = incId && dmMessages.some((m) => String(m._id || '') === incId);
+      if (hasExactId) {
+        dmMessages = deduplicateDmList(dmMessages.map((m) => (String(m._id || '') === incId ? { ...m, ...incomingMsg } : m)));
+        return;
+      }
+      dmMessages = deduplicateDmList([...dmMessages, incomingMsg]);
+    }
 
     function pushNavState(viewTag) {
       try {
@@ -5643,18 +5680,13 @@
       document.getElementById('dmFriendBadge').classList.toggle('hidden', !isFrnd);
 
       const cachedList = getCachedDmMessages(me._id, partner._id);
-      if (cachedList.length) {
-        dmMessages = cachedList.slice(-20);
-        drawDmMessages();
-      } else {
-        dmMessages = [];
-        drawDmMessages();
-      }
+      dmMessages = deduplicateDmList(cachedList);
+      drawDmMessages();
 
       try {
         const res = await fetch(`/api/dm/history?userA=${encodeURIComponent(me._id)}&userB=${encodeURIComponent(partner._id)}`);
         const data = await res.json();
-        const serverList = (data.messages || []).slice(-20);
+        const serverList = deduplicateDmList(data.messages || []);
         if (serverList.length) {
           dmMessages = serverList;
           saveCachedDmMessages(me._id, partner._id, dmMessages);
@@ -5669,7 +5701,9 @@
     function drawDmMessages() {
       const box = document.getElementById('dmStream');
       if (!box) return;
-      const visibleMsgs = (dmMessages || []).slice(-20);
+      const visibleMsgs = deduplicateDmList(dmMessages);
+      dmMessages = visibleMsgs;
+
       box.innerHTML = visibleMsgs.map((m) => {
         const isMine = String(m.senderId) === String(me?._id);
         let bodyHtml = `<div><strong>${isMine ? 'You' : m.senderName}:</strong> ${m.text || ''}</div>`;
@@ -5824,26 +5858,26 @@
 
     async function sendDmMessage() {
       const inp = document.getElementById('dmInput');
+      const sendBtn = document.getElementById('btnDmSend');
       const txt = inp.value.trim();
       if (!me || !activeDmPartner || !txt) return;
+      if (sendBtn?.dataset.sending === '1') return;
+      if (sendBtn) sendBtn.dataset.sending = '1';
 
-      const tempId = 'temp_' + Date.now();
+      const tempId = 'temp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const partnerSnapshot = { ...activeDmPartner };
 
       inp.value = '';
-      dmMessages = [
-        ...dmMessages,
-        {
-          _id: tempId,
-          senderId: String(me._id),
-          senderName: me.name,
-          receiverId: String(partnerSnapshot._id),
-          msgType: 'text',
-          text: txt,
-          time: nowTime
-        }
-      ].slice(-20);
+      appendUniqueDmMessage({
+        _id: tempId,
+        senderId: String(me._id),
+        senderName: me.name,
+        receiverId: String(partnerSnapshot._id),
+        msgType: 'text',
+        text: txt,
+        time: nowTime
+      });
       saveCachedDmMessages(me._id, partnerSnapshot._id, dmMessages);
       drawDmMessages();
 
@@ -5868,17 +5902,29 @@
           return;
         }
 
-        const finalMsg = data.message || {
-          _id: tempId,
-          senderId: String(me._id),
-          senderName: me.name,
-          receiverId: String(partnerSnapshot._id),
-          msgType: 'text',
-          text: txt,
-          time: nowTime
-        };
+        const serverMsg = data.message || {};
+        const finalId = String(serverMsg._id || tempId);
+        const alreadyHasFinal = dmMessages.some((m) => String(m._id || '') === finalId);
 
-        dmMessages = dmMessages.map((m) => (m._id === tempId ? finalMsg : m)).slice(-20);
+        if (alreadyHasFinal) {
+          dmMessages = dmMessages.filter((m) => String(m._id || '') !== tempId);
+        } else {
+          dmMessages = dmMessages.map((m) =>
+            String(m._id || '') === tempId
+              ? {
+                  ...m,
+                  ...serverMsg,
+                  _id: finalId,
+                  senderId: String(serverMsg.senderId || me._id),
+                  receiverId: String(serverMsg.receiverId || partnerSnapshot._id),
+                  text: serverMsg.text ?? txt,
+                  time: serverMsg.time || nowTime
+                }
+              : m
+          );
+        }
+
+        dmMessages = deduplicateDmList(dmMessages);
         saveCachedDmMessages(me._id, partnerSnapshot._id, dmMessages);
         drawDmMessages();
         if (typeof data.coins === 'number') me.coins = data.coins;
@@ -5891,7 +5937,13 @@
           fetchSocialPeople();
           loadProfileSummary();
         }
-      } catch (_) {}
+      } catch (_) {
+        dmMessages = dmMessages.filter((m) => String(m._id || '') !== tempId);
+        saveCachedDmMessages(me._id, partnerSnapshot._id, dmMessages);
+        drawDmMessages();
+      } finally {
+        if (sendBtn) sendBtn.dataset.sending = '0';
+      }
     }
 
     function getPairChannel(id1, id2) {
@@ -6614,16 +6666,16 @@
     });
 
     socket.on('dm:message', (msg) => {
-      if (!me) return;
+      if (!me || !msg) return;
       const myIdStr = String(me._id);
       const sId = String(msg.senderId || '');
       const rId = String(msg.receiverId || '');
       if (sId === myIdStr || rId === myIdStr) {
         const peerId = sId === myIdStr ? rId : sId;
-        const prevPairList = getCachedDmMessages(myIdStr, peerId);
-        const alreadyCached = prevPairList.some((m) => String(m._id) === String(msg._id));
+        const prevPairList = deduplicateDmList(getCachedDmMessages(myIdStr, peerId));
+        const alreadyCached = msg._id && prevPairList.some((m) => String(m._id || '') === String(msg._id));
         if (!alreadyCached) {
-          saveCachedDmMessages(myIdStr, peerId, [...prevPairList, msg].slice(-20));
+          saveCachedDmMessages(myIdStr, peerId, deduplicateDmList([...prevPairList, msg]));
         }
       }
 
@@ -6639,9 +6691,10 @@
         (sId === myIdStr && rId === String(activeDmPartner._id)) ||
         (sId === String(activeDmPartner._id) && rId === myIdStr);
       if (isRelevant) {
-        const exists = dmMessages.some((m) => String(m._id) === String(msg._id));
-        if (!exists) {
-          dmMessages = [...dmMessages, msg].slice(-20);
+        const msgIdStr = String(msg._id || '');
+        const alreadyInView = msgIdStr && dmMessages.some((m) => String(m._id || '') === msgIdStr);
+        if (!alreadyInView) {
+          appendUniqueDmMessage(msg);
           saveCachedDmMessages(myIdStr, activeDmPartner._id, dmMessages);
           drawDmMessages();
         }
