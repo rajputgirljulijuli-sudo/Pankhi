@@ -1115,7 +1115,7 @@
     .full-call-overlay {
       position: fixed;
       inset: 0;
-      z-index: 115;
+      z-index: 120;
       background: linear-gradient(180deg, #0b222b, #040b0e 78%);
       display: flex;
       flex-direction: column;
@@ -1215,7 +1215,7 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
-      z-index: 130;
+      z-index: 135;
       max-width: 92vw;
       text-align: center;
     }
@@ -1323,10 +1323,11 @@
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
       <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Open Room in Pankhi App</div>
       <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
-        अगर आपके फ़ोन में Pankhi ऐप पहले से इंस्टॉल है तो नीचे <strong>Open in Pankhi App</strong> दबाएं। ऐप न हो तो <strong>Download APK</strong> दबाएँ।
+        अगर आपके फ़ोन में Pankhi ऐप पहले से इंस्टॉल है तो नीचे <strong>Open in Pankhi App</strong> दबाएं, या वेब में ही रूम खोलें। ऐप न हो तो <strong>Download APK</strong> दबाएँ।
       </div>
       <button type="button" class="cta-btn" style="margin-bottom:10px; background:linear-gradient(135deg, #22c55e, #0d9488);" onclick="tryOpenInstalledPankhiApp()">🚀 Open in Pankhi App</button>
-      <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px;" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
+      <button type="button" class="cta-btn" style="margin-bottom:10px; background:linear-gradient(135deg, #0284c7, #0d9488);" onclick="continueRoomInBrowser()">🌐 Continue in Browser (Join Room)</button>
+      <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px; background:rgba(255,255,255,0.08); border:1px solid var(--border);" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
       <button type="button" class="pill-btn" onclick="copyApkDownloadLink()">📋 Copy APK Link</button>
     </div>
   </div>
@@ -2086,22 +2087,37 @@
     const uaStr = String(navigator.userAgent || '');
     const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
     const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
+    let bypassBrowserGateForRoom = false;
 
-    // Open installed app WITHOUT triggering fallback APK download
     function tryOpenInstalledPankhiApp() {
       const targetRoom = incomingRoomParam || currentRoomId || 'pankhi-ambient-1';
       const customScheme = `pankhi://room?room=${encodeURIComponent(targetRoom)}`;
       showToast('Opening Pankhi App...');
-      try {
-        window.location.href = customScheme;
-      } catch (_) {}
-      setTimeout(() => {
-        if (!document.hidden && /Android/i.test(uaStr)) {
-          try {
-            window.location.href = `intent://room?room=${encodeURIComponent(targetRoom)}#Intent;scheme=pankhi;package=com.pankhi.app;end`;
-          } catch (_) {}
+
+      if (/Android/i.test(uaStr)) {
+        try {
+          window.location.href = `intent://room?room=${encodeURIComponent(targetRoom)}#Intent;scheme=pankhi;package=com.pankhi.app;end`;
+        } catch (_) {
+          window.location.href = customScheme;
         }
-      }, 350);
+      } else {
+        window.location.href = customScheme;
+      }
+    }
+
+    async function continueRoomInBrowser() {
+      bypassBrowserGateForRoom = true;
+      document.getElementById('browserApkGatePanel')?.classList.add('hidden');
+      document.getElementById('mainAppContainer')?.classList.remove('hidden');
+      if (me && incomingRoomParam) {
+        activeRoomOpened = true;
+        resetRoomClientState(incomingRoomParam);
+        document.getElementById('roomLobbyContainer')?.classList.add('hidden');
+        document.getElementById('activeRoomStagePanel')?.classList.remove('hidden');
+        socket.emit('room:join', { roomId: currentRoomId, userId: me._id });
+      } else {
+        await tryAutoLoginOnLoad();
+      }
     }
 
     if (incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl) {
@@ -2510,7 +2526,7 @@
     let roomCategoryFilter = 'all';
     let roomsList = [];
     let currentRoomId = incomingRoomParam || '';
-    let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl);
+    let activeRoomOpened = Boolean(incomingRoomParam) && !(isNormalMobileBrowser && !isSecretAdminUrl && !bypassBrowserGateForRoom);
     let autoSeatAttemptedRoomId = '';
     let room = {
       roomId: 'pankhi-ambient-1',
@@ -4494,7 +4510,7 @@
       renderPacksUI();
       syncCreateRoomButtonVisibility();
 
-      if (incomingRoomParam && !(isNormalMobileBrowser && !isSecretAdminUrl)) {
+      if (incomingRoomParam && (!(isNormalMobileBrowser && !isSecretAdminUrl) || bypassBrowserGateForRoom)) {
         activeRoomOpened = true;
         resetRoomClientState(incomingRoomParam);
         document.getElementById('roomLobbyContainer').classList.add('hidden');
