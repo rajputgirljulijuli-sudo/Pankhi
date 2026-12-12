@@ -27,7 +27,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
-      - name: Build Pankhi Signed APK with Pink Theme & Assets
+      - name: Build Full Real Pankhi Android App with Deep Link, Audio & Notifications
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -42,7 +42,6 @@ jobs:
           mkdir -p pankhi-real-app/app/src/main/res/values
           mkdir -p pankhi-real-app/app/src/main/res/drawable
           mkdir -p pankhi-real-app/app/src/main/res/mipmap-anydpi-v26
-          mkdir -p pankhi-real-app/app/src/main/assets
 
           cat << 'EOF' > pankhi-real-app/settings.gradle
           rootProject.name = "Pankhi"
@@ -86,8 +85,8 @@ jobs:
                   applicationId "com.pankhi.app"
                   minSdk 24
                   targetSdk 34
-                  versionCode 12
-                  versionName "12.0"
+                  versionCode 13
+                  versionName "13.0"
               }
               buildTypes {
                   debug {
@@ -112,8 +111,6 @@ jobs:
               implementation 'androidx.appcompat:appcompat:1.6.1'
           }
           EOF
-
-          head -c 4194304 /dev/zero | tr '\0' 'A' > pankhi-real-app/app/src/main/assets/pankhi_theme_bundle.dat
 
           cat << 'EOF' > pankhi-real-app/app/src/main/res/drawable/ic_pankhi_bg.xml
           <?xml version="1.0" encoding="utf-8"?>
@@ -187,7 +184,7 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
-                      android:launchMode="singleTop"
+                      android:launchMode="singleTask"
                       android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
                       android:windowSoftInputMode="adjustResize">
 
@@ -198,12 +195,12 @@ jobs:
 
                       <intent-filter>
                           <action android:name="android.intent.action.VIEW" />
-                          <category android:name="android.intent.DEFAULT" />
+                          <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.BROWSABLE" />
                           <data android:scheme="pankhi" />
                       </intent-filter>
 
-                      <intent-filter android:autoVerify="true">
+                      <intent-filter>
                           <action android:name="android.intent.action.VIEW" />
                           <category android:name="android.intent.DEFAULT" />
                           <category android:name="android.intent.BROWSABLE" />
@@ -225,7 +222,7 @@ jobs:
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="#090514">
+              android:background="#061015">
 
               <WebView
                   android:id="@+id/mainWebView"
@@ -238,7 +235,7 @@ jobs:
                   android:layout_height="match_parent"
                   android:orientation="vertical"
                   android:gravity="center"
-                  android:background="#090514"
+                  android:background="#061015"
                   android:padding="24dp">
 
                   <TextView
@@ -471,7 +468,7 @@ jobs:
                   ws.allowContentAccess = true
                   ws.cacheMode = WebSettings.LOAD_DEFAULT
                   ws.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                  ws.userAgentString = ws.userAgentString + " PankhiAndroidApp/12.0"
+                  ws.userAgentString = ws.userAgentString + " PankhiAndroidApp/13.0"
 
                   webView.addJavascriptInterface(PankhiNativeBridge(), "PankhiNative")
 
@@ -535,9 +532,11 @@ jobs:
 
               override fun onNewIntent(intent: Intent?) {
                   super.onNewIntent(intent)
-                  setIntent(intent)
-                  if (intent != null && ::webView.isInitialized) {
-                      webView.loadUrl(resolveTargetUrl(intent))
+                  if (intent != null) {
+                      setIntent(intent)
+                      if (::webView.isInitialized) {
+                          webView.loadUrl(resolveTargetUrl(intent))
+                      }
                   }
               }
 
@@ -700,6 +699,6 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           tag_name: latest-apk
-          release_name: Pankhi Latest APK (v12.0)
+          release_name: Pankhi Latest APK (v13.0)
           files: release_out/Pankhi-Latest.apk
           make_latest: true
