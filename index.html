@@ -641,7 +641,7 @@
 
     .flying-gift-item {
       position: fixed;
-      z-index: 120;
+      z-index: 125;
       pointer-events: none;
       display: flex;
       flex-direction: column;
@@ -1095,7 +1095,7 @@
       inset: 0;
       background: rgba(4, 11, 15, 0.86);
       backdrop-filter: blur(10px);
-      z-index: 60;
+      z-index: 115;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -1115,7 +1115,7 @@
     .full-call-overlay {
       position: fixed;
       inset: 0;
-      z-index: 80;
+      z-index: 115;
       background: linear-gradient(180deg, #0b222b, #040b0e 78%);
       display: flex;
       flex-direction: column;
@@ -1215,7 +1215,7 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 800;
-      z-index: 95;
+      z-index: 130;
       max-width: 92vw;
       text-align: center;
     }
@@ -1323,7 +1323,7 @@
       <div style="font-size:36px; margin-bottom:10px;">📲</div>
       <div style="font-size:18px; font-weight:900; margin-bottom:8px;">Open Room in Pankhi App</div>
       <div style="font-size:13px; color:var(--muted); line-height:1.5; margin-bottom:16px;">
-        अगर आपके फ़ोन में Pankhi ऐप इंस्टॉल है तो नीचे <strong>Open in App</strong> दबाएं, वरना पहले ऐप डाउनलोड करें।
+        अगर आपके फ़ोन में Pankhi ऐप पहले से इंस्टॉल है तो नीचे <strong>Open in Pankhi App</strong> दबाएं। ऐप न हो तो <strong>Download APK</strong> दबाएँ।
       </div>
       <button type="button" class="cta-btn" style="margin-bottom:10px; background:linear-gradient(135deg, #22c55e, #0d9488);" onclick="tryOpenInstalledPankhiApp()">🚀 Open in Pankhi App</button>
       <a class="cta-btn" style="display:block; text-decoration:none; margin-bottom:10px;" href="https://github.com/rajputgirljulijuli-sudo/Pankhi/releases/download/latest-apk/Pankhi-Latest.apk">⬇ Download Pankhi-Latest.apk</a>
@@ -1331,7 +1331,7 @@
     </div>
   </div>
 
-  <div id="fullCallOverlay" class="full-call-overlay hidden">
+  <div id="fullCallOverlay" class="full-call-overlay hidden" style="z-index:120;">
     <div style="width:100%; max-width:420px;">
       <div id="fullCallModeBadge" style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:8px;">
         📞 AGORA LIVE CALL
@@ -1355,7 +1355,7 @@
     </div>
   </div>
 
-  <div id="incomingCallModal" class="full-call-overlay hidden" style="z-index:85;">
+  <div id="incomingCallModal" class="full-call-overlay hidden" style="z-index:122;">
     <div style="margin-top:24px;">
       <div style="font-size:12px; font-weight:900; letter-spacing:1px; color:#5eead4; margin-bottom:10px;" id="ringCallKindText">INCOMING AUDIO CALL</div>
       <div style="font-size:24px; font-weight:900; margin-bottom:6px;" id="ringCallerName">Caller</div>
@@ -2087,23 +2087,26 @@
     const isAndroidWebView = /;\s*wv\b|Version\/[\d.]+.*Chrome\/[\d.]+.*Mobile/i.test(uaStr) || window.__PANKHI_NATIVE__ === true;
     const isNormalMobileBrowser = /Android|iPhone|iPad|iPod/i.test(uaStr) && !isAndroidWebView;
 
+    // Open installed app WITHOUT triggering fallback APK download
     function tryOpenInstalledPankhiApp() {
       const targetRoom = incomingRoomParam || currentRoomId || 'pankhi-ambient-1';
       const customScheme = `pankhi://room?room=${encodeURIComponent(targetRoom)}`;
-      const intentUrl = `intent://room?room=${encodeURIComponent(targetRoom)}#Intent;scheme=pankhi;package=com.pankhi.app;S.browser_fallback_url=${encodeURIComponent(DIRECT_APK_URL)};end`;
-      if (/Android/i.test(uaStr)) {
-        window.location.href = intentUrl;
-      } else {
+      showToast('Opening Pankhi App...');
+      try {
         window.location.href = customScheme;
-      }
+      } catch (_) {}
+      setTimeout(() => {
+        if (!document.hidden && /Android/i.test(uaStr)) {
+          try {
+            window.location.href = `intent://room?room=${encodeURIComponent(targetRoom)}#Intent;scheme=pankhi;package=com.pankhi.app;end`;
+          } catch (_) {}
+        }
+      }, 350);
     }
 
     if (incomingRoomParam && isNormalMobileBrowser && !isSecretAdminUrl) {
       document.getElementById('mainAppContainer').classList.add('hidden');
       document.getElementById('browserApkGatePanel').classList.remove('hidden');
-      setTimeout(() => {
-        tryOpenInstalledPankhiApp();
-      }, 250);
     }
 
     if (incomingRefParam) {
@@ -3956,6 +3959,7 @@
       if (overlay) {
         overlay.classList.remove('hidden');
         overlay.style.display = 'flex';
+        overlay.style.zIndex = '120';
       }
       document.getElementById('fullCallModeBadge').textContent = '📞 AGORA LIVE CALL';
       document.getElementById('fullCallPeerName').textContent = peerName || 'User';
@@ -3999,11 +4003,16 @@
 
     function showIncomingRingModal(data) {
       incomingCallData = data;
+      const modal = document.getElementById('incomingCallModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        modal.style.zIndex = '122';
+      }
       document.getElementById('ringCallKindText').textContent = '📞 INCOMING AUDIO CALL';
       document.getElementById('ringCallerAvatar').innerHTML = renderAvatarHtml(data.callerAvatar, data.callerName);
       document.getElementById('ringCallerName').textContent = data.callerName || 'User';
       document.getElementById('ringSubText').textContent = 'Ringing...';
-      document.getElementById('incomingCallModal').classList.remove('hidden');
 
       stopRingingTimers();
       playRingTonePulse();
@@ -4018,7 +4027,11 @@
     function hideIncomingRingModal() {
       stopRingingTimers();
       incomingCallData = null;
-      document.getElementById('incomingCallModal').classList.add('hidden');
+      const modal = document.getElementById('incomingCallModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = '';
+      }
     }
 
     async function acceptIncomingCall() {
